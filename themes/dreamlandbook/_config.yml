@@ -108,7 +108,7 @@ CDN:
     remixicon: /pluginsSrc/remixicon/fonts/remixicon.css
     nprogress_css: /pluginsSrc/nprogress/nprogress.css
     nprogress: /pluginsSrc/nprogress/nprogress.js
-    jquery: /pluginsSrc/jquery/dist/jquery.min.js
+    jquery: /pluginsSrc/jquery/jquery.min.js
     heti_add_on_js: /pluginsSrc/heti/umd/heti-addon.min.js
 
 # 额外插入 head / body
