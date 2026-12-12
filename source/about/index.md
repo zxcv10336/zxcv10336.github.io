@@ -13,7 +13,7 @@ comments: false
 - 小红书：[升卿](https://www.xiaohongshu.com/user/profile/5da824c70000000001007f1a)
 - 微博：[7340282687](https://weibo.com/u/7340282687)
 - B站：[1339203925](https://space.bilibili.com/1339203925)
-- 抖音：[2199033248](https://www.douyin.com/search/2199033248?type=user)
+- 抖音：[千微浅](https://www.douyin.com/user/MS4wLjABAAAATDfxVpUxBYARJCy8fdHFWoQO3Ro69R_XDlYYWZ796l0Q6dRl3T5GdVQpxbrHfGYr)
 - 公众号：云上驿
 - 邮箱：[1370773709@qq.com](mailto:1370773709@qq.com)
 
