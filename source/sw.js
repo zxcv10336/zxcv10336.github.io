@@ -1,5 +1,5 @@
 /* 云上驿 · 离线缓存 */
-const CACHE = 'yunshangyi-v1'
+const CACHE = 'yunshangyi-v2'
 const PRECACHE = ['/', '/manifest.json', '/icons/icon-192.png']
 const IMMUTABLE = /\.(?:woff2?|png|jpe?g|gif|svg|webp|avif|ico)$/i
 

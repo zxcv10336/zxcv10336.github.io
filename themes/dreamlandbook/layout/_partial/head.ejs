@@ -37,14 +37,14 @@
 <% } %>
 <link rel="manifest" href="/manifest.json">
 
-<%- css(theme.asset.main_css) %>
-<%- css(theme.asset.nprogress_css) %>
-<%- css(theme.asset.heti_custom_css) %>
-<%- css(theme.asset.remixicon) %>
+<link rel="stylesheet" href="<%= url_for(theme.asset.main_css) %>">
+<link rel="stylesheet" href="<%= url_for(theme.asset.nprogress_css) %>">
+<link rel="stylesheet" href="<%= url_for(theme.asset.heti_custom_css) %>">
+<link rel="stylesheet" href="<%= url_for(theme.asset.remixicon) %>">
 
-<%- js(theme.asset.jquery) %>
-<%- js(theme.asset.heti_add_on_js) %>
-<%- js(theme.asset.utils) %>
+<script src="<%= url_for(theme.asset.jquery) %>"></script>
+<script src="<%= url_for(theme.asset.heti_add_on_js) %>"></script>
+<script src="<%= url_for(theme.asset.utils) %>"></script>
 
 <%- partial('_plugins/nprogress') %>
 <%- partial('_plugins/theme') %>

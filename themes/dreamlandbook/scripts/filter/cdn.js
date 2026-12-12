@@ -9,6 +9,7 @@ const { version } = require('../../package.json')
 const path = require('path')
 
 hexo.extend.filter.register('before_generate', () => {
+  const buildStamp = Date.now()
   const themeConfig = hexo.theme.config
   const { CDN } = themeConfig
 
@@ -67,7 +68,10 @@ hexo.extend.filter.register('before_generate', () => {
       data[key] = cdnSource[type]
     })
 
-    if (cond === 'internal') data.main_css = 'css/main.css'
+    if (cond === 'internal') {
+      Object.keys(data).forEach(k => { data[k] = `${data[k]}?v=${buildStamp}` })
+      data.main_css = `css/main.css?v=${buildStamp}`
+    }
     return data
   }
 

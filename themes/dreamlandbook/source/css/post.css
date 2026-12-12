@@ -80,3 +80,123 @@
   text-align: center;
   opacity: 0.65;
 }
+
+/* ---------- 文章版权卡 ---------- */
+.post-license {
+  position: relative;
+  margin: 1.75rem 0;
+  padding: 1rem 1.1rem;
+  border: 1px solid rgba(128, 128, 128, .22);
+  border-radius: .75rem;
+  background: rgba(128, 128, 128, .06);
+  overflow: hidden;
+}
+
+.post-license-body {
+  position: relative;
+  z-index: 1;
+}
+
+.post-license-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: .3rem;
+  margin: 0;
+  font-size: .68rem;
+  letter-spacing: .12em;
+  color: #9a9a9a;
+}
+
+.post-license-title {
+  margin: .4rem 0 0;
+  font-size: 1rem;
+  font-weight: 700;
+  line-height: 1.55;
+  color: inherit;
+  overflow-wrap: anywhere;
+}
+
+.post-license-link {
+  display: flex;
+  align-items: flex-start;
+  gap: .3rem;
+  margin-top: .45rem;
+  font-size: .8rem;
+  line-height: 1.6;
+  color: #8a8a8a;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+  word-break: break-all;
+}
+
+.post-license-link i {
+  margin-top: .18rem;
+  flex: 0 0 auto;
+  font-size: .9rem;
+}
+
+.post-license-link:hover {
+  color: var(--roy-theme);
+}
+
+.post-license-meta {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: .8rem 1rem;
+  margin: 1rem 0 0;
+  padding: .9rem 0 0;
+  border-top: 1px dashed rgba(128, 128, 128, .28);
+}
+
+.post-license-cell {
+  min-width: 0;
+}
+
+.post-license-cell dt {
+  margin: 0 0 .2rem;
+  font-size: .7rem;
+  color: #9a9a9a;
+}
+
+.post-license-cell dd {
+  margin: 0;
+  font-size: .85rem;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.post-license-icons {
+  display: flex;
+  align-items: center;
+  gap: .35rem;
+}
+
+.post-license-icons .license-icon {
+  width: 1rem;
+  height: 1rem;
+  flex: 0 0 auto;
+}
+
+.post-license-note {
+  margin: .9rem 0 0;
+  font-size: .78rem;
+  line-height: 1.7;
+  color: #9a9a9a;
+}
+
+.post-license .cc-watermark {
+  position: absolute;
+  right: -2.5rem;
+  top: -1.75rem;
+  width: 12rem;
+  opacity: .05;
+  pointer-events: none;
+  display: none;
+}
+
+@media (min-width: 768px) {
+  .post-license { padding: 1.25rem 1.5rem; }
+  .post-license-meta { display: flex; gap: 2rem; }
+  .post-license-title { font-size: 1.05rem; }
+  .post-license .cc-watermark { display: block; }
+}
