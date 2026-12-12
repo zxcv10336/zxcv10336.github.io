@@ -3,9 +3,7 @@
 <% var tagCount = site.tags.length %>
 <div class="home">
     <div class="home-hero">
-        <h1 class="site-title heti--serif home-hero-title relative before:absolute before:block
-                   before:w-2 before:h-2 before:top-0 before:-right-2 before:rounded before:border-red-700
-                   before:border-2 before:border-solid"
+        <h1 class="site-title heti--serif home-hero-title has-seal"
             style="font-family: <%= theme.title_font.enable ? theme.title_font.family : '' %>;
                    font-size: <%= theme.title_font.enable ? theme.title_font.font_size : '' %>;">
             <%= (theme.site && theme.site.title) || config.title %>

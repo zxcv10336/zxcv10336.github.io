@@ -17,6 +17,20 @@
   color: inherit;
 }
 
+/* 站名后的朱红落款印，替代原来悬空的红色圆点 */
+.home-hero-title.has-seal { position: relative; }
+.home-hero-title.has-seal::after {
+  content: "";
+  position: absolute;
+  right: -.16em;
+  bottom: .06em;
+  width: .12em;
+  height: .12em;
+  background: #b3342b;
+  border-radius: 1px;
+  opacity: .92;
+}
+
 .home-hero-tagline {
   margin: 1rem 0 0;
   font-size: .9rem;
