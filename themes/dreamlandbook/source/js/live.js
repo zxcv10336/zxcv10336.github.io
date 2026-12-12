@@ -1,4 +1,4 @@
-/* 云上驿 · 动态交互层
+/* 升卿 · 动态交互层
  * 命令面板(⌘K) / 点赞 / 收藏 / 分享 / 二维码 / 海报 / 阅读次数 / 字号 / 朗读
  * 评论（giscus） / 最近读过 / 随便看看 / 时段问候
  * 个人数据全部存在浏览器本地，不上传服务器
@@ -371,11 +371,11 @@
 
       // 顶部：站名 + 日期
       ctx.fillStyle = bg.ink
-      ctx.font = '600 26px ' + SERIF
-      ctx.fillText('云上驿', PAD, 150)
+      ctx.font = '600 30px ' + SERIF
+      ctx.fillText('升卿', PAD, 150)
       ctx.font = '15px ' + SANS
       ctx.fillStyle = bg.sub
-      drawSpaced(ctx, 'YUNSHANGYI', PAD + 108, 148, 3, 'left')
+      drawSpaced(ctx, 'SHENGQING', PAD + 76, 148, 3, 'left')
       if (dateText) {
         ctx.textAlign = 'right'
         ctx.font = '18px ' + SANS
@@ -481,7 +481,7 @@
 
   function renderPosterModal(blob, title, dateText, tags, url) {
     var obj = URL.createObjectURL(blob)
-    var name = (title || '云上驿').slice(0, 24).replace(/[\\/:*?"<>|]/g, '_') + '.png'
+    var name = (title || '升卿').slice(0, 24).replace(/[\\/:*?"<>|]/g, '_') + '.png'
 
     openModal(
       '<p class="ysy-modal-title">文章海报</p>' +
@@ -778,7 +778,7 @@
 
     var line = document.createElement('p')
     line.className = 'home-greeting'
-    line.textContent = greeting() + '，欢迎来到云上驿'
+    line.textContent = greeting() + '，欢迎来到升卿'
     hero.appendChild(line)
 
     var actions = document.createElement('div')
