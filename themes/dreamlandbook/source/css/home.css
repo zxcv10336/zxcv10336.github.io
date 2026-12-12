@@ -2,7 +2,7 @@
 .home {
   max-width: 72rem;
   margin: 0 auto;
-  padding: 0 1.25rem 1rem;
+  padding: 0 1.25rem 6rem;
 }
 
 .home-hero {
@@ -314,7 +314,7 @@ html.dark .side-card { background: rgba(255, 255, 255, .03); }
 .side-nav a:hover { color: var(--roy-theme); }
 
 @media (min-width: 768px) {
-  .home { padding: 0 3rem 1.5rem; }
+  .home { padding: 0 3rem 4.5rem; }
   .home-hero { padding: 3.5rem 0 2.25rem; }
   .post-card-excerpt { -webkit-line-clamp: 2; }
   .post-card-link { padding: 1.35rem 1.25rem; }
@@ -415,3 +415,6 @@ html.dark .friend-name { color: #d8d8dd; }
   font-size: .68rem;
   color: #b0b0b0;
 }
+
+/* 去掉页脚后，正文底部兜底留白 */
+main { padding-bottom: 3.5rem; }
