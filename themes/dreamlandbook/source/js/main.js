@@ -25,19 +25,6 @@ const registerMobileMenu = () => {
   });
 }
 
-// dark mode
-const registerDarkMode = () => {
-  const root = document.documentElement
-  const icon = $("#theme-icon")
-  const sync = (dark) => {
-    root.classList.toggle('dark', dark)
-    icon.attr('class', dark ? 'ri-sun-line' : 'ri-moon-line')
-    localStorage.setItem('theme', dark ? 'dark' : 'light')
-  }
-  sync(root.classList.contains('dark'))
-  $("#toggle-dark").click(() => sync(!root.classList.contains('dark')))
-}
-
 // header page title
 const registerHeaderPageTitle = () => {
   // 监听文章标题消失时，在header中显示文章标题
@@ -215,7 +202,6 @@ const showThemeInfo = () => {
 $(document).ready(function () {
   showThemeInfo();
   registerMobileMenu();
-  registerDarkMode();
   registerGoTop();
   preventTouchGesture()
   registerHeaderBottomBorder();
