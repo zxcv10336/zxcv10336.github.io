@@ -15,9 +15,6 @@
                        font-size: <%= theme.title_font.enable ? theme.title_font.font_size : '' %>;">
                 <%= (theme.site && theme.site.title) || config.title %>
             </h1>
-            <p class="text-gray-500 mt-2">
-                <%= (theme.site && theme.site.subtitle) || config.subtitle %>
-            </p>
         </div>
     <% } %>
     <% var last_month = ''; %>
