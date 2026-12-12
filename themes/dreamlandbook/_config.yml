@@ -2,7 +2,7 @@
 site:
   title: 云上驿
   subtitle: ZXCV10336
-  theme_color: '#009688'
+  theme_color: '#18181b'
 
 # Header
 nav:
