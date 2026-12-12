@@ -57,7 +57,7 @@ noticeOutdate:
   style: flat
   limit_day: 500
 
-favicon: /img/favicon.png
+favicon: /icons/icon-192.png
 logo: /img/logo.png
 avatar: /img/avatar.png
 

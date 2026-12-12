@@ -8,7 +8,7 @@ comments: false
   <div class="relative">
     <i class="ri-search-line absolute left-4 top-1/2 -translate-y-1/2 text-gray-400"></i>
     <input id="search-input" type="search" autocomplete="off" placeholder="搜索标题、标签或正文…"
-           class="w-full rounded-xl border border-gray-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 py-3 pl-11 pr-4 text-base outline-none focus:border-[color:var(--theme-primary-color)] transition-colors">
+           class="w-full rounded-xl border border-gray-200 dark:border-zinc-700 bg-white dark:bg-zinc-900 py-3 pl-11 pr-4 text-base outline-none focus:border-[color:var(--roy-theme)] transition-colors">
   </div>
   <p class="mt-3 text-sm text-gray-400">
     共 <span id="search-total">0</span> 篇文章，输入关键词开始搜索；支持按标签和分类过滤，结果按发布时间倒序。
@@ -23,7 +23,7 @@ comments: false
   #site-search .hit .meta { font-size:.78rem; color:#8a8a8a; display:flex; flex-wrap:wrap; gap:.5rem; }
   #site-search .hit .excerpt { font-size:.9rem; color:#555; margin-top:.4rem; line-height:1.7; }
   .dark #site-search .hit .excerpt { color:#c7c7c7; }
-  #site-search .hit mark { background:rgba(0,150,136,.18); color:inherit; padding:0 .1em; border-radius:2px; }
+  #site-search .hit mark { background:rgba(24,24,27,.14); color:inherit; padding:0 .1em; border-radius:2px; }
   #site-search .empty { padding:2rem 0; text-align:center; color:#8a8a8a; }
 </style>
 
@@ -107,6 +107,21 @@ comments: false
     if (q) input.value = q;
     render(q);
     input.focus();
+  });
+
+  // 快捷键：/ 聚焦搜索框，Esc 清空并退出
+  document.addEventListener('keydown', function (e) {
+    var tag = (document.activeElement && document.activeElement.tagName) || '';
+    var typing = tag === 'INPUT' || tag === 'TEXTAREA';
+    if (e.key === '/' && !typing) {
+      e.preventDefault();
+      input.focus();
+      input.select();
+    } else if (e.key === 'Escape' && document.activeElement === input) {
+      input.value = '';
+      render('');
+      input.blur();
+    }
   });
 })();
 </script>

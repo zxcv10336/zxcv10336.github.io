@@ -163,6 +163,44 @@
             </nav>
         </div>
     <% } %>
+    <!-- share -->
+    <div class="post-share" id="post-share" data-url="<%= config.url.replace(/\/$/, '') + url_for(page.path) %>" data-title="<%= page.title %>">
+        <span class="share-label"><i class="ri-share-line"></i> 分享这篇</span>
+        <button type="button" data-share="copy"><i class="ri-link"></i>复制链接</button>
+        <button type="button" data-share="system"><i class="ri-share-forward-line"></i>系统分享</button>
+    </div>
+    <!-- related -->
+    <%
+        var relatedPosts = [];
+        if (page.tags && page.tags.length) {
+            var tagNames = page.tags.toArray().map(function (t) { return t.name });
+            relatedPosts = site.posts.filter(function (p) {
+                if (p.path === page.path || !p.tags || !p.tags.length) return false;
+                return p.tags.toArray().some(function (t) { return tagNames.indexOf(t.name) > -1 });
+            }).sort('-date').limit(3).toArray();
+        }
+        if (relatedPosts.length < 3) {
+            var pickedPaths = relatedPosts.map(function (p) { return p.path });
+            site.posts.sort('-date').forEach(function (p) {
+                if (relatedPosts.length >= 3) return;
+                if (p.path === page.path || pickedPaths.indexOf(p.path) > -1) return;
+                relatedPosts.push(p);
+            });
+        }
+    %>
+    <% if (relatedPosts.length) { %>
+    <div class="related-posts">
+        <h3>接着读</h3>
+        <div class="related-grid">
+            <% relatedPosts.forEach(function (p) { %>
+                <a class="related-card no-a-hover" href="<%- url_for(p.path) %>">
+                    <span class="rc-title"><%- p.title %></span>
+                    <span class="rc-meta"><%- date(p.date, 'YYYY-MM-DD') %> · <%- min2read(p.content) %> 分钟</span>
+                </a>
+            <% }); %>
+        </div>
+    </div>
+    <% } %>
     <!-- comment -->
     <% if(theme.twikoo.enable && page.comment){ %>
         <div id="comment" class="article-comments mt-12"></div>

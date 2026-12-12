@@ -141,7 +141,122 @@ const addCopyright = () => {
 }
 
 const showThemeInfo = () => {
-  console.log('%c╔╦╗┬─┐┌─┐┌─┐┌┬┐┬  ┌─┐┌┐┌┌┬┐╔╗ ┌─┐┌─┐┬┌─\n ║║├┬┘├┤ ├─┤││││  ├─┤│││ ││╠╩╗│ ││ │├┴┐\n═╩╝┴└─└─┘┴ ┴┴ ┴┴─┘┴ ┴┘└┘─┴┘╚═╝└─┘└─┘┴ ┴', 'background: #009688;color: #fff;font-weight: bold', `hexo-theme-dreamlandbook® v1.0.0 contributed by LittleDreamLand﹢.`)
+  console.log('%c╔╦╗┬─┐┌─┐┌─┐┌┬┐┬  ┌─┐┌┐┌┌┬┐╔╗ ┌─┐┌─┐┬┌─\n ║║├┬┘├┤ ├─┤││││  ├─┤│││ ││╠╩╗│ ││ │├┴┐\n═╩╝┴└─└─┘┴ ┴┴ ┴┴─┘┴ ┴┘└┘─┴┘╚═╝└─┘└─┘┴ ┴', 'background: #18181b;color: #fff;font-weight: bold', `hexo-theme-dreamlandbook® v1.0.0 contributed by LittleDreamLand﹢.`)
+}
+
+
+// ---------- 阅读进度条 ----------
+const registerReadingProgress = () => {
+  const bar = document.querySelector('#reading-progress > i')
+  const article = document.querySelector('article.post-content')
+  if (!bar || !article) return
+  const update = () => {
+    const rect = article.getBoundingClientRect()
+    const total = rect.height - window.innerHeight + 160
+    const passed = 160 - rect.top
+    const p = total > 0 ? Math.min(1, Math.max(0, passed / total)) : 0
+    bar.style.width = (p * 100).toFixed(2) + '%'
+  }
+  update()
+  window.addEventListener('scroll', update, { passive: true })
+  window.addEventListener('resize', update)
+}
+
+// ---------- 正文图片灯箱 ----------
+const registerImageViewer = () => {
+  const article = document.querySelector('article.post-content')
+  if (!article) return
+  let viewer = null
+
+  const close = () => {
+    if (!viewer) return
+    const node = viewer
+    viewer = null
+    node.classList.remove('is-open')
+    document.documentElement.style.overflow = ''
+    setTimeout(() => node.remove(), 220)
+  }
+
+  const open = (src, alt) => {
+    if (!viewer) {
+      viewer = document.createElement('div')
+      viewer.className = 'img-viewer'
+      viewer.innerHTML =
+        '<img alt="">' +
+        '<div class="viewer-bar">' +
+        '<a class="viewer-btn" target="_blank" rel="noopener noreferrer"><i class="ri-external-link-line"></i><span>原图</span></a>' +
+        '<button class="viewer-btn" type="button"><i class="ri-close-line"></i><span>关闭</span></button>' +
+        '</div>'
+      document.body.appendChild(viewer)
+      viewer.addEventListener('click', (e) => {
+        if (e.target === viewer || e.target.closest('button')) close()
+      })
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') close()
+      })
+    }
+    viewer.querySelector('img').src = src
+    viewer.querySelector('img').alt = alt || ''
+    viewer.querySelector('a').href = src
+    viewer.classList.add('is-open')
+    document.documentElement.style.overflow = 'hidden'
+  }
+
+  article.addEventListener('click', (e) => {
+    const img = e.target.closest('img')
+    if (!img || img.closest('.img-viewer') || img.dataset.noViewer !== undefined) return
+    e.preventDefault()
+    open(img.currentSrc || img.src, img.alt)
+  })
+}
+
+// ---------- 分享 ----------
+const copyToClipboard = (text) => {
+  const fallback = () => {
+    const ta = document.createElement('textarea')
+    ta.value = text
+    ta.setAttribute('readonly', '')
+    ta.style.position = 'fixed'
+    ta.style.top = '0'
+    ta.style.opacity = '0'
+    document.body.appendChild(ta)
+    ta.select()
+    ta.setSelectionRange(0, text.length)
+    try { document.execCommand('copy') } catch (err) { /* ignore */ }
+    document.body.removeChild(ta)
+    return Promise.resolve()
+  }
+  if (navigator.clipboard && window.isSecureContext) {
+    return navigator.clipboard.writeText(text).catch(fallback)
+  }
+  return fallback()
+}
+
+const registerShare = () => {
+  const wrap = document.getElementById('post-share')
+  if (!wrap) return
+  const url = wrap.dataset.url || location.href
+  const title = wrap.dataset.title || document.title
+  wrap.addEventListener('click', (e) => {
+    const btn = e.target.closest('[data-share]')
+    if (!btn) return
+    const type = btn.dataset.share
+    if (type === 'system' && navigator.share) {
+      navigator.share({ title: title, url: url }).catch(() => { })
+      return
+    }
+    copyToClipboard(url).then(() => {
+      dlf.toast('链接已复制', 'default', 'ri-link')
+    })
+  })
+}
+
+// ---------- Service Worker ----------
+const registerServiceWorker = () => {
+  if (!('serviceWorker' in navigator)) return
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('/sw.js').catch(() => { })
+  })
 }
 
 $(document).ready(function () {
@@ -153,5 +268,9 @@ $(document).ready(function () {
   if ($("#article-title").length > 0) {
     registerHeaderPageTitle();
     registerCopyCode();
+    registerReadingProgress();
+    registerImageViewer();
+    registerShare();
   }
+  registerServiceWorker();
 });
