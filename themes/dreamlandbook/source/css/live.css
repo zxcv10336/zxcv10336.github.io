@@ -580,7 +580,14 @@ html.dark .ysy-modal-panel { background: #1c1c20; }
 .qr-box { display: flex; justify-content: center; padding: .5rem 0; }
 .qr-box svg { border-radius: .4rem; }
 
-.poster-box img { display: block; width: 100%; border-radius: .6rem; }
+.poster-box { position: relative; }
+.poster-box img { display: block; width: 100%; border-radius: .6rem; transition: opacity .2s ease; }
+.poster-box.is-loading img { opacity: .35; }
+.poster-box.is-loading::after {
+  content: "换一张…";
+  position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+  font-size: .8rem; letter-spacing: .12em; color: #fff; opacity: .85;
+}
 
 .ysy-modal-actions { display: flex; gap: .5rem; margin-top: .9rem; }
 
@@ -682,3 +689,14 @@ html.dark .giscus-wrap { background: rgba(255, 255, 255, .03); }
   .pt-icon { width: 2.6rem; height: 2.6rem; font-size: 1.02rem; }
   .pt-item { font-size: .68rem; }
 }
+
+/* 海报操作按钮（三枚） */
+.ysy-modal-actions button:first-child {
+  background: rgba(128, 128, 128, .1);
+  color: inherit;
+}
+.ysy-modal-actions button:nth-child(2) {
+  background: var(--roy-theme);
+  color: #fff;
+}
+.ysy-modal-actions i { margin-right: .2rem; }

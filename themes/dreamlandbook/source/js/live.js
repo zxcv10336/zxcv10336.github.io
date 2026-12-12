@@ -229,12 +229,65 @@
     }).catch(function () { toast('二维码组件加载失败', 'ri-error-warning-line') })
   }
 
-  /* ---------------- 海报 ---------------- */
-  function wrapText(ctx, text, maxWidth, maxLines) {
+  /* ---------------- 海报（随机模板） ---------------- */
+  var POSTER_BG = [
+    { src: '/images/poster/bg1.jpg', ink: '#20201f', sub: '#6f6a63', accent: '#8b2b24', veil: 'light' },
+    { src: '/images/poster/bg2.jpg', ink: '#f4efe8', sub: '#b3aca2', accent: '#d1605a', veil: 'dark' },
+    { src: '/images/poster/bg3.jpg', ink: '#1e2a35', sub: '#6b7a86', accent: '#35617f', veil: 'light' },
+    { src: '/images/poster/bg4.jpg', ink: '#201f1e', sub: '#6d675f', accent: '#4a3b2c', veil: 'light' },
+    { src: '/images/poster/bg5.jpg', ink: '#22303a', sub: '#647c80', accent: '#2f6f6a', veil: 'light' },
+    { src: '/images/poster/bg6.jpg', ink: '#3a2a1c', sub: '#7b6450', accent: '#8a5a2b', veil: 'warm' }
+  ]
+  var imagePool = {}
+  function loadImage(src) {
+    if (imagePool[src]) return imagePool[src]
+    imagePool[src] = new Promise(function (resolve, reject) {
+      var img = new Image()
+      img.onload = function () { resolve(img) }
+      img.onerror = reject
+      img.src = src
+    })
+    return imagePool[src]
+  }
+
+  function pick(arr) { return arr[Math.floor(Math.random() * arr.length)] }
+
+  function roundRect(ctx, x, y, w, h, r) {
+    ctx.beginPath()
+    ctx.moveTo(x + r, y)
+    ctx.arcTo(x + w, y, x + w, y + h, r)
+    ctx.arcTo(x + w, y + h, x, y + h, r)
+    ctx.arcTo(x, y + h, x, y, r)
+    ctx.arcTo(x, y, x + w, y, r)
+    ctx.closePath()
+  }
+
+  function drawCover(ctx, img, W, H) {
+    var r = Math.max(W / img.width, H / img.height)
+    var w = img.width * r
+    var h = img.height * r
+    ctx.drawImage(img, (W - w) / 2, (H - h) / 2, w, h)
+  }
+
+  function drawSpaced(ctx, text, x, y, spacing, align) {
+    var total = 0
+    for (var i = 0; i < text.length; i++) total += ctx.measureText(text[i]).width + spacing
+    total -= spacing
+    var cx = align === 'right' ? x - total : (align === 'center' ? x - total / 2 : x)
+    for (var j = 0; j < text.length; j++) {
+      var ch = text[j]
+      ctx.fillText(ch, cx, y)
+      cx += ctx.measureText(ch).width + spacing
+    }
+    return total
+  }
+
+  function wrapLines(ctx, text, maxWidth, maxLines) {
     var lines = []
     var line = ''
     for (var i = 0; i < text.length; i++) {
       var ch = text[i]
+      if (ch === '\n') { lines.push(line); line = ''; continue }
       if (ctx.measureText(line + ch).width > maxWidth && line) {
         lines.push(line)
         line = ch
@@ -244,131 +297,238 @@
       }
     }
     if (line) lines.push(line)
-    return lines
+    return lines.slice(0, maxLines)
   }
 
-  function buildPosterCanvas(title, meta, url) {
-    var W = 1080, H = 1440
-    var c = document.createElement('canvas')
-    c.width = W
-    c.height = H
-    var x = c.getContext('2d')
+  function softScrim(ctx, cx, cy, radius, dark) {
+    var g = ctx.createRadialGradient(cx, cy, radius * 0.15, cx, cy, radius)
+    if (dark) {
+      g.addColorStop(0, 'rgba(10,10,12,.62)')
+      g.addColorStop(.62, 'rgba(10,10,12,.34)')
+      g.addColorStop(1, 'rgba(10,10,12,0)')
+    } else {
+      g.addColorStop(0, 'rgba(255,255,255,.78)')
+      g.addColorStop(.62, 'rgba(255,255,255,.46)')
+      g.addColorStop(1, 'rgba(255,255,255,0)')
+    }
+    ctx.fillStyle = g
+    ctx.fillRect(cx - radius, cy - radius, radius * 2, radius * 2)
+  }
 
-    x.fillStyle = '#f7f9fe'
-    x.fillRect(0, 0, W, H)
-    x.fillStyle = '#18181b'
-    x.fillRect(0, 0, W, 12)
+  function drawQr(ctx, img, x, y, size, pad) {
+    pad = pad == null ? 18 : pad
+    ctx.save()
+    ctx.shadowColor = 'rgba(0,0,0,.16)'
+    ctx.shadowBlur = 30
+    ctx.shadowOffsetY = 10
+    ctx.fillStyle = '#ffffff'
+    roundRect(ctx, x - pad, y - pad, size + pad * 2, size + pad * 2, 26)
+    ctx.fill()
+    ctx.restore()
+    ctx.drawImage(img, x, y, size, size)
+  }
 
-    x.fillStyle = '#18181b'
-    x.font = '600 56px "Long Cang", "Songti SC", "Noto Serif SC", serif'
-    x.fillText('云上驿', 80, 150)
+  function qrToImage(url, size) {
+    return loadQrLib().then(function () {
+      var svg = qrSvg(url, size)
+      return loadImage('data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg))
+    })
+  }
 
-    x.fillStyle = '#a0a0a0'
-    x.font = '22px -apple-system, "PingFang SC", sans-serif'
-    x.fillText('写代码，也写故事', 80, 196)
+  var SERIF = '"Songti SC", "Noto Serif SC", "Source Han Serif SC", serif'
+  var SANS = '-apple-system, "PingFang SC", "Noto Sans SC", sans-serif'
 
-    x.strokeStyle = 'rgba(0,0,0,.08)'
-    x.lineWidth = 1
-    x.beginPath()
-    x.moveTo(80, 250)
-    x.lineTo(W - 80, 250)
-    x.stroke()
+  function composePoster(title, dateText, tags, url, cover) {
+    var W = 1080, H = 1440, PAD = 96
+    var bg = pick(POSTER_BG)
+    var layout = pick(['left', 'center', 'bottom'])
+    var sizeBase = pick([58, 64, 70])
+    var canvas = document.createElement('canvas')
+    canvas.width = W
+    canvas.height = H
+    var ctx = canvas.getContext('2d')
 
-    x.fillStyle = '#1f1f22'
-    x.font = '700 62px "Songti SC", "Noto Serif SC", serif'
-    var lines = wrapText(x, title || '', W - 160, 4)
-    var y = 360
-    lines.forEach(function (l) { x.fillText(l, 80, y); y += 92 })
+    return Promise.all([loadImage(bg.src), qrToImage(url, 240)]).then(function (res) {
+      var bgImg = res[0], qrImg = res[1]
 
-    x.fillStyle = '#8a8a8a'
-    x.font = '26px -apple-system, "PingFang SC", sans-serif'
-    x.fillText(meta || '', 80, y + 26)
+      drawCover(ctx, bgImg, W, H)
 
-    // 二维码
-    try {
-      var svg = qrSvg(url, 240)
-      var img = new Image()
-      img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg)
-      img.onload = function () {
-        x.fillStyle = '#fff'
-        x.fillRect(W - 340, H - 400, 260, 260)
-        x.drawImage(img, W - 330, H - 390, 240, 240)
-        x.fillStyle = '#9a9a9a'
-        x.font = '20px -apple-system, "PingFang SC", sans-serif'
-        x.fillText('扫码阅读全文', W - 340, H - 120)
+      // 遮罩：深色图压暗顶部，浅色图轻铺一层白纱保证文字对比
+      if (bg.veil === 'dark') {
+        var gd = ctx.createLinearGradient(0, 0, 0, H)
+        gd.addColorStop(0, 'rgba(12,12,14,.55)')
+        gd.addColorStop(.55, 'rgba(12,12,14,.32)')
+        gd.addColorStop(1, 'rgba(12,12,14,.62)')
+        ctx.fillStyle = gd
+        ctx.fillRect(0, 0, W, H)
+      } else if (bg.veil === 'warm') {
+        ctx.fillStyle = 'rgba(255,255,255,.38)'
+        ctx.fillRect(0, 0, W, H)
+      } else {
+        ctx.fillStyle = 'rgba(255,255,255,.22)'
+        ctx.fillRect(0, 0, W, H)
       }
-    } catch (e) { }
 
-    x.fillStyle = '#1f1f22'
-    x.font = '600 26px -apple-system, "PingFang SC", sans-serif'
-    x.fillText('云上驿', 80, H - 140)
-    x.fillStyle = '#a0a0a0'
-    x.font = '20px -apple-system, "PingFang SC", sans-serif'
-    x.fillText('zxcv10336.github.io', 80, H - 106)
+      // 顶部：站名 + 日期
+      ctx.fillStyle = bg.ink
+      ctx.font = '600 26px ' + SERIF
+      ctx.fillText('云上驿', PAD, 150)
+      ctx.font = '15px ' + SANS
+      ctx.fillStyle = bg.sub
+      drawSpaced(ctx, 'YUNSHANGYI', PAD + 108, 148, 3, 'left')
+      if (dateText) {
+        ctx.textAlign = 'right'
+        ctx.font = '18px ' + SANS
+        ctx.fillStyle = bg.sub
+        ctx.fillText(dateText, W - PAD, 148)
+        ctx.textAlign = 'left'
+      }
 
-    return c
+      // 正文标题区
+      ctx.fillStyle = bg.ink
+
+      if (layout === 'left') {
+        ctx.font = '700 ' + sizeBase + 'px ' + SERIF
+        var lineH = sizeBase * 1.34
+        var lines = wrapLines(ctx, title || '', W - PAD * 2, 4)
+        var y = 470
+        softScrim(ctx, W / 2, y + (lines.length - 1) * lineH / 2 - sizeBase * 0.3, 560, bg.veil === 'dark')
+        ctx.fillStyle = bg.ink
+        lines.forEach(function (l) { ctx.fillText(l, PAD, y); y += lineH })
+
+        // 强调短线
+        ctx.fillStyle = bg.accent
+        ctx.fillRect(PAD, y - lineH + 46, 72, 4)
+
+        // 标签
+        if (tags && tags.length) {
+          ctx.fillStyle = bg.sub
+          ctx.font = '20px ' + SANS
+          ctx.fillText(tags.join(' · '), PAD, y + 46)
+        }
+
+        // 底部站点信息
+        ctx.fillStyle = bg.ink
+        ctx.font = '600 22px ' + SANS
+        ctx.fillText('写代码，也写故事', PAD, H - 116)
+        ctx.fillStyle = bg.sub
+        ctx.font = '17px ' + SANS
+        ctx.fillText('zxcv10336.github.io', PAD, H - 86)
+
+        drawQr(ctx, qrImg, W - PAD - 216, H - PAD - 216 - 24, 216)
+      }
+
+      if (layout === 'center') {
+        ctx.textAlign = 'center'
+        ctx.font = '700 ' + (sizeBase - 2) + 'px ' + SERIF
+        var linesC = wrapLines(ctx, title || '', W - PAD * 2.2, 4)
+        var yc = 560
+        softScrim(ctx, W / 2, yc + (linesC.length - 1) * sizeBase * 1.36 / 2, 540, bg.veil === 'dark')
+        ctx.fillStyle = bg.ink
+        linesC.forEach(function (l) { ctx.fillText(l, W / 2, yc); yc += sizeBase * 1.36 })
+
+        ctx.fillStyle = bg.accent
+        ctx.fillRect(W / 2 - 34, yc - sizeBase + 40, 68, 3)
+
+        if (tags && tags.length) {
+          ctx.fillStyle = bg.sub
+          ctx.font = '20px ' + SANS
+          ctx.fillText(tags.join(' · '), W / 2, yc + 40)
+        }
+
+        ctx.fillStyle = bg.sub
+        ctx.font = '17px ' + SANS
+        ctx.fillText('zxcv10336.github.io', W / 2, H - 92)
+
+        drawQr(ctx, qrImg, W / 2 - 104, H - 420, 208)
+        ctx.textAlign = 'left'
+      }
+
+      if (layout === 'bottom') {
+        ctx.font = '700 ' + (sizeBase - 4) + 'px ' + SERIF
+        var linesB = wrapLines(ctx, title || '', W - PAD * 2 - 60, 3)
+        var yb = H - 430
+        softScrim(ctx, W / 2, yb + (linesB.length - 1) * sizeBase * 1.32 / 2, 520, bg.veil === 'dark')
+        ctx.fillStyle = bg.ink
+        linesB.forEach(function (l) { ctx.fillText(l, PAD, yb); yb += sizeBase * 1.32 })
+
+        if (tags && tags.length) {
+          ctx.fillStyle = bg.accent
+          ctx.font = '20px ' + SANS
+          ctx.fillText(tags.join(' · '), PAD, yb + 24)
+        }
+
+        ctx.fillStyle = bg.sub
+        ctx.font = '17px ' + SANS
+        ctx.fillText('zxcv10336.github.io', PAD, H - 72)
+
+        drawQr(ctx, qrImg, W - PAD - 168, 220, 168, 14)
+      }
+
+      return { canvas: canvas, layout: layout, bg: bg }
+    })
   }
 
-  function showPoster(title, meta, url) {
-    var canvas = buildPosterCanvas(title, meta, url)
-    // 二维码是异步绘制的，等一拍再导出
-    setTimeout(function () {
-      canvas.toBlob(function (blob) {
+  function showPoster(title, dateText, tags, url) {
+    toast('正在生成海报…', 'ri-image-line')
+    composePoster(title, dateText, tags, url).then(function (out) {
+      out.canvas.toBlob(function (blob) {
         if (!blob) { toast('海报生成失败', 'ri-error-warning-line'); return }
-        var obj = URL.createObjectURL(blob)
-        openModal(
-          '<p class="ysy-modal-title">文章海报</p>' +
-          '<div class="poster-box"><img id="poster-img" src="' + obj + '" alt="文章海报"></div>' +
-          '<div class="ysy-modal-actions">' +
-          '<button type="button" data-poster-download>保存图片</button>' +
-          '<button type="button" data-poster-share>分享海报</button>' +
-          '</div>',
-          'is-poster'
-        )
-        var name = (title || '云上驿').slice(0, 24).replace(/[\\/:*?"<>|]/g, '_') + '.png'
-        modalEl.addEventListener('click', function (e) {
-          if (e.target.closest('[data-poster-download]')) {
-            var a = document.createElement('a')
-            a.href = obj
-            a.download = name
-            a.click()
-            toast('已保存到下载目录', 'ri-download-line')
-          }
-          if (e.target.closest('[data-poster-share]')) {
-            var file = new File([blob], name, { type: 'image/png' })
-            if (navigator.canShare && navigator.canShare({ files: [file] })) {
-              navigator.share({ files: [file], title: title, text: meta }).catch(function () { })
-            } else {
-              toast('当前浏览器不支持分享图片，请长按保存', 'ri-information-line')
-            }
-          }
-        })
+        renderPosterModal(blob, title, dateText, tags, url)
       }, 'image/png', 0.92)
-    }, 260)
+    }).catch(function () { toast('海报生成失败，请重试', 'ri-error-warning-line') })
   }
 
+  function renderPosterModal(blob, title, dateText, tags, url) {
+    var obj = URL.createObjectURL(blob)
+    var name = (title || '云上驿').slice(0, 24).replace(/[\\/:*?"<>|]/g, '_') + '.png'
 
-  /* ---------------- 打赏 ---------------- */
-  function showReward(wechat, alipay) {
-    var html = '<p class="ysy-modal-title">打赏</p>' +
-      '<p class="ysy-modal-sub">如果这篇内容帮到你，可以请我喝杯咖啡</p>' +
-      '<div class="reward-tabs">' +
-      '<button type="button" class="reward-tab is-active" data-tab="wechat"><i class="ri-wechat-line"></i>微信</button>' +
-      '<button type="button" class="reward-tab" data-tab="alipay"><i class="ri-alipay-line"></i>支付宝</button>' +
-      '</div>' +
-      '<div class="reward-pane" data-pane="wechat"><img src="' + wechat + '" alt="微信赞赏码" loading="lazy"></div>' +
-      '<div class="reward-pane is-hidden" data-pane="alipay"><img src="' + alipay + '" alt="支付宝赞赏码" loading="lazy"></div>' +
-      '<p class="ysy-modal-tip">长按图片保存，或用另一台设备扫码</p>'
-    openModal(html, 'is-reward')
-    modalEl.querySelector('.reward-tabs').addEventListener('click', function (e) {
-      var tab = e.target.closest('[data-tab]')
-      if (!tab) return
-      Array.prototype.forEach.call(modalEl.querySelectorAll('.reward-tab'), function (b) {
-        b.classList.toggle('is-active', b === tab)
-      })
-      Array.prototype.forEach.call(modalEl.querySelectorAll('.reward-pane'), function (pane) {
-        pane.classList.toggle('is-hidden', pane.dataset.pane !== tab.dataset.tab)
-      })
+    openModal(
+      '<p class="ysy-modal-title">文章海报</p>' +
+      '<p class="ysy-modal-sub">自动随机配色与版式，每次点都不一样</p>' +
+      '<div class="poster-box"><img id="poster-img" src="' + obj + '" alt="文章海报"></div>' +
+      '<div class="ysy-modal-actions">' +
+      '<button type="button" data-poster-regen><i class="ri-refresh-line"></i> 换一张</button>' +
+      '<button type="button" data-poster-download>保存</button>' +
+      '<button type="button" data-poster-share>分享</button>' +
+      '</div>',
+      'is-poster'
+    )
+
+    modalEl.addEventListener('click', function (e) {
+      if (e.target.closest('[data-poster-regen]')) {
+        var box = document.querySelector('.poster-box')
+        if (box) box.classList.add('is-loading')
+        composePoster(title, dateText, tags, url).then(function (out) {
+          out.canvas.toBlob(function (nb) {
+            if (!nb) { if (box) box.classList.remove('is-loading'); return }
+            var nu = URL.createObjectURL(nb)
+            var im = document.getElementById('poster-img')
+            if (im) im.src = nu
+            URL.revokeObjectURL(obj)
+            obj = nu
+            blob = nb
+            if (box) box.classList.remove('is-loading')
+          }, 'image/png', 0.92)
+        }).catch(function () { if (box) box.classList.remove('is-loading') })
+        return
+      }
+      if (e.target.closest('[data-poster-download]')) {
+        var a = document.createElement('a')
+        a.href = obj
+        a.download = name
+        a.click()
+        toast('已保存到下载目录', 'ri-download-line')
+        return
+      }
+      if (e.target.closest('[data-poster-share]')) {
+        var file = new File([blob], name, { type: 'image/png' })
+        if (navigator.canShare && navigator.canShare({ files: [file] })) {
+          navigator.share({ files: [file], title: title }).catch(function () { })
+        } else {
+          toast('当前浏览器不支持分享图片，请长按保存', 'ri-information-line')
+        }
+      }
     })
   }
 
@@ -475,8 +635,10 @@
       if (act === 'qr') { showQr(url, title); return }
       if (act === 'poster') {
         var dateEl = document.querySelector('header time')
-        var meta = [(dateEl ? dateEl.textContent.trim() : ''), '云上驿'].filter(Boolean).join(' · ')
-        showPoster(title, meta, url)
+        var dateText = dateEl ? dateEl.textContent.trim() : ''
+        var tagList = Array.prototype.map.call(document.querySelectorAll('.post-content ~ * a[href*="/tags/"], a[href*="/tags/"]'), function (a) { return a.textContent.trim() })
+        tagList = tagList.filter(function (t, i, arr) { return t && arr.indexOf(t) === i }).slice(0, 3)
+        showPoster(title, dateText, tagList, url)
         return
       }
       // share 由 main.js 处理
