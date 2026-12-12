@@ -1,0 +1,111 @@
+<% var postCount = site.posts.length %>
+<% var catCount = site.categories.length %>
+<% var tagCount = site.tags.length %>
+<div class="home">
+    <div class="home-hero">
+        <h1 class="site-title heti--serif home-hero-title relative before:absolute before:block
+                   before:w-2 before:h-2 before:top-0 before:-right-2 before:rounded before:border-red-700
+                   before:border-2 before:border-solid"
+            style="font-family: <%= theme.title_font.enable ? theme.title_font.family : '' %>;
+                   font-size: <%= theme.title_font.enable ? theme.title_font.font_size : '' %>;">
+            <%= (theme.site && theme.site.title) || config.title %>
+        </h1>
+        <p class="home-hero-tagline">写代码，也写故事</p>
+        <div class="home-hero-stats">
+            <span><b><%= postCount %></b> 篇文章</span>
+            <span class="home-dot"></span>
+            <span><b><%= catCount %></b> 个分类</span>
+            <span class="home-dot"></span>
+            <span><b><%= tagCount %></b> 个标签</span>
+        </div>
+    </div>
+
+    <div class="home-grid">
+        <main class="home-list">
+            <% page.posts.each(function (post) { %>
+            <article class="post-card">
+                <a class="post-card-link" href="<%- url_for(post.path) %>">
+                    <div class="post-card-head">
+                        <time class="post-card-date" datetime="<%- date(post.date, 'YYYY-MM-DD') %>">
+                            <b><%- date(post.date, 'DD') %></b>
+                            <span><%- date(post.date, 'YYYY.MM') %></span>
+                        </time>
+                        <div class="post-card-body">
+                            <h2 class="post-card-title"><%- post.title %></h2>
+                            <p class="post-card-excerpt"><%- truncate(strip_html(post.excerpt || post.content), { length: 120 }) %></p>
+                            <div class="post-card-meta">
+                                <% if (post.sticky) { %><span class="post-card-sticky"><i class="ri-skip-up-line"></i>置顶</span><% } %>
+                                <span><i class="ri-time-line"></i><%= min2read(post.content) %> 分钟</span>
+                                <% post.tags.data.slice(0, 3).forEach(function (tag) { %>
+                                    <span class="post-card-tag"><%= tag.name %></span>
+                                <% }) %>
+                                <span class="post-card-more">阅读<i class="ri-arrow-right-line"></i></span>
+                            </div>
+                        </div>
+                    </div>
+                </a>
+            </article>
+            <% }) %>
+            <%- partial('_partial/pager', {cache: true}) %>
+        </main>
+
+        <aside class="home-side">
+            <div class="side-card side-brand">
+                <img class="side-brand-icon" src="/icons/icon-192.png" alt="云上驿" width="48" height="48" loading="lazy">
+                <div>
+                    <p class="side-brand-name">云上驿</p>
+                    <p class="side-brand-sub"><%= config.author %></p>
+                </div>
+                <p class="side-brand-bio">Android 折腾记录与 AI 写作系统，内容都来自跑通之后再回看的笔记。</p>
+                <div class="side-brand-links">
+                    <% for (var key in theme.links) { %>
+                        <a href="<%= theme.links[key] %>" title="<%- key %>"><i class="ri-<%- key.toLowerCase() %>-line"></i></a>
+                    <% } %>
+                    <a href="/about" title="关于"><i class="ri-user-3-line"></i></a>
+                </div>
+            </div>
+
+            <div class="side-card">
+                <p class="side-card-title"><i class="ri-price-tag-3-line"></i>常用标签</p>
+                <div class="side-tags">
+                    <% var sortedTags = site.tags.toArray().sort(function (a, b) { return b.length - a.length }).slice(0, 12) %>
+                    <% sortedTags.forEach(function (tag) { %>
+                        <a href="<%= url_for(tag.path) %>" class="side-tag"><%= tag.name %><em><%= tag.length %></em></a>
+                    <% }) %>
+                </div>
+            </div>
+
+            <div class="side-card">
+                <p class="side-card-title"><i class="ri-calendar-2-line"></i>年份归档</p>
+                <div class="side-nav">
+                    <% var yearMap = {} %>
+                    <% site.posts.each(function (p) { var y = p.date.year(); yearMap[y] = (yearMap[y] || 0) + 1 }) %>
+                    <% Object.keys(yearMap).sort().reverse().forEach(function (y) { %>
+                        <a href="/archives/<%= y %>">
+                            <i class="ri-folder-3-line"></i><%= y %> 年
+                            <em class="side-nav-count"><%= yearMap[y] %></em>
+                        </a>
+                    <% }) %>
+                </div>
+            </div>
+        </aside>
+    </div>
+
+    <% var friends = site.data.friends || [] %>
+    <% if (friends.length) { %>
+    <section class="home-friends">
+        <div class="home-friends-head">
+            <p class="home-friends-title"><i class="ri-links-line"></i>友情链接</p>
+            <a class="home-friends-all" href="/links">全部<i class="ri-arrow-right-s-line"></i></a>
+        </div>
+        <div class="home-friends-grid">
+            <% friends.forEach(function (f) { %>
+                <a class="friend-item" href="<%= f.link %>" target="_blank" rel="noopener">
+                    <span class="friend-name"><%= f.name %></span>
+                    <span class="friend-desc"><%= f.desc %></span>
+                </a>
+            <% }) %>
+        </div>
+    </section>
+    <% } %>
+</div>
