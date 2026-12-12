@@ -4,6 +4,13 @@
     <%- partial('_partial/toc') %>
 <% } %>
 <section class="rounded-sm px-6 pb-12 max-w-6xl mx-auto md:px-12 bg-background bg-opacity-80 dark:bg-opacity-80 dark:bg-background-dark">
+<%
+  // 从正文里取第一张图作为封面
+  function postCover(p) {
+    var m = String((p && p.content) || '').match(/<img[^>]+src=["']([^"']+)["']/i);
+    return m ? m[1] : '';
+  }
+%>
     <!-- header -->
     <header class="overflow-hidden pt-6 pb-6 md:pt-12">
         <div class="pt-4 md:pt-6">
@@ -46,27 +53,6 @@
             class="heti text-lg post-content mt-10 prose dark:prose-invert post-content <%= page.sans ? '' : 'heti--serif' %> <%= page.customClass %>">
         <%- page.content %>
     </article>
-    <!-- prev and next -->
-    <div class="flex justify-between mt-12 pt-6 border-t border-gray-200">
-        <div>
-            <% if (page.prev) { %>
-                <a href="<%- url_for(page.prev.path) %>"
-                   class="text-sm text-gray-400 hover:text-gray-500 flex justify-center">
-                    <i class="ri-arrow-left-s-line"></i>
-                    <%- page.prev.title %>
-                </a>
-            <% } %>
-        </div>
-        <div>
-            <% if (page.next) { %>
-                <a href="<%- url_for(page.next.path) %>"
-                   class="text-sm text-gray-400 hover:text-gray-500 flex justify-center">
-                    <%- page.next.title %>
-                    <i class="ri-arrow-right-s-line"></i>
-                </a>
-            <% } %>
-        </div>
-    </div>
     <!-- tag -->
     <% if (is_post()) { %>
         <% if (page.tags && page.tags.length) { %>
@@ -87,12 +73,62 @@
         <% } %>
         <%- partial('_partial/post-copyright') %>
     <% } %>
-    <!-- share -->
-    <div class="post-share" id="post-share" data-url="<%= config.url.replace(/\/$/, '') + url_for(page.path) %>" data-title="<%= page.title %>">
-        <span class="share-label"><i class="ri-share-line"></i> 分享这篇</span>
-        <button type="button" data-share="copy"><i class="ri-link"></i>复制链接</button>
-        <button type="button" data-share="system"><i class="ri-share-forward-line"></i>系统分享</button>
+    <!-- 底部操作栏 -->
+    <div class="post-toolbar" id="post-share"
+         data-url="<%= config.url.replace(/\/$/, '') + url_for(page.path) %>" data-title="<%= page.title %>">
+        <button type="button" class="pt-item" data-act="like" aria-label="点赞">
+            <span class="pt-icon"><i class="ri-heart-3-line"></i></span>
+            <em class="pt-label">点赞<span class="pt-like-count"></span></em>
+        </button>
+        <button type="button" class="pt-item" data-act="collect" aria-label="收藏">
+            <span class="pt-icon"><i class="ri-bookmark-line"></i></span>
+            <em class="pt-label">收藏</em>
+        </button>
+        <button type="button" class="pt-item" data-share="system" data-act="share" aria-label="分享">
+            <span class="pt-icon"><i class="ri-share-forward-line"></i></span>
+            <em class="pt-label">分享</em>
+        </button>
+        <button type="button" class="pt-item" data-act="qr" aria-label="二维码">
+            <span class="pt-icon"><i class="ri-qr-code-line"></i></span>
+            <em class="pt-label">二维码</em>
+        </button>
+        <button type="button" class="pt-item" data-act="poster" aria-label="生成海报">
+            <span class="pt-icon"><i class="ri-image-line"></i></span>
+            <em class="pt-label">海报</em>
+        </button>
     </div>
+
+    <!-- 上下篇 -->
+    <% var navCount = (page.prev ? 1 : 0) + (page.next ? 1 : 0) %>
+    <nav class="post-nav<%= navCount === 1 ? ' is-single' : '' %>">
+        <% if (page.prev) { %>
+            <a class="pn-card no-a-hover" href="<%- url_for(page.prev.path) %>">
+                <% var pvCover = postCover(page.prev) %>
+                <span class="pn-cover<%= pvCover ? '' : ' is-empty' %>"<% if (pvCover) { %> style="background-image:url('<%- pvCover %>')"<% } %>>
+                    <% if (!pvCover) { %><i class="ri-article-line"></i><% } %>
+                </span>
+                <span class="pn-body">
+                    <span class="pn-label"><i class="ri-arrow-left-s-line"></i>上一篇</span>
+                    <span class="pn-title"><%- page.prev.title %></span>
+                    <span class="pn-date"><%- date(page.prev.date, 'YYYY-MM-DD') %></span>
+                </span>
+            </a>
+        <% } %>
+        <% if (page.next) { %>
+            <a class="pn-card pn-next no-a-hover" href="<%- url_for(page.next.path) %>">
+                <% var nxCover = postCover(page.next) %>
+                <span class="pn-cover<%= nxCover ? '' : ' is-empty' %>"<% if (nxCover) { %> style="background-image:url('<%- nxCover %>')"<% } %>>
+                    <% if (!nxCover) { %><i class="ri-article-line"></i><% } %>
+                </span>
+                <span class="pn-body">
+                    <span class="pn-label">下一篇<i class="ri-arrow-right-s-line"></i></span>
+                    <span class="pn-title"><%- page.next.title %></span>
+                    <span class="pn-date"><%- date(page.next.date, 'YYYY-MM-DD') %></span>
+                </span>
+            </a>
+        <% } %>
+    </nav>
+
     <!-- related -->
     <%
         var relatedPosts = [];
@@ -117,14 +153,30 @@
         <h3>接着读</h3>
         <div class="related-grid">
             <% relatedPosts.forEach(function (p) { %>
-                <a class="related-card no-a-hover" href="<%- url_for(p.path) %>">
-                    <span class="rc-title"><%- p.title %></span>
-                    <span class="rc-meta"><%- date(p.date, 'YYYY-MM-DD') %> · <%- min2read(p.content) %> 分钟</span>
+                <% var rcCover = postCover(p) %>
+                <a class="related-card no-a-hover<%= rcCover ? ' has-cover' : '' %>" href="<%- url_for(p.path) %>">
+                    <% if (rcCover) { %>
+                        <span class="rc-thumb" style="background-image:url('<%- rcCover %>')"></span>
+                    <% } %>
+                    <span class="rc-text">
+                        <span class="rc-title"><%- p.title %></span>
+                        <span class="rc-meta"><%- date(p.date, 'YYYY-MM-DD') %> · <%- min2read(p.content) %> 分钟</span>
+                    </span>
                 </a>
             <% }); %>
         </div>
     </div>
     <% } %>
+
+    <!-- 评论 -->
+    <section class="post-comments" id="post-comments">
+        <h3 class="pc-title"><i class="ri-chat-3-line"></i>评论</h3>
+        <div id="giscus-wrap" class="giscus-wrap"
+             data-repo="zxcv10336/zxcv10336.github.io"
+             data-repo-id="R_kgDOWP8gtA"
+             data-category="General"
+             data-category-id="DIC_kwDOWP8gtM4DNTOd"></div>
+    </section>
 </section>
 <!-- js inspect -->
 <%- partial('_plugins/code_unfold') %>
