@@ -10,6 +10,10 @@ comments: false
 
 - GitHub：[zxcv10336](https://github.com/zxcv10336)
 - 酷安：[697912](https://www.coolapk.com/u/697912)
+- 小红书：[升卿](https://www.xiaohongshu.com/user/profile/5da824c70000000001007f1a)
+- 微博：[7340282687](https://weibo.com/u/7340282687)
+- B站：[1339203925](https://space.bilibili.com/1339203925)
+- 抖音：[2199033248](https://www.douyin.com/search/2199033248?type=user)
 - 公众号：云上驿
 - 邮箱：[1370773709@qq.com](mailto:1370773709@qq.com)
 

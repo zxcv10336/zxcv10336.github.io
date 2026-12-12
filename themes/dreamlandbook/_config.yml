@@ -83,16 +83,16 @@ intro:
       url: https://www.coolapk.com/u/697912
       icon: ri-android-fill
     - name: 小红书
-      url: ''
+      url: https://www.xiaohongshu.com/user/profile/5da824c70000000001007f1a
       icon: ri-book-2-fill
     - name: 微博
-      url: ''
+      url: https://weibo.com/u/7340282687
       icon: ri-weibo-fill
     - name: B站
-      url: ''
+      url: https://space.bilibili.com/1339203925
       icon: ri-bilibili-fill
     - name: 抖音
-      url: ''
+      url: https://www.douyin.com/search/2199033248?type=user
       icon: ri-tiktok-fill
     - name: 邮箱
       url: mailto:1370773709@qq.com
