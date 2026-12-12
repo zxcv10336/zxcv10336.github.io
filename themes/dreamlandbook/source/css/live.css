@@ -639,3 +639,46 @@ html.dark .ysy-modal-panel { background: #1c1c20; }
 }
 
 html.dark .giscus-wrap { background: rgba(255, 255, 255, .03); }
+
+/* ================= 打赏 ================= */
+.reward-tabs {
+  display: flex;
+  gap: .4rem;
+  margin: .2rem 0 .9rem;
+}
+
+.reward-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: .3rem;
+  padding: .35rem .8rem;
+  font-size: .78rem;
+  color: #8a8a8a;
+  background: rgba(128, 128, 128, .08);
+  border: 1px solid transparent;
+  border-radius: 999px;
+  cursor: pointer;
+}
+
+.reward-tab.is-active {
+  color: #fff;
+  background: var(--roy-theme);
+}
+
+.reward-pane { display: flex; justify-content: center; }
+.reward-pane.is-hidden { display: none; }
+
+.reward-pane img {
+  display: block;
+  width: auto;
+  max-width: 78%;
+  max-height: 58vh;
+  border-radius: .6rem;
+  object-fit: contain;
+}
+
+@media (max-width: 420px) {
+  .pt-item { min-width: 3rem; }
+  .pt-icon { width: 2.6rem; height: 2.6rem; font-size: 1.02rem; }
+  .pt-item { font-size: .68rem; }
+}

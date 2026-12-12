@@ -62,3 +62,9 @@ CDN:
 extends:
   head:
   body:
+
+# 文章打赏
+reward:
+  enable: true
+  wechat: /images/reward/wechat.jpg
+  alipay: /images/reward/alipay.jpg

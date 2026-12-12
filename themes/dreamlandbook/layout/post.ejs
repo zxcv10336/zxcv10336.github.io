@@ -84,6 +84,13 @@
             <span class="pt-icon"><i class="ri-bookmark-line"></i></span>
             <em class="pt-label">收藏</em>
         </button>
+        <% if (theme.reward && theme.reward.enable) { %>
+        <button type="button" class="pt-item" data-act="reward"
+                data-wechat="<%- url_for(theme.reward.wechat) %>" data-alipay="<%- url_for(theme.reward.alipay) %>" aria-label="打赏">
+            <span class="pt-icon"><i class="ri-cup-line"></i></span>
+            <em class="pt-label">打赏</em>
+        </button>
+        <% } %>
         <button type="button" class="pt-item" data-share="system" data-act="share" aria-label="分享">
             <span class="pt-icon"><i class="ri-share-forward-line"></i></span>
             <em class="pt-label">分享</em>

@@ -347,6 +347,31 @@
     }, 260)
   }
 
+
+  /* ---------------- 打赏 ---------------- */
+  function showReward(wechat, alipay) {
+    var html = '<p class="ysy-modal-title">打赏</p>' +
+      '<p class="ysy-modal-sub">如果这篇内容帮到你，可以请我喝杯咖啡</p>' +
+      '<div class="reward-tabs">' +
+      '<button type="button" class="reward-tab is-active" data-tab="wechat"><i class="ri-wechat-line"></i>微信</button>' +
+      '<button type="button" class="reward-tab" data-tab="alipay"><i class="ri-alipay-line"></i>支付宝</button>' +
+      '</div>' +
+      '<div class="reward-pane" data-pane="wechat"><img src="' + wechat + '" alt="微信赞赏码" loading="lazy"></div>' +
+      '<div class="reward-pane is-hidden" data-pane="alipay"><img src="' + alipay + '" alt="支付宝赞赏码" loading="lazy"></div>' +
+      '<p class="ysy-modal-tip">长按图片保存，或用另一台设备扫码</p>'
+    openModal(html, 'is-reward')
+    modalEl.querySelector('.reward-tabs').addEventListener('click', function (e) {
+      var tab = e.target.closest('[data-tab]')
+      if (!tab) return
+      Array.prototype.forEach.call(modalEl.querySelectorAll('.reward-tab'), function (b) {
+        b.classList.toggle('is-active', b === tab)
+      })
+      Array.prototype.forEach.call(modalEl.querySelectorAll('.reward-pane'), function (pane) {
+        pane.classList.toggle('is-hidden', pane.dataset.pane !== tab.dataset.tab)
+      })
+    })
+  }
+
   /* ---------------- 文章工具栏 ---------------- */
   function registerToolbar() {
     var bar = document.getElementById('post-share')
@@ -443,6 +468,10 @@
         return
       }
 
+      if (act === 'reward') {
+        showReward(btn.dataset.wechat, btn.dataset.alipay)
+        return
+      }
       if (act === 'qr') { showQr(url, title); return }
       if (act === 'poster') {
         var dateEl = document.querySelector('header time')
