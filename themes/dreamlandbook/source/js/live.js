@@ -162,12 +162,16 @@
   var modalEl = null
   function openModal(inner, cls) {
     closeModal()
+    Array.prototype.forEach.call(document.querySelectorAll('.ysy-modal'), function (m) { m.remove() })
     modalEl = document.createElement('div')
     modalEl.className = 'ysy-modal' + (cls ? ' ' + cls : '')
     modalEl.innerHTML = '<div class="ysy-modal-mask" data-modal-close></div><div class="ysy-modal-panel">' +
       '<button class="ysy-modal-close" data-modal-close aria-label="关闭"><i class="ri-close-line"></i></button>' + inner + '</div>'
     document.body.appendChild(modalEl)
     document.body.classList.add('cmd-lock')
+    requestAnimationFrame(function () {
+      if (modalEl) modalEl.classList.add('is-open')
+    })
     modalEl.addEventListener('click', function (e) {
       if (e.target.closest('[data-modal-close]')) closeModal()
     })
@@ -175,10 +179,13 @@
   }
 
   function closeModal() {
-    if (!modalEl) return
-    modalEl.remove()
+    var el = modalEl
+    if (!el) return
     modalEl = null
     document.body.classList.remove('cmd-lock')
+    el.classList.remove('is-open')
+    el.classList.add('is-closing')
+    setTimeout(function () { if (el.parentNode) el.remove() }, 300)
   }
 
   /* ---------------- 二维码 ---------------- */
@@ -532,6 +539,29 @@
     })
   }
 
+  function showReward(wechat, alipay) {
+    var html = '<p class="ysy-modal-title">打赏</p>' +
+      '<p class="ysy-modal-sub">如果这篇内容帮到你，可以请我喝杯咖啡</p>' +
+      '<div class="reward-tabs">' +
+      '<button type="button" class="reward-tab is-active" data-tab="wechat"><i class="ri-wechat-line"></i>微信</button>' +
+      '<button type="button" class="reward-tab" data-tab="alipay"><i class="ri-alipay-line"></i>支付宝</button>' +
+      '</div>' +
+      '<div class="reward-pane" data-pane="wechat"><img src="' + wechat + '" alt="微信赞赏码" loading="lazy"></div>' +
+      '<div class="reward-pane is-hidden" data-pane="alipay"><img src="' + alipay + '" alt="支付宝赞赏码" loading="lazy"></div>' +
+      '<p class="ysy-modal-tip">长按图片保存，或用另一台设备扫码</p>'
+    openModal(html, 'is-reward')
+    modalEl.querySelector('.reward-tabs').addEventListener('click', function (e) {
+      var tab = e.target.closest('[data-tab]')
+      if (!tab) return
+      Array.prototype.forEach.call(modalEl.querySelectorAll('.reward-tab'), function (b) {
+        b.classList.toggle('is-active', b === tab)
+      })
+      Array.prototype.forEach.call(modalEl.querySelectorAll('.reward-pane'), function (pane) {
+        pane.classList.toggle('is-hidden', pane.dataset.pane !== tab.dataset.tab)
+      })
+    })
+  }
+
   /* ---------------- 文章工具栏 ---------------- */
   function registerToolbar() {
     var bar = document.getElementById('post-share')
@@ -855,7 +885,11 @@
     var seen = false
     try { seen = sessionStorage.getItem(INTRO_KEY) === '1' } catch (e) { }
 
-    if (seen) { cover.remove(); return }
+    if (seen) {
+      cover.remove()
+      document.body.classList.add('ysy-in')
+      return
+    }
 
     document.documentElement.classList.add('intro-lock')
     cover.classList.add('is-ready')
@@ -870,8 +904,11 @@
       cover.classList.add('is-out')
       if (dir && dir !== 'up') cover.classList.add('dir-' + dir)
       document.documentElement.classList.remove('intro-lock')
+      document.body.classList.add('ysy-in')
       setTimeout(function () { if (cover.parentNode) cover.remove() }, 640)
     }
+
+    var axis = 'y'
 
     cover.addEventListener('touchstart', function (e) {
       if (e.target.closest('a')) return
@@ -881,15 +918,44 @@
       tracking = true
     }, { passive: true })
 
+    cover.addEventListener('touchmove', function (e) {
+      if (!tracking) return
+      var t = e.touches[0]
+      var dx = t.clientX - startX
+      var dy = t.clientY - startY
+      axis = Math.abs(dx) > Math.abs(dy) ? 'x' : 'y'
+      var d = axis === 'x' ? dx : dy
+      cover.classList.add('is-dragging')
+      cover.style.setProperty('--drag-inner', (d * -0.06).toFixed(1) + 'px')
+      cover.style.transform = axis === 'x'
+        ? 'translateX(' + (d * 0.9) + 'px)'
+        : 'translateY(' + (d * 0.9) + 'px)'
+      cover.style.opacity = String(Math.max(.4, 1 - Math.abs(d) / 780))
+    }, { passive: true })
+
     cover.addEventListener('touchend', function (e) {
       if (!tracking) return
       tracking = false
       var t = e.changedTouches[0]
       var dx = t.clientX - startX
       var dy = t.clientY - startY
-      if (Math.max(Math.abs(dx), Math.abs(dy)) < 26) return
-      if (Math.abs(dx) > Math.abs(dy)) close(dx > 0 ? 'right' : 'left')
-      else close(dy > 0 ? 'down' : 'up')
+      var d = axis === 'x' ? dx : dy
+      if (Math.abs(d) < 64) {
+        cover.classList.remove('is-dragging')
+        cover.style.transform = ''
+        cover.style.opacity = ''
+        return
+      }
+      cover.classList.remove('is-dragging')
+      cover.style.transform = axis === 'x'
+        ? 'translateX(' + (d > 0 ? 100 : -100) + '%)'
+        : 'translateY(' + (d > 0 ? 100 : -100) + '%)'
+      cover.style.opacity = '0'
+      setTimeout(function () { if (cover.parentNode) cover.remove() }, 340)
+      try { sessionStorage.setItem(INTRO_KEY, '1') } catch (err) { }
+      closed = true
+      document.documentElement.classList.remove('intro-lock')
+      document.body.classList.add('ysy-in')
     }, { passive: true })
 
     cover.addEventListener('wheel', function (e) {
@@ -1113,9 +1179,34 @@
     durEl.textContent = state.t ? '--:--' : '0:00'
   }
 
+  /* ---------------- 全站动效 ---------------- */
+  function registerMotion() {
+    if (!document.getElementById('intro-cover')) document.body.classList.add('ysy-in')
+
+    var hdr = document.getElementById('blog-header')
+    if (!hdr) return
+    var lastY = window.scrollY || 0
+    var ticking = false
+
+    window.addEventListener('scroll', function () {
+      if (ticking) return
+      ticking = true
+      requestAnimationFrame(function () {
+        var y = window.scrollY || 0
+        hdr.classList.toggle('is-scrolled', y > 80)
+        if (y < 90) hdr.classList.remove('is-hidden')
+        else if (y > lastY + 6) hdr.classList.add('is-hidden')
+        else if (y < lastY - 6) hdr.classList.remove('is-hidden')
+        lastY = y
+        ticking = false
+      })
+    }, { passive: true })
+  }
+
   /* ---------------- 启动 ---------------- */
   function boot() {
     registerIntro()
+    registerMotion()
     registerMusic()
     registerPalette()
     registerToolbar()

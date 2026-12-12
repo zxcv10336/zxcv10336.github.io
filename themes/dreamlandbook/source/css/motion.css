@@ -1,0 +1,135 @@
+/* ========== 全站交互动画（统一线性缓动） ========== */
+
+/* 把所有既有过渡/动画的缓动统一成 linear，时长沿用各组件原值 */
+body,
+body * {
+  transition-timing-function: linear;
+  animation-timing-function: linear;
+}
+
+/* ---------- 页面进场 ---------- */
+body.ysy-in main {
+  animation: ysy-page .46s linear both;
+}
+
+@keyframes ysy-page {
+  from { opacity: 0; transform: translateY(14px); }
+  to { opacity: 1; transform: none; }
+}
+
+/* 首页卡片依次浮起 */
+body.ysy-in .home-list .post-card,
+body.ysy-in .post-nav,
+body.ysy-in .related-posts,
+body.ysy-in .side-card {
+  animation: ysy-card .5s linear both;
+}
+
+body.ysy-in .home-list .post-card:nth-child(2),
+body.ysy-in .side-card:nth-child(2) { animation-delay: .06s; }
+body.ysy-in .home-list .post-card:nth-child(3),
+body.ysy-in .side-card:nth-child(3) { animation-delay: .12s; }
+body.ysy-in .home-list .post-card:nth-child(4),
+body.ysy-in .side-card:nth-child(4) { animation-delay: .18s; }
+body.ysy-in .home-list .post-card:nth-child(5) { animation-delay: .24s; }
+body.ysy-in .home-list .post-card:nth-child(6) { animation-delay: .3s; }
+
+@keyframes ysy-card {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: none; }
+}
+
+/* ---------- 顶栏随滚动收起 ---------- */
+#blog-header {
+  transition: transform .3s linear, box-shadow .3s linear, background-color .3s linear;
+  will-change: transform;
+}
+
+#blog-header.is-hidden { transform: translateY(-104%); }
+
+#blog-header.is-scrolled {
+  box-shadow: 0 10px 24px -22px rgba(0, 0, 0, .55);
+}
+
+/* ---------- 弹层 ---------- */
+.ysy-modal-mask {
+  opacity: 0;
+  transition: opacity .26s linear;
+}
+
+.ysy-modal.is-open .ysy-modal-mask { opacity: 1; }
+
+.ysy-modal-panel {
+  animation: none !important;
+  opacity: 0;
+  transform: translateY(16px);
+  transition: transform .3s linear, opacity .3s linear;
+}
+
+.ysy-modal.is-open .ysy-modal-panel {
+  opacity: 1;
+  transform: none;
+}
+
+.ysy-modal.is-closing .ysy-modal-mask { opacity: 0; }
+
+.ysy-modal.is-closing .ysy-modal-panel {
+  opacity: 0;
+  transform: translateY(12px);
+}
+
+/* ---------- 卡片与按钮反馈 ---------- */
+.post-card {
+  transition: transform .22s linear, background-color .22s linear, border-color .22s linear;
+}
+
+.post-card:hover { transform: translateY(-2px); }
+
+.post-toolbar .pt-item,
+.post-tuning button,
+.side-card .side-brand-icon,
+.intro-socials a,
+.ysy-modal-actions button {
+  transition: transform .18s linear, color .18s linear, border-color .18s linear, background-color .18s linear;
+}
+
+.post-toolbar .pt-item:active,
+.post-tuning button:active,
+.ysy-modal-actions button:active {
+  transform: scale(.97);
+}
+
+/* ---------- 阅读进度条 ---------- */
+#reading-progress i {
+  transition: width .12s linear;
+}
+
+/* ---------- 首屏拖动跟随 ---------- */
+.intro-cover {
+  transition: transform .54s linear, opacity .5s linear;
+}
+
+.intro-cover.is-dragging {
+  transition: none;
+  cursor: grabbing;
+}
+
+.intro-cover.is-dragging .intro-inner {
+  transform: translateY(var(--drag-inner, 0));
+}
+
+@media (prefers-reduced-motion: reduce) {
+  body.ysy-in main,
+  body.ysy-in .home-list .post-card,
+  body.ysy-in .post-nav,
+  body.ysy-in .related-posts,
+  body.ysy-in .side-card {
+    animation: none;
+  }
+
+  #blog-header,
+  .ysy-modal-panel,
+  .ysy-modal-mask {
+    transition-duration: .01ms;
+  }
+}

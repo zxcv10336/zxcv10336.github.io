@@ -5,6 +5,7 @@
 @import "intro.css";
 @import "music.css";
 @import "live.css";
+@import "motion.css";
 
 @tailwind base;
 @tailwind components;
