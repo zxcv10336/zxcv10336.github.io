@@ -50,3 +50,33 @@
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.1);
   background: rgba(220, 220, 220, 0.4);
 }
+
+/* ---------- 正文内嵌媒体（音频 / 视频） ---------- */
+.post-content video,
+.post-content audio {
+  display: block;
+  width: 100%;
+  margin: 1.5rem auto;
+  border-radius: 0.75rem;
+}
+
+.post-content video {
+  max-height: 72vh;
+  background: #0b0b0c;
+  box-shadow: 0 1px 6px rgba(0, 0, 0, 0.15);
+}
+
+.post-content audio {
+  height: 44px;
+}
+
+.post-content figure.media {
+  margin: 1.5rem 0;
+}
+
+.post-content figure.media figcaption {
+  margin-top: 0.5rem;
+  font-size: 0.85rem;
+  text-align: center;
+  opacity: 0.65;
+}
