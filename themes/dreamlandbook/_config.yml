@@ -1,16 +1,12 @@
-# Site Info
+# 站点信息
 site:
   title: 云上驿
-  subtitle: ZXCV10336
   theme_color: '#18181b'
 
-# Header
+# 顶部导航
 nav:
-  - title: 书架
-    icon: ri-book-2-fill
-    url: /books
   - title: 归档
-    icon: ri-archive-2-fill
+    icon: ri-archive-fill
     url: /archives
   - title: 分类
     icon: ri-folder-3-fill
@@ -28,75 +24,26 @@ nav:
     icon: ri-user-3-fill
     url: /about
 
-# Algolia search
-algolia_search:
-  enable: false
-  hits:
-    per_page: 6
-
-flow_bg: false
-
-post_abstract:
-  enable: false
-  key: ''
-
-# 简体繁体转换按钮
-translate:
-  enable: false
-
-# copy settings
+# 复制行为与版权信息
 copy:
   enable: true
   copyright:
     enable: true
     limit_count: 50
 
-# 文章过期提醒
-noticeOutdate:
-  enable: false
-  style: flat
-  limit_day: 500
-
 favicon: /icons/icon-192.png
-logo: /img/logo.png
-avatar: /img/avatar.png
 
+# 首页手写标题字体
 title_font:
   enable: true
   family: 'Long Cang'
   font_size: 3.5rem
-
-memos:
-  url: ''
-  limit: 30
-  cover: ''
 
 # 页脚社交图标（key 对应 remixicon：ri-<key>-line）
 links:
   Github: https://github.com/zxcv10336
   Rss: /atom.xml
   Mail: mailto:1370773709@qq.com
-
-# analytics
-google_analytics: ''
-baidu_analytics: ''
-
-fancybox: false
-
-mathjax: false
-
-echarts: false
-
-busuanzi: false
-
-mermaid:
-  enable: false
-  theme: default
-
-twikoo:
-  enable: false
-  envId: ''
-  visitor: false
 
 # 静态资源（第三方库全部本地化，避免 CDN 在国内加载失败）
 CDN:

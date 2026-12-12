@@ -21,21 +21,6 @@
                         <span class="hidden md:inline"><%= i.title %></span>
                     </a>
                 <% } %>
-                <% if (theme.algolia_search && theme.algolia_search.enable) { %>
-                    <a id="algolia_search" class="no-a-hover group flex items-center space-x-2 transition-colors duration-200 rounded-md p-0.5 pr-2 bg-opacity-50 hover:bg-gray-200 dark:hover:bg-zinc-700">
-                        <i class="ri-search-2-fill rounded pl-1.5"></i>
-                        <span class="hidden sm:inline text-sm"><%= _p('search.title') %></span>
-                        <span class="hidden leading-none sm:block text-gray-400 px-1.5 border border-gray-300 rounded-md">
-                            <span class="sr-only text-xs">Press </span>
-                            <kbd class="font-sans">
-                                <abbr title="Control" class="no-underline text-xs">Ctrl </abbr>
-                            </kbd>
-                            <span class="sr-only text-xs"> and </span>
-                            <kbd class="font-sans text-xs">K</kbd>
-                            <span class="sr-only text-xs"> to search</span>
-                        </span>
-                    </a>
-                <% } %>
             </div>
         </nav>
     </div>

@@ -1,69 +1,51 @@
 <meta charset="UTF-8">
-<%- partial('_plugins/google-analytics') %>
-<%- partial('_plugins/baidu-analytics') %>
 <meta name="viewport" content="width=device-width, initial-scale=1.0, minimum-scale=1.0, maximum-scale=1, user-scalable=0, viewport-fit=cover">
 <meta http-equiv="X-UA-Compatible" content="ie=edge">
 <meta name="theme-color" content="#18181b">
 <meta name="color-scheme" content="light dark">
-<meta name="application-name" content="云上驿">
-<meta name="apple-mobile-web-app-title" content="云上驿">
+<meta name="application-name" content="<%= config.title %>">
+<meta name="apple-mobile-web-app-title" content="<%= config.title %>">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<link rel="manifest" href="/manifest.json">
-<link rel="apple-touch-icon" href="/icons/icon-192.png">
-<% if(config.author){ %>
-    <meta name="author" content="<%- config.author %>">
+<meta name="author" content="<%= config.author %>">
+<% if (page.keywords || config.keywords) { %>
+<meta name="keywords" content="<%= page.keywords || config.keywords %>">
 <% } %>
-<% if(config.subtitle){ %>
-    <meta name="subtitle" content="<%- config.subtitle %>">
+<% if (page.description || config.description) { %>
+<meta name="description" content="<%= page.description || config.description %>">
 <% } %>
-<% if(config.description){ %>
-    <meta name="description" content="<%- config.description %>">
-<% } %>
-<% if(page.keywords){ %>
-    <meta name="keywords" content="<%- page.keywords %>">
-<% } else if (config.keywords) { %>
-    <meta name="keywords" content="<%- config.keywords %>">
-<% } %>
-<%
-var title = page.title;
-if (is_archive() && !is_post()) {
-    title = __('archive');
-    if (is_month()) {
-        title += ': ' + page.year + '/' + page.month;
-    } else if (is_year()) {
-        title += ': ' + page.year;
-    }
-} else if (is_category()) {
-    title = __('category') + ': ' + page.category;
-} else if (is_tag()) {
-    title = __('tag') + ': ' + page.tag;
-}
-%>
-<title>
-    <% if (title){ %><%= title %> |
-    <% } %>
-    <%= config.title %></title>
 
-<%# favicon %>
-<% if (theme.favicon){ %>
-    <link rel="icon" href="<%- url_for(theme.favicon) %>">
+<%
+  var pageTitle = page.title;
+  if (is_archive() && !is_post()) {
+    pageTitle = __('archive');
+    if (is_month()) {
+      pageTitle += ': ' + page.year + '/' + page.month;
+    } else if (is_year()) {
+      pageTitle += ': ' + page.year;
+    }
+  } else if (is_category()) {
+    pageTitle = __('category') + ': ' + page.category;
+  } else if (is_tag()) {
+    pageTitle = __('tag') + ': ' + page.tag;
+  }
+%>
+<title><% if (pageTitle) { %><%= pageTitle %> | <% } %><%= config.title %></title>
+
+<% if (theme.favicon) { %>
+<link rel="icon" href="<%- url_for(theme.favicon) %>">
+<link rel="apple-touch-icon" href="<%- url_for(theme.favicon) %>">
 <% } %>
+<link rel="manifest" href="/manifest.json">
 
 <%- css(theme.asset.main_css) %>
 <%- css(theme.asset.nprogress_css) %>
 <%- css(theme.asset.heti_custom_css) %>
-
-<%- css(theme.asset.remixicon)  %>
+<%- css(theme.asset.remixicon) %>
 
 <%- js(theme.asset.jquery) %>
 <%- js(theme.asset.heti_add_on_js) %>
 <%- js(theme.asset.utils) %>
 
-<% if(theme.twikoo.enable){ %>
-    <%- js(theme.asset.twikoojs) %>
-<% } %>
-
-<%- partial('_plugins/tailwindcss') %>
 <%- partial('_plugins/nprogress') %>
 <%- partial('_plugins/theme') %>
 
@@ -71,7 +53,6 @@ if (is_archive() && !is_post()) {
     <%- i %>
 <% } %>
 <%- theme_main_color_set() %>
-<%- partial('_component/colorful_bg') %>
 
 <link rel="preload" as="style" href="/fonts/longcang/longcang.css"
       onload="this.onload=null;this.rel='stylesheet'">

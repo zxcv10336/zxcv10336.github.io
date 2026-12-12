@@ -140,10 +140,6 @@ const addCopyright = () => {
   }
 }
 
-const showThemeInfo = () => {
-  console.log('%c╔╦╗┬─┐┌─┐┌─┐┌┬┐┬  ┌─┐┌┐┌┌┬┐╔╗ ┌─┐┌─┐┬┌─\n ║║├┬┘├┤ ├─┤││││  ├─┤│││ ││╠╩╗│ ││ │├┴┐\n═╩╝┴└─└─┘┴ ┴┴ ┴┴─┘┴ ┴┘└┘─┴┘╚═╝└─┘└─┘┴ ┴', 'background: #18181b;color: #fff;font-weight: bold', `hexo-theme-dreamlandbook® v1.0.0 contributed by LittleDreamLand﹢.`)
-}
-
 
 // ---------- 阅读进度条 ----------
 const registerReadingProgress = () => {
@@ -260,10 +256,8 @@ const registerServiceWorker = () => {
 }
 
 $(document).ready(function () {
-  showThemeInfo();
   registerGoTop();
   preventTouchGesture()
-  GLOBAL_CONFIG.comment && initComment();
   GLOBAL_CONFIG.copyright && addCopyright();
   if ($("#article-title").length > 0) {
     registerHeaderPageTitle();

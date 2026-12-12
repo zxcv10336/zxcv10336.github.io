@@ -10,7 +10,7 @@
     <div class="grid grid-cols-1 gap-3 md:grid-cols-2">
         <% (site.data.friends || []).forEach(function (item) { %>
         <a href="<%- item.link %>" target="_blank" rel="noopener noreferrer"
-           class="no-a-hover flex items-start gap-3 rounded-xl border border-gray-200 dark:border-zinc-700 p-4 transition-colors hover:border-[color:var(--theme-primary-color)]">
+           class="no-a-hover flex items-start gap-3 rounded-xl border border-gray-200 dark:border-zinc-700 p-4 transition-colors hover:border-[color:var(--roy-theme)]">
             <img src="<%- item.avatar || '/img/avatar.png' %>" alt="<%- item.name %>"
                  class="h-11 w-11 shrink-0 rounded-full object-cover bg-gray-100 dark:bg-zinc-800" loading="lazy">
             <span class="min-w-0">
@@ -20,9 +20,4 @@
         </a>
         <% }) %>
     </div>
-    <!-- comment -->
-    <% if(theme.twikoo.enable){ %>
-        <div id="comment" class="article-comments mt-12"></div>
-        <%- partial('_plugins/twikoo') %>
-    <% } %>
 </section>
