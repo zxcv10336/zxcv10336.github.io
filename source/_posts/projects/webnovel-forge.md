@@ -8,49 +8,66 @@ tags:
   - 写作系统
   - Prompt
   - 开源
-description: 27 张写作方法卡、18 条硬规则、去 AI 味规则库，加上状态机与机器闸门——治的不是文笔，是长篇写到后面收不住。
+description: 一套能被 Agent 直接读的写作规则库：方法卡、硬规则、状态机和交付前的机器闸门。它不是替我写，是让我别写到一半崩掉。
 ---
 
-一套面向 LLM Agent 的中文同人 / 网文创作工作流。它不属于某个 App，而是一堆能被 Agent 直接读的规则、卡片和脚本。
+![卡片、节点与最后的闸门](/images/projects/webnovel-forge.jpg)
 
-仓库里两个目录：`skills/webnovel-forge` 是主技能，`skills/novel-writing-redlines` 是交付前的逐项审核红线，两者需要保持同级，主技能会引用红线技能。
+用 AI 写长篇，最大的问题从来不是单章文笔，而是**收不住**。
 
-## 里面有什么
+写到三十章，主角性格开始漂；写到五十章，伏笔忘了收；写到八十章，每章都在重复同一段情绪描写，读起来像模板。这些不是模型能力问题，是没有账本的问题。Webnovel Forge 就是那本账。
 
-- `SKILL.md`：入口，18 条硬规则，正文 / 方案 / 拆书 / 诊断四条工作流
-- `references/methods/`：27 张写作方法卡，按症状和章型检索
-- `references/anti-ai/`：S01–S41 去 AI 味规则、模式库和更新日志
-- `references/governance/`：三省六部状态机、门下封驳、机器闸门规则
-- `scripts/`：字数统计、闸门检查、状态机、方法卡检索、状态同步
-- `references/deconstruction/`：长篇网文拆书 pipeline
-- `references/story-state/`：章节、角色、情节、伏笔、诗库的空状态模板
-- `references/world-template.md`：世界设定模板
+它不是一个 App，是一堆能被 Agent 直接读的文件：规则、卡片、脚本、状态模板。你把 `skills/` 下面两个目录放进 Agent 的技能目录里，它就生效了。
 
-为了避免把个人作品设定一起公开，仓库不预置任何具体 IP 的世界文件，只给模板，自己复制一份新建世界并登记。
+## 三层结构
 
-## 设计上的几条取舍
+**第一层是硬规则。** 十八条，写在 `SKILL.md` 里，管的是底线：章节编号怎么排、时间线怎么对齐、不能自指、不能拿旁白解释设定。这些规则不参与创作决策，只在越界时拦住。
 
-**创作逻辑和世界设定分离。** 规则、流程、验收是通用的，具体 IP 放在独立世界文件里，换一个 IP 等于换一个文件。
+**第二层是方法卡。** 二十七张，按症状和章型分类。写不下去、节奏拖、对话假、开篇没钩子，各有对应的卡。关键在于它不是让你「读一遍有启发」，而是每张卡都带验收项：这章用了哪张卡，卡落在哪一段，事后逐条对照。
 
-**先审章纲再落笔。** 状态机是 `Draft → Planned → Reviewed → Writing → Audited → Done → Synced`，跳步会被拒绝。
+**第三层是机器闸门。** 字数、禁用句式、段落节奏、编号自指这些能算的东西，交给脚本先跑。`gate_check.py` 返回 FAIL，就不允许交付。人眼的判断留给人眼，能机械检查的一律机械化。
 
-**机器闸门优先。** 字数、禁用句式、章节编号自指、段落节奏这些，先由 `gate_check.py` 跑一遍，FAIL 清零才允许交付，不靠人眼看。
+## 状态机：不许跳步
 
-**去 AI 味不是删形容词。** 规则库针对的是具体症状：句长波动、标点密度、情绪直给、对偶成瘾、数词自洽。
+长篇章纲最怕的是「先写着看」。所以整个流程被做成状态机：
 
-**方法卡可以验收。** 每章落笔前选一到三张卡，章纲里写清落在哪一段，事后按卡上的验收项逐条对。
-
-**故事状态可追踪。** 章节、角色、情节、伏笔、诗库、衍生世界观分库维护，避免长篇写到后面人设崩、伏笔丢。
-
-## 跑起来
-
-脚本只依赖 Python 标准库，建议 3.10 以上：
-
-```bash
-python3 skills/webnovel-forge/scripts/count_words.py path/to/chapter.md --min 1300
-python3 skills/webnovel-forge/scripts/gate_check.py path/to/chapter.md
-python3 skills/webnovel-forge/scripts/edict_flow.py --help
-python3 skills/webnovel-forge/scripts/method_pick.py --help
+```
+Draft → Planned → Reviewed → Writing → Audited → Done → Synced
 ```
 
-代码与原创文档是 MIT 许可。源码在 [zxcv10336/webnovel-forge](https://github.com/zxcv10336/webnovel-forge)。
+每一步都有前置条件，跳步会被拒绝。`Reviewed` 那一关最像传统的「门下封驳」——章纲没通过审读，就不给写正文的权限。听着繁琐，但它把返工从「写完三千字发现方向错了」提前到了「大纲阶段就发现」。
+
+## 去 AI 味不是删形容词
+
+网上大部分「去 AI 味」教程都在教你删掉「不禁」「仿佛」「一丝」。删完之后文字确实不像 AI 了，但也变得干瘪。
+
+这套规则库里（S01–S41）针对的是具体症状：句子长度是不是过于均匀、标点密度是不是一致得可疑、情绪是不是直接给结论而不是给动作、对偶句是不是成瘾、数词和时间是不是前后自洽。它改的是节奏和观察方式，不是词汇表。
+
+## 故事状态库
+
+章节、角色、情节、伏笔、诗库、衍生世界观，各自一个库，都是空的模板，自己往里填。
+
+这部分看起来最枯燥，但它解决的是长篇最致命的问题：写到最后人物崩了、伏笔丢了、设定互相打架。有了库，写新章之前先看一眼角色当前的状态，比凭记忆可靠得多。
+
+另外还有一条拆书流水线，用来分析别人的长篇：结构、爽点密度、章节功能分布，输出的是可对照的报告，不是读后感。
+
+![仓库说明卡片](/images/projects/og-webnovel-forge.jpg)
+
+## 怎么开始
+
+三步：把两个技能目录拷进 Agent 的技能目录；复制 `world-template.md` 建一个自己的世界并在 `_index.md` 登记；跑一次检查脚本确认环境没问题。
+
+```bash
+python3 skills/webnovel-forge/scripts/count_words.py chapter.md --min 1300
+python3 skills/webnovel-forge/scripts/gate_check.py chapter.md
+```
+
+脚本只依赖 Python 标准库，3.10 以上就行。仓库里刻意不预置任何具体 IP 的世界文件，避免把个人作品的设定一起公开。
+
+## 边界
+
+它适合同人、原创网文的长篇连载、章纲、人设、拆书、改写和交付前质检。
+
+不适合学术论文、公文、合同、法律意见这类正式文书——那些有自己的规范和责任边界，不该用小说的方法卡去套。
+
+代码和原创文档是 MIT 许可。源码在 [zxcv10336/webnovel-forge](https://github.com/zxcv10336/webnovel-forge)。
