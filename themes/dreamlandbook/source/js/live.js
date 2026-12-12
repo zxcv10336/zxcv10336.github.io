@@ -911,9 +911,212 @@
     })
   }
 
+  /* ---------------- 背景音乐 ---------------- */
+  var MUSIC_KEY = 'ysy:music'
+
+  function fmtSec(v) {
+    if (!isFinite(v) || v < 0) v = 0
+    var m = Math.floor(v / 60)
+    var s = Math.floor(v % 60)
+    return m + ':' + (s < 10 ? '0' + s : s)
+  }
+
+  function registerMusic() {
+    var cfg = window.__YSY_MUSIC__ || {}
+    var tracks = cfg.tracks || []
+    var panel = document.getElementById('music-panel')
+    var btn = document.getElementById('toggle-music')
+    if (!panel || !btn) return
+    if (!cfg.enable || !tracks.length) { panel.remove(); btn.style.display = 'none'; return }
+
+    var cover = document.getElementById('ym-cover')
+    var titleEl = document.getElementById('ym-title')
+    var artistEl = document.getElementById('ym-artist')
+    var bar = document.getElementById('ym-bar')
+    var nowEl = document.getElementById('ym-now')
+    var durEl = document.getElementById('ym-dur')
+    var prog = document.getElementById('ym-progress')
+    var playBtn = document.getElementById('ym-play')
+    var prevBtn = document.getElementById('ym-prev')
+    var nextBtn = document.getElementById('ym-next')
+    var listBtn = document.getElementById('ym-list-btn')
+    var listEl = document.getElementById('ym-list')
+    var closeBtn = document.getElementById('ym-close')
+    var icon = document.getElementById('music-icon')
+
+    var audio = new Audio()
+    audio.preload = 'none'
+    audio.volume = typeof cfg.volume === 'number' ? cfg.volume : 0.7
+
+    var state = { i: 0, loaded: false, playing: false, t: 0 }
+    try {
+      var saved = JSON.parse(localStorage.getItem(MUSIC_KEY) || 'null')
+      if (saved && typeof saved.i === 'number' && tracks[saved.i]) {
+        state.i = saved.i
+        state.t = saved.t || 0
+      }
+    } catch (e) { }
+
+    var pendingSeek = 0
+
+    function save() {
+      try { localStorage.setItem(MUSIC_KEY, JSON.stringify({ i: state.i, t: audio.currentTime || 0 })) } catch (e) { }
+    }
+
+    function srcOf(t) { return 'https://music.163.com/song/media/outer/url?id=' + t.id + '.mp3' }
+
+    function paint() {
+      var t = tracks[state.i] || {}
+      titleEl.textContent = t.name || '未知曲目'
+      artistEl.textContent = t.artist || ''
+      if (t.cover) { cover.src = t.cover; cover.style.visibility = 'visible' } else { cover.removeAttribute('src'); cover.style.visibility = 'hidden' }
+      for (var i = 0; i < listEl.children.length; i++) {
+        listEl.children[i].classList.toggle('is-current', i === state.i)
+      }
+      playBtn.innerHTML = '<i class="' + (state.playing ? 'ri-pause-fill' : 'ri-play-fill') + '"></i>'
+      playBtn.setAttribute('aria-label', state.playing ? '暂停' : '播放')
+      btn.classList.toggle('is-playing', state.playing)
+      if (icon) icon.className = state.playing ? 'ri-music-fill' : 'ri-music-2-line'
+    }
+
+    function mediaMeta() {
+      if (!('mediaSession' in navigator) || !window.MediaMetadata) return
+      var t = tracks[state.i] || {}
+      try {
+        navigator.mediaSession.metadata = new MediaMetadata({
+          title: t.name || '',
+          artist: t.artist || '',
+          album: '升卿',
+          artwork: t.cover ? [{ src: t.cover, sizes: '500x500', type: 'image/jpeg' }] : []
+        })
+      } catch (e) { }
+    }
+
+    function bindMedia() {
+      if (!('mediaSession' in navigator)) return
+      try {
+        navigator.mediaSession.setActionHandler('play', function () { play() })
+        navigator.mediaSession.setActionHandler('pause', function () { audio.pause() })
+        navigator.mediaSession.setActionHandler('nexttrack', function () { step(1, true) })
+        navigator.mediaSession.setActionHandler('previoustrack', function () { step(-1, true) })
+      } catch (e) { }
+    }
+
+    function load(autoplay) {
+      audio.preload = 'auto'
+      audio.src = srcOf(tracks[state.i])
+      state.loaded = true
+      pendingSeek = state.t || 0
+      paint()
+      mediaMeta()
+      if (autoplay) play()
+    }
+
+    function play() {
+      if (!state.loaded) { load(true); return }
+      var pr = audio.play()
+      if (pr && pr.catch) pr.catch(function () { toast('再点一次播放，浏览器要求手动触发', 'ri-music-2-line') })
+    }
+
+    function step(dir, autoplay) {
+      state.i = (state.i + dir + tracks.length) % tracks.length
+      state.t = 0
+      audio.pause()
+      load(autoplay !== false)
+      if (autoplay !== false) save()
+    }
+
+    audio.addEventListener('loadedmetadata', function () {
+      durEl.textContent = fmtSec(audio.duration)
+      if (pendingSeek > 0 && pendingSeek < audio.duration - 1) audio.currentTime = pendingSeek
+      pendingSeek = 0
+    })
+
+    audio.addEventListener('timeupdate', function () {
+      var p = audio.duration ? (audio.currentTime / audio.duration) * 100 : 0
+      bar.style.width = p.toFixed(2) + '%'
+      nowEl.textContent = fmtSec(audio.currentTime)
+    })
+
+    audio.addEventListener('play', function () { state.playing = true; paint(); bindMedia() })
+    audio.addEventListener('pause', function () { state.playing = false; paint(); save() })
+    audio.addEventListener('ended', function () { step(1, true) })
+    audio.addEventListener('error', function () {
+      if (!state.loaded) return
+      toast('这首暂时放不了，换下一首', 'ri-error-warning-line')
+      step(1, state.playing)
+    })
+
+    // 曲目列表
+    listEl.innerHTML = tracks.map(function (t, i) {
+      return '<li><button type="button" data-track="' + i + '">' +
+        '<span class="ym-idx">' + (i + 1) + '</span>' +
+        '<span class="ym-name">' + esc(t.name || '') + '</span>' +
+        '<span class="ym-art">' + esc(t.artist || '') + '</span>' +
+        '</button></li>'
+    }).join('')
+
+    listEl.addEventListener('click', function (e) {
+      var b = e.target.closest('[data-track]')
+      if (!b) return
+      state.i = Number(b.getAttribute('data-track'))
+      state.t = 0
+      audio.pause()
+      load(true)
+      save()
+    })
+
+    btn.addEventListener('click', function (e) {
+      e.stopPropagation()
+      var open = panel.classList.toggle('is-open')
+      btn.classList.toggle('is-open', open)
+    })
+
+    panel.addEventListener('click', function (e) { e.stopPropagation() })
+
+    closeBtn.addEventListener('click', function () { panel.classList.remove('is-open') })
+
+    document.addEventListener('click', function () {
+      if (panel.classList.contains('is-open')) panel.classList.remove('is-open')
+    })
+
+    document.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape' && panel.classList.contains('is-open')) panel.classList.remove('is-open')
+    })
+
+    playBtn.addEventListener('click', function () {
+      if (!state.loaded) { load(true); return }
+      if (audio.paused) play(); else audio.pause()
+    })
+
+    prevBtn.addEventListener('click', function () { step(-1, state.playing) })
+    nextBtn.addEventListener('click', function () { step(1, state.playing) })
+
+    listBtn.addEventListener('click', function () {
+      var open = listEl.classList.toggle('is-open')
+      listBtn.classList.toggle('is-on', open)
+    })
+
+    prog.addEventListener('click', function (e) {
+      if (!audio.duration) return
+      var r = prog.getBoundingClientRect()
+      var ratio = Math.min(1, Math.max(0, (e.clientX - r.left) / r.width))
+      audio.currentTime = ratio * audio.duration
+    })
+
+    window.addEventListener('pagehide', save)
+
+    paint()
+    titleEl.textContent = tracks[state.i].name
+    artistEl.textContent = tracks[state.i].artist + (state.t ? ' · 上次听到 ' + fmtSec(state.t) : '')
+    nowEl.textContent = fmtSec(state.t)
+    durEl.textContent = state.t ? '--:--' : '0:00'
+  }
+
   /* ---------------- 启动 ---------------- */
   function boot() {
     registerIntro()
+    registerMusic()
     registerPalette()
     registerToolbar()
     registerGiscus()

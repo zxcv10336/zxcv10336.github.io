@@ -13,10 +13,33 @@
     <span title="<%= _p('go_top') %>" class="opacity-0 p-4 bg-gray-100 dark:bg-black w-5 h-5 rounded-sm cursor-pointer flex justify-center items-center" id="go-top">
       <i class="ri-arrow-up-line"></i>
     </span>
+    <span title="背景音乐" id="toggle-music" class="p-4 bg-gray-100 dark:bg-black w-5 h-5 rounded-sm cursor-pointer flex justify-center items-center">
+      <i class="ri-music-2-line" id="music-icon"></i>
+    </span>
     <span title="<%= _p('toggle_theme') %>" id="toggle-dark" class="p-4 bg-gray-100 dark:bg-black w-5 h-5 rounded-sm cursor-pointer flex justify-center items-center">
       <i class="ri-moon-line" id="theme-icon"></i>
     </span>
 </div>
+<div id="music-panel" class="ysy-music" aria-label="背景音乐">
+    <div class="ym-head">
+        <img id="ym-cover" class="ym-cover" src="" alt="" loading="lazy">
+        <div class="ym-meta">
+            <p id="ym-title" class="ym-title">背景音乐</p>
+            <p id="ym-artist" class="ym-artist">从曲目里挑一首</p>
+        </div>
+        <button type="button" id="ym-close" class="ym-close" aria-label="收起"><i class="ri-close-line"></i></button>
+    </div>
+    <div class="ym-progress" id="ym-progress" role="slider" aria-label="播放进度" tabindex="0"><i id="ym-bar"></i></div>
+    <div class="ym-times"><span id="ym-now">0:00</span><span id="ym-dur">0:00</span></div>
+    <div class="ym-ctrl">
+        <button type="button" id="ym-prev" aria-label="上一首"><i class="ri-skip-back-fill"></i></button>
+        <button type="button" id="ym-play" class="ym-play" aria-label="播放"><i class="ri-play-fill"></i></button>
+        <button type="button" id="ym-next" aria-label="下一首"><i class="ri-skip-forward-fill"></i></button>
+        <button type="button" id="ym-list-btn" class="ym-list-btn" aria-label="曲目列表"><i class="ri-play-list-line"></i></button>
+    </div>
+    <ul id="ym-list" class="ym-list"></ul>
+</div>
+<script>window.__YSY_MUSIC__ = <%- JSON.stringify(theme.music || {}) %>;</script>
 <%- partial('_partial/after-footer') %>
 <%- partial('_partial/config') %>
 </body>

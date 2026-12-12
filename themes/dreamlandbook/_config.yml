@@ -97,3 +97,37 @@ intro:
     - name: 邮箱
       url: mailto:1370773709@qq.com
       icon: ri-mail-fill
+
+# 背景音乐（访客点播，音频走网易云外链，仅收录可播放的曲目）
+music:
+  enable: true
+  volume: 0.7
+  tracks:
+    - id: 149297
+      name: 夜的钢琴曲五
+      artist: 石进
+      cover: https://p2.music.126.net/BUGjlj2O8qY0mmHmVuer6Q==/109951168892676402.jpg
+    - id: 1327620611
+      name: River Flows In You
+      artist: 愚人幽篁里
+      cover: https://p2.music.126.net/K27jzoK0qyyv6--Ig0zEWw==/109951163681686469.jpg
+    - id: 29539350
+      name: 风居住的街道
+      artist: 磯村由紀子
+      cover: https://p2.music.126.net/yVoD-1r8_eL135D_FmkwpQ==/2528876745028570.jpg
+    - id: 139774
+      name: The truth that you leave
+      artist: Pianoboy 高至豪
+      cover: https://p2.music.126.net/9idkdzbel_-lYBP7Dv_dVQ==/102254581395289.jpg
+    - id: 103027
+      name: 天空之城（钢琴版）
+      artist: iw ix
+      cover: https://p2.music.126.net/sqFs0e01ueUaZqwmO086Bw==/109951162940351212.jpg
+    - id: 504923885
+      name: 雪之梦（钢琴版）
+      artist: 航氏音乐
+      cover: https://p2.music.126.net/jCD5l9KX3nMfd0QVGAvZ_A==/109951170720577287.jpg
+    - id: 492999917
+      name: Merry Christmas Mr. Lawrence
+      artist: 坂本龍一
+      cover: https://p2.music.126.net/Jgil1KYoQG7FLZ6V8DtXcQ==/109951172071362685.jpg

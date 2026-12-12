@@ -3,6 +3,7 @@
 @import "post.css";
 @import "home.css";
 @import "intro.css";
+@import "music.css";
 @import "live.css";
 
 @tailwind base;
