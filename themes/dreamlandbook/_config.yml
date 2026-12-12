@@ -34,7 +34,7 @@ algolia_search:
   hits:
     per_page: 6
 
-flow_bg: true
+flow_bg: false
 
 post_abstract:
   enable: false
