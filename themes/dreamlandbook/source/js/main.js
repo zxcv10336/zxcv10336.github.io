@@ -45,27 +45,11 @@ const registerHeaderPageTitle = () => {
   });
 }
 
+// 头部保持稳定：不再在滚动时切换毛玻璃与标题显隐，避免移动端闪烁
 const registerHeaderBottomBorder = () => {
   const el = document.querySelector("#blog-header")
-  const observer = new IntersectionObserver(
-    ([e]) => {
-      if (e.intersectionRatio < 1) {
-        $("#blog-header")
-          .css("border-bottom", "1px solid rgb(0 0 0 / 0.05)");
-        $("#blog-header").toggleClass("backdrop-saturate-150", true)
-        $("#blog-header").toggleClass("backdrop-blur-xl", true)
-        $("#blog-title-href").toggleClass("hidden", false)
-      } else {
-        $("#blog-header")
-          .css("border-bottom", "none");
-        $("#blog-header").toggleClass("backdrop-saturate-150", false)
-        $("#blog-header").toggleClass("backdrop-blur-xl", false)
-        $("#blog-title-href").toggleClass("hidden", GLOBAL_CONFIG.isHome ? true : false)
-      }
-    },
-    { threshold: [1] }
-  );
-  observer.observe(el);
+  if (!el) return
+  el.style.borderBottom = "1px solid rgba(0,0,0,0.05)"
 }
 
 // go top
