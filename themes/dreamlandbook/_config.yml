@@ -68,3 +68,32 @@ reward:
   enable: true
   wechat: /images/reward/wechat.jpg
   alipay: /images/reward/alipay.jpg
+
+# 首屏（进入首页前的封面，滑动或点按进入）
+intro:
+  enable: true
+  role: 写代码，也写故事
+  bio: 安卓端的折腾记录——LSPosed 模块、原生 App、汉化逆向；另一边是一套把 AI 写长篇做成可复用规则的工具链。都来自跑通之后再回看的笔记。
+  note: 山西 · 临汾 · 写字与写代码的人
+  socials:
+    - name: GitHub
+      url: https://github.com/zxcv10336
+      icon: ri-github-fill
+    - name: 酷安
+      url: https://www.coolapk.com/u/697912
+      icon: ri-android-fill
+    - name: 小红书
+      url: ''
+      icon: ri-book-2-fill
+    - name: 微博
+      url: ''
+      icon: ri-weibo-fill
+    - name: B站
+      url: ''
+      icon: ri-bilibili-fill
+    - name: 抖音
+      url: ''
+      icon: ri-tiktok-fill
+    - name: 邮箱
+      url: mailto:1370773709@qq.com
+      icon: ri-mail-fill

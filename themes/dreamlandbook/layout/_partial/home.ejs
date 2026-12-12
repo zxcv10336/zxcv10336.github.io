@@ -1,3 +1,28 @@
+<% var intro = theme.intro || {} %>
+<% if (intro.enable) { %>
+<section class="intro-cover" id="intro-cover" aria-label="站点简介">
+    <div class="intro-inner">
+        <p class="intro-eyebrow">SHENGQING</p>
+        <h2 class="intro-name"><%= intro.title || theme.site.title || config.title %><span class="intro-seal" aria-hidden="true"></span></h2>
+        <p class="intro-role"><%= intro.role %></p>
+        <p class="intro-bio"><%= intro.bio %></p>
+        <% if (intro.note) { %><p class="intro-note"><%= intro.note %></p><% } %>
+        <ul class="intro-socials">
+            <% (intro.socials || []).forEach(function (s) { if (!s.url) return; %>
+            <li>
+                <a href="<%- s.url %>"<%- /^https?:/.test(s.url) ? ' target="_blank" rel="noopener"' : '' %> data-social>
+                    <i class="<%= s.icon %>"></i><span><%= s.name %></span>
+                </a>
+            </li>
+            <% }) %>
+        </ul>
+        <div class="intro-hint">
+            <i class="ri-arrow-up-line" aria-hidden="true"></i>
+            <span>上滑、滚动或点按，进入首页</span>
+        </div>
+    </div>
+</section>
+<% } %>
 <% var postCount = site.posts.length %>
 <% var catCount = site.categories.length %>
 <% var tagCount = site.tags.length %>

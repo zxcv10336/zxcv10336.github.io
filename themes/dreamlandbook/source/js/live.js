@@ -845,8 +845,75 @@
     else side.appendChild(card)
   }
 
+  /* ---------------- 首屏 ---------------- */
+  var INTRO_KEY = 'ysy:intro'
+
+  function registerIntro() {
+    var cover = document.getElementById('intro-cover')
+    if (!cover) return
+
+    var seen = false
+    try { seen = sessionStorage.getItem(INTRO_KEY) === '1' } catch (e) { }
+
+    if (seen) { cover.remove(); return }
+
+    document.documentElement.classList.add('intro-lock')
+    cover.classList.add('is-ready')
+
+    var closed = false
+    var startX = 0, startY = 0, tracking = false
+
+    function close(dir) {
+      if (closed) return
+      closed = true
+      try { sessionStorage.setItem(INTRO_KEY, '1') } catch (e) { }
+      cover.classList.add('is-out')
+      if (dir && dir !== 'up') cover.classList.add('dir-' + dir)
+      document.documentElement.classList.remove('intro-lock')
+      setTimeout(function () { if (cover.parentNode) cover.remove() }, 640)
+    }
+
+    cover.addEventListener('touchstart', function (e) {
+      if (e.target.closest('a')) return
+      var t = e.touches[0]
+      startX = t.clientX
+      startY = t.clientY
+      tracking = true
+    }, { passive: true })
+
+    cover.addEventListener('touchend', function (e) {
+      if (!tracking) return
+      tracking = false
+      var t = e.changedTouches[0]
+      var dx = t.clientX - startX
+      var dy = t.clientY - startY
+      if (Math.max(Math.abs(dx), Math.abs(dy)) < 26) return
+      if (Math.abs(dx) > Math.abs(dy)) close(dx > 0 ? 'right' : 'left')
+      else close(dy > 0 ? 'down' : 'up')
+    }, { passive: true })
+
+    cover.addEventListener('wheel', function (e) {
+      if (Math.abs(e.deltaX) < 6 && Math.abs(e.deltaY) < 6) return
+      if (Math.abs(e.deltaX) > Math.abs(e.deltaY)) close(e.deltaX > 0 ? 'right' : 'left')
+      else close(e.deltaY > 0 ? 'down' : 'up')
+    }, { passive: true })
+
+    cover.addEventListener('click', function (e) {
+      if (e.target.closest('a')) return
+      close('up')
+    })
+
+    document.addEventListener('keydown', function (e) {
+      if (closed) return
+      if (e.metaKey || e.ctrlKey || e.altKey || e.key === 'Tab' || e.key === 'Shift') return
+      var map = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right' }
+      close(map[e.key] || 'up')
+    })
+  }
+
   /* ---------------- 启动 ---------------- */
   function boot() {
+    registerIntro()
     registerPalette()
     registerToolbar()
     registerGiscus()
