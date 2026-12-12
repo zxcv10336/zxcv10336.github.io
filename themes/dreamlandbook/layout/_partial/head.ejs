@@ -69,5 +69,9 @@ if (is_archive() && !is_post()) {
 <%- theme_main_color_set() %>
 <%- partial('_component/colorful_bg') %>
 
-<link href="/fonts/longcang/longcang.css" rel="stylesheet">
-<link href="/fonts/notoserifsc/notoserifsc.css" rel="stylesheet">
+<link rel="preload" as="style" href="/fonts/longcang/longcang.css"
+      onload="this.onload=null;this.rel='stylesheet'">
+<noscript><link rel="stylesheet" href="/fonts/longcang/longcang.css"></noscript>
+<link rel="preload" as="style" href="/fonts/notoserifsc/notoserifsc.css"
+      onload="this.onload=null;this.rel='stylesheet'">
+<noscript><link rel="stylesheet" href="/fonts/notoserifsc/notoserifsc.css"></noscript>

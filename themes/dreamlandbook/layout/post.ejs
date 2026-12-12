@@ -1,5 +1,5 @@
 <!-- css -->
-<%- css(theme.asset.fancybox_css) %>
+<% if (theme.fancybox) { %><%- css(theme.asset.fancybox_css) %><% } %>
 <%- css('lib/tocbot/tocbot.min.css') %>
 <!-- toc -->
 <% if (toc(page.content).length !== 0) { %>
@@ -179,5 +179,5 @@
 <%- partial('_plugins/code_unfold') %>
 <%- partial('_plugins/mathjax') %>
 <%- partial('_plugins/mermaid') %>
-<%- partial('_plugins/fancybox') %>
+<% if (theme.fancybox) { %><%- partial('_plugins/fancybox') %><% } %>
 <%- partial('_plugins/tocbot') %>

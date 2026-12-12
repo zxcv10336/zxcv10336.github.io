@@ -1,58 +1,19 @@
-// mobile menu
-const registerMobileMenu = () => {
-  $("#open-menu").click(function () {
-    // set height auto
-    $("#menu-panel").css("height", "auto");
-    // set translate y 0
-    $("#menu-content").css(
-      "transform",
-      "translate(0, 0) rotate(0) skew(0) scaleX(1) scaleY(1)"
-    );
-    $("#open-menu").css("display", "none");
-    $("#close-menu").css("display", "block");
-  });
 
-  $("#close-menu").click(function () {
-    // set height 0
-    $("#menu-panel").css("height", "0");
-    // set translate y -100%
-    $("#menu-content").css(
-      "transform",
-      "translate(0, -100%) rotate(0) skew(0) scaleX(1) scaleY(1)"
-    );
-    $("#open-menu").css("display", "block");
-    $("#close-menu").css("display", "none");
-  });
-}
-
-// header page title
-const registerHeaderPageTitle = () => {
-  // 监听文章标题消失时，在header中显示文章标题
-  new IntersectionObserver((entries) => {
-    if (entries[0].intersectionRatio <= 0) {
-      $("#header-title")
-        .css("opacity", "1")
-        .css("transform", "translate(0, 0)")
-        .css("transition", "all 0.3s");
-    } else {
-      $("#header-title")
-        .css("opacity", "0")
-        .css("transform", "translate(0, -100%)")
-        .css("transition", "all 0.3s");
-    }
-  }).observe($("#article-title")[0], {
-    threshold: 0,
-  });
-}
-
-// 头部保持稳定：不再在滚动时切换毛玻璃与标题显隐，避免移动端闪烁
-const registerHeaderBottomBorder = () => {
-  const el = document.querySelector("#blog-header")
-  if (!el) return
-  el.style.borderBottom = "1px solid rgba(0,0,0,0.05)"
-}
 
 // go top
+// 文章标题滚出视口后，顶栏淡入当前文章标题
+const registerHeaderPageTitle = () => {
+  const target = document.getElementById('article-title')
+  if (!target) return
+  new IntersectionObserver((entries) => {
+    if (entries[0].intersectionRatio <= 0) {
+      $("#header-title").css("opacity", "1").css("transform", "translate(0, 0)").css("transition", "all 0.3s")
+    } else {
+      $("#header-title").css("opacity", "0").css("transform", "translate(0, -100%)").css("transition", "all 0.3s")
+    }
+  }).observe(target, { threshold: 0 })
+}
+
 const registerGoTop = () => {
   $(window).scroll(function () {
     if ($(window).scrollTop() > 200) {
@@ -185,10 +146,8 @@ const showThemeInfo = () => {
 
 $(document).ready(function () {
   showThemeInfo();
-  registerMobileMenu();
   registerGoTop();
   preventTouchGesture()
-  registerHeaderBottomBorder();
   GLOBAL_CONFIG.comment && initComment();
   GLOBAL_CONFIG.copyright && addCopyright();
   if ($("#article-title").length > 0) {

@@ -37,63 +37,7 @@
                     </a>
                 <% } %>
             </div>
-            <div class="hidden items-center justify-center gap-3 ml-3 rounded bg-opacity-50 hover:bg-gray-200 dark:hover:bg-zinc-700 px-1.5">
-                <span aria-hidden="true" role="img" id="open-menu">
-                  <i class="ri-menu-4-fill"></i>
-                </span>
-                <span class="hidden" aria-hidden="true" role="img" id="close-menu">
-                  <i class="ri-close-fill"></i>
-                </span>
-            </div>
         </nav>
     </div>
 </header>
-<div id="menu-panel" class="h-0 overflow-hidden md:hidden fixed left-0 right-0 top-12 bottom-0 z-10">
-    <div id="menu-content"
-         class="relative z-20 px-6 md:px-8 py-2 backdrop-blur-xl -translate-y-full transition-transform duration-300"
-         style="background: var(--grain-square-white-opacity-blend)">
-        <ul class="nav flex flex-col md:flex-row text-sm font-medium">
-            <% for (var i of theme.nav){ %>
-                <li class="nav-portfolio md:mx-2 border-b md:border-0 border-black/5 last:border-0 hover:text-main">
-                    <a class="flex h-12 md:h-auto items-center" href="<%- url_for(i.url) %>">
-                        <% if (i.icon) { %>
-                            <i class="<%= i.icon %> mr-2"></i>
-                        <% } %>
-                        <span><%= i.title %></span>
-                    </a>
-                </li>
-            <% } %>
-        </ul>
-    </div>
-    <div class="mask bg-[#ffffff11] dark:bg-[#00000011] absolute inset-0"></div>
-</div>
 
-<script>
-  const canvas = document.createElement("canvas");
-  const ctx = canvas.getContext("2d");
-
-  function grain(size, name, color) {
-    canvas.width = size;
-    canvas.height = size;
-
-    ctx.fillStyle = color;
-
-    for (let x = 0; x < size; x++) {
-      for (let y = 0; y < size; y++) {
-        if (Math.random() > 0.5) {
-          ctx.fillRect(x, y, 1, 1);
-        }
-      }
-    }
-
-    canvas.toBlob((blob) => {
-      const url = URL.createObjectURL(blob);
-
-      document.documentElement.style.setProperty(name, `url(${url})`);
-    });
-  }
-
-  const isDark = document.documentElement.classList.contains("dark");
-  const grainColor = isDark ? 'hsla(0,0%,7%,0.14)' : 'hsla(36, 33%, 97%, 0.1375)'
-  grain(256, "--grain-square-white-opacity-blend", grainColor);
-</script>
