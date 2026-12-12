@@ -258,3 +258,76 @@ html.dark .side-recent-title { color: #d5d5da; }
 .side-recent-item:hover .side-recent-title { color: var(--roy-theme); }
 
 .side-recent-time { font-size: .66rem; color: #b0b0b0; }
+
+/* ================= 手动复制兜底面板 ================= */
+.copy-fallback {
+  position: fixed;
+  inset: 0;
+  z-index: 2200;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+}
+
+.copy-fallback-mask {
+  position: absolute;
+  inset: 0;
+  background: rgba(17, 17, 19, .42);
+}
+
+.copy-fallback-panel {
+  position: relative;
+  width: min(26rem, 100%);
+  margin: 0 .75rem .9rem;
+  padding: 1.1rem 1.15rem 1rem;
+  border-radius: 1rem;
+  background: #fff;
+  box-shadow: 0 18px 48px rgba(0, 0, 0, .2);
+  animation: cmd-in .2s ease;
+}
+
+html.dark .copy-fallback-panel { background: #1c1c20; }
+
+.copy-fallback-title {
+  margin: 0;
+  font-size: .92rem;
+  font-weight: 700;
+}
+
+.copy-fallback-tip {
+  margin: .3rem 0 .7rem;
+  font-size: .76rem;
+  color: #9a9a9a;
+}
+
+.copy-fallback-input {
+  width: 100%;
+  padding: .55rem .6rem;
+  font-size: .78rem;
+  color: inherit;
+  background: rgba(128, 128, 128, .08);
+  border: 1px solid rgba(128, 128, 128, .2);
+  border-radius: .5rem;
+}
+
+.copy-fallback-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: .5rem;
+  margin-top: .75rem;
+}
+
+.copy-fallback-actions button {
+  padding: .4rem .9rem;
+  font-size: .8rem;
+  color: inherit;
+  background: rgba(128, 128, 128, .1);
+  border: 0;
+  border-radius: 999px;
+  cursor: pointer;
+}
+
+.copy-fallback-actions button.is-primary {
+  color: #fff;
+  background: var(--roy-theme);
+}

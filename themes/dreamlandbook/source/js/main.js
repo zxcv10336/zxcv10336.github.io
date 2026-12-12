@@ -207,25 +207,77 @@ const registerImageViewer = () => {
 }
 
 // ---------- 分享 ----------
-const copyToClipboard = (text) => {
-  const fallback = () => {
-    const ta = document.createElement('textarea')
-    ta.value = text
-    ta.setAttribute('readonly', '')
-    ta.style.position = 'fixed'
-    ta.style.top = '0'
-    ta.style.opacity = '0'
-    document.body.appendChild(ta)
+// 复制文本：优先 Clipboard API，失败退 document.execCommand，仍失败返回 false 由调用方提示手动复制
+const copyToClipboard = async (text) => {
+  if (navigator.clipboard && window.isSecureContext) {
+    try {
+      await navigator.clipboard.writeText(text)
+      return true
+    } catch (err) { /* 权限或用户手势不足，继续走兜底 */ }
+  }
+  let ok = false
+  const ta = document.createElement('textarea')
+  ta.value = text
+  ta.setAttribute('readonly', '')
+  ta.style.cssText = 'position:fixed;top:0;left:0;width:1px;height:1px;opacity:0;'
+  document.body.appendChild(ta)
+  try {
+    ta.focus()
     ta.select()
     ta.setSelectionRange(0, text.length)
-    try { document.execCommand('copy') } catch (err) { /* ignore */ }
-    document.body.removeChild(ta)
-    return Promise.resolve()
-  }
-  if (navigator.clipboard && window.isSecureContext) {
-    return navigator.clipboard.writeText(text).catch(fallback)
-  }
-  return fallback()
+    ok = document.execCommand('copy')
+  } catch (err) { ok = false }
+  document.body.removeChild(ta)
+  return ok
+}
+
+// 自动化复制被浏览器拒绝时，弹出可长按选中复制的面板
+const showManualCopy = (text) => {
+  let old = document.getElementById('copy-fallback')
+  if (old) old.remove()
+  const wrap = document.createElement('div')
+  wrap.id = 'copy-fallback'
+  wrap.className = 'copy-fallback'
+  wrap.innerHTML = '<div class="copy-fallback-mask" data-cf-close></div>' +
+    '<div class="copy-fallback-panel">' +
+    '<p class="copy-fallback-title">浏览器限制了自动复制</p>' +
+    '<p class="copy-fallback-tip">长按下面的链接，选择「复制」即可</p>' +
+    '<input class="copy-fallback-input" readonly value="' + text.replace(/"/g, '&quot;') + '">' +
+    '<div class="copy-fallback-actions">' +
+    '<button type="button" data-cf-retry>再试一次</button>' +
+    '<button type="button" data-cf-close class="is-primary">知道了</button>' +
+    '</div></div>'
+  document.body.appendChild(wrap)
+  const input = wrap.querySelector('.copy-fallback-input')
+  setTimeout(() => { input.focus(); input.select() }, 30)
+  wrap.addEventListener('click', async (e) => {
+    if (e.target.closest('[data-cf-close]')) { wrap.remove(); return }
+    if (e.target.closest('[data-cf-retry]')) {
+      input.select()
+      let ok = false
+      try { ok = document.execCommand('copy') } catch (err) { ok = false }
+      if (!ok) {
+        try { await navigator.clipboard.writeText(text); ok = true } catch (err) { ok = false }
+      }
+      if (ok) {
+        wrap.remove()
+        dlf.toast('链接已复制', 'default', 'ri-link')
+      } else {
+        dlf.toast('请长按链接手动复制', 'default', 'ri-information-line')
+      }
+    }
+  })
+}
+
+const flashButton = (btn, text) => {
+  if (!btn || btn.dataset.flashing) return
+  const html = btn.innerHTML
+  btn.dataset.flashing = '1'
+  btn.innerHTML = '<i class="ri-check-line"></i>' + text
+  setTimeout(() => {
+    btn.innerHTML = html
+    delete btn.dataset.flashing
+  }, 1500)
 }
 
 const registerShare = () => {
@@ -233,17 +285,37 @@ const registerShare = () => {
   if (!wrap) return
   const url = wrap.dataset.url || location.href
   const title = wrap.dataset.title || document.title
+
+  const doCopy = (btn) => {
+    copyToClipboard(url).then((ok) => {
+      if (ok) {
+        flashButton(btn, '已复制')
+        dlf.toast('链接已复制', 'default', 'ri-link')
+      } else {
+        showManualCopy(url)
+      }
+    })
+  }
+
   wrap.addEventListener('click', (e) => {
     const btn = e.target.closest('[data-share]')
     if (!btn) return
     const type = btn.dataset.share
-    if (type === 'system' && navigator.share) {
-      navigator.share({ title: title, url: url }).catch(() => { })
+
+    if (type === 'system') {
+      if (navigator.share) {
+        navigator.share({ title: title, text: title, url: url }).catch((err) => {
+          // 用户主动取消不打扰
+          if (err && (err.name === 'AbortError' || err.name === 'NotAllowedError')) return
+          doCopy(btn)
+        })
+        return
+      }
+      doCopy(btn)
       return
     }
-    copyToClipboard(url).then(() => {
-      dlf.toast('链接已复制', 'default', 'ri-link')
-    })
+
+    doCopy(btn)
   })
 }
 
