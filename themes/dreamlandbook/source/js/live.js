@@ -733,63 +733,8 @@
     store.set('recent', list.slice(0, 6))
   }
 
-  /* ---------------- 评论 giscus ---------------- */
-  function registerGiscus() {
-    var wrap = document.getElementById('giscus-wrap')
-    if (!wrap) return
-    var loaded = false
-
-    var placeholder = document.createElement('p')
-    placeholder.className = 'giscus-placeholder'
-    placeholder.textContent = '评论加载中…'
-    wrap.appendChild(placeholder)
-
-    window.addEventListener('message', function (e) {
-      if (!e.origin || e.origin.indexOf('giscus.app') < 0) return
-      if (e.data && e.data.giscus) wrap.classList.add('is-ready')
-    })
-
-    var load = function () {
-      if (loaded) return
-      loaded = true
-      var dark = document.documentElement.classList.contains('dark')
-      var s = document.createElement('script')
-      s.src = 'https://giscus.app/client.js'
-      s.async = true
-      s.crossOrigin = 'anonymous'
-      s.setAttribute('data-repo', wrap.dataset.repo)
-      s.setAttribute('data-repo-id', wrap.dataset.repoId)
-      s.setAttribute('data-category', wrap.dataset.category)
-      s.setAttribute('data-category-id', wrap.dataset.categoryId)
-      s.setAttribute('data-mapping', 'pathname')
-      s.setAttribute('data-strict', '0')
-      s.setAttribute('data-reactions-enabled', '1')
-      s.setAttribute('data-emit-metadata', '0')
-      s.setAttribute('data-input-position', 'top')
-      s.setAttribute('data-theme', dark ? 'dark_dimmed' : 'light')
-      s.setAttribute('data-lang', 'zh-CN')
-      s.setAttribute('data-loading', 'lazy')
-      wrap.appendChild(s)
-    }
-
-    if ('IntersectionObserver' in window) {
-      var io = new IntersectionObserver(function (entries) {
-        entries.forEach(function (en) { if (en.isIntersecting) { load(); io.disconnect() } })
-      }, { rootMargin: '600px 0px' })
-      io.observe(wrap)
-    } else {
-      load()
-    }
-
-    // 跟随暗色切换
-    new MutationObserver(function () {
-      var iframe = document.querySelector('iframe.giscus-frame')
-      if (!iframe) return
-      iframe.contentWindow.postMessage({
-        giscus: { setConfig: { theme: document.documentElement.classList.contains('dark') ? 'dark_dimmed' : 'light' } }
-      }, 'https://giscus.app')
-    }).observe(document.documentElement, { attributes: true, attributeFilter: ['class'] })
-  }
+  /* 评论 giscus 由文章页内联脚本单独挂载（mapping=specific，term=文章标题），
+     这里不再注入第二份，否则会按 pathname 另建一套讨论，和 App 对不上。 */
 
   /* ---------------- 首页 ---------------- */
   function greeting() {
@@ -1210,7 +1155,6 @@
     registerMusic()
     registerPalette()
     registerToolbar()
-    registerGiscus()
     registerHome()
   }
 

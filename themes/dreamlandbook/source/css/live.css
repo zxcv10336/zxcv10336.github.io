@@ -618,27 +618,10 @@ html.dark .ysy-modal-panel { background: #1c1c20; }
 /* 相关文章：横向缩略图 */
 .related-card.has-cover { flex-direction: row; align-items: flex-start; }
 
-/* 评论未就绪时的占位，避免露出 iframe 里的报错 */
-.giscus-wrap { position: relative; }
-.giscus-wrap iframe { opacity: 0; transition: opacity .25s ease; }
-.giscus-wrap.is-ready iframe { opacity: 1; }
-.giscus-placeholder {
-  position: absolute;
-  inset: 0 0 auto;
-  padding: 1.25rem 0;
-  text-align: center;
-  font-size: .78rem;
-  color: #a5a5a5;
-  pointer-events: none;
-}
-.giscus-wrap.is-ready .giscus-placeholder { display: none; }
-
-/* giscus 未就绪时连同其错误提示一起隐藏 */
-.giscus-wrap:not(.is-ready) .giscus,
-.giscus-wrap:not(.is-ready) iframe { opacity: 0 !important; }
-
 /* 评论区容器 */
 .giscus-wrap {
+  position: relative;
+  min-height: 4rem;
   padding: .9rem 1rem 1.1rem;
   border: 1px solid rgba(128, 128, 128, .18);
   border-radius: .75rem;
