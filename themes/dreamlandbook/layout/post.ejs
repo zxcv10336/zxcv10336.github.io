@@ -186,15 +186,24 @@
             <span class="sqc-authacts">
                 <button type="button" class="sqc-ghost" id="sqc-login-btn">登录</button>
                 <button type="button" class="sqc-ghost sqc-ghost-strong" id="sqc-reg-btn">注册</button>
+                <button type="button" class="sqc-ghost" id="sqc-view-btn" hidden>读者视角</button>
                 <button type="button" class="sqc-ghost" id="sqc-pass-btn" hidden>改密码</button>
                 <button type="button" class="sqc-ghost" id="sqc-logout-btn" hidden>退出</button>
             </span>
         </div>
 
         <form id="sqc-form" class="sqc-form" autocomplete="off">
+            <div class="sqc-idas" id="sqc-idas" hidden>
+                <span class="sqc-idas-label">评论身份</span>
+                <button type="button" class="sqc-idchip on" data-idmode="self">以 <b id="sqc-idname">我</b> 身份</button>
+                <button type="button" class="sqc-idchip" data-idmode="anon">匿名</button>
+            </div>
             <div class="sqc-row" id="sqc-guest-fields">
-                <input id="sqc-name" class="sqc-input" type="text" maxlength="20" placeholder="昵称" required>
-                <input id="sqc-email" class="sqc-input" type="email" maxlength="80" placeholder="邮箱（仅用于识别，不会公开）" required>
+                <input id="sqc-name" class="sqc-input" type="text" maxlength="20" placeholder="昵称（只填昵称就能评论）" required>
+                <button type="button" class="sqc-ghost sqc-mailbtn" id="sqc-mail-toggle">加邮箱（可选）</button>
+            </div>
+            <div class="sqc-row" id="sqc-mailrow" hidden>
+                <input id="sqc-email" class="sqc-input" type="email" maxlength="80" placeholder="邮箱（可选，只用于回复提醒，不会公开）">
             </div>
             <div class="sqc-replybar" id="sqc-replybar" hidden>正在回复 <b id="sqc-replywho"></b><button type="button" class="sqc-reply-x" id="sqc-reply-cancel" aria-label="取消回复">×</button></div>
             <textarea id="sqc-content" class="sqc-textarea" maxlength="1000" placeholder="说点什么…" required></textarea>
@@ -241,7 +250,13 @@
       var titleEl = document.getElementById('sqc-title');
       var adminTag = document.getElementById('sqc-admin-tag');
       // 博主权限完全由登录账号的角色决定，不再有手输管理令牌
-      function isAdmin() { return !!(USER && USER.role === 'admin'); }
+      var VIEW_KEY = 'sqc_view';
+      var readerView = false;
+      try { readerView = localStorage.getItem(VIEW_KEY) === '1'; } catch (e) {}
+      var anonMode = false;
+      var mailOpen = false;
+      function isAdmin() { return !!(USER && USER.role === 'admin' && !readerView); }
+      function isBoss() { return !!(USER && USER.role === 'admin'); }
 
       // ---------- 账号状态 ----------
       var USER_KEY = 'sqc_user_token';
@@ -345,27 +360,55 @@
       }
 
       function syncUserUi() {
+        var nameInput = document.getElementById('sqc-name');
+        var mailRow = document.getElementById('sqc-mailrow');
+        var mailBtn = document.getElementById('sqc-mail-toggle');
+        var idas = document.getElementById('sqc-idas');
+        var viewBtn = document.getElementById('sqc-view-btn');
+
         if (USER) {
-          whoEl.innerHTML = '已登录 · <b>' + esc(USER.name) + '</b>';
+          whoEl.innerHTML = '已登录 · <b>' + esc(USER.name) + '</b>'
+            + (isBoss() && readerView ? '<span class="sqc-viewtag">读者视角</span>' : '');
           loginBtn.hidden = true; regBtn.hidden = true;
           logoutBtn.hidden = false; passBtn.hidden = false;
-          guestFields.hidden = true;
-          document.getElementById('sqc-name').removeAttribute('required');
-          document.getElementById('sqc-email').removeAttribute('required');
+          idas.hidden = false;
+          document.getElementById('sqc-idname').textContent = USER.name;
+          idas.querySelectorAll('.sqc-idchip').forEach(function (c) {
+            c.classList.toggle('on', (c.getAttribute('data-idmode') === 'anon') === anonMode);
+          });
+          guestFields.hidden = !anonMode;
+          if (anonMode && !nameInput.value) {
+            try { nameInput.value = localStorage.getItem('sqc_nick') || ''; } catch (e) {}
+          }
+          nameInput.placeholder = '匿名昵称（别人看到的是这个名字）';
+          nameInput.setAttribute('required', '');
         } else {
-          whoEl.textContent = '未登录 · 可直接匿名评论';
+          whoEl.textContent = '未登录 · 填个昵称就能匿名评论';
           loginBtn.hidden = false; regBtn.hidden = false;
           logoutBtn.hidden = true; passBtn.hidden = true;
+          idas.hidden = true;
           guestFields.hidden = false;
-          document.getElementById('sqc-name').setAttribute('required', '');
-          document.getElementById('sqc-email').setAttribute('required', '');
+          nameInput.placeholder = '昵称（只填昵称就能评论）';
+          nameInput.setAttribute('required', '');
+          if (!nameInput.value) {
+            try { nameInput.value = localStorage.getItem('sqc_nick') || ''; } catch (e) {}
+          }
+        }
+
+        mailRow.hidden = !mailOpen;
+        mailBtn.hidden = mailOpen;
+        if (viewBtn) {
+          viewBtn.hidden = !isBoss();
+          viewBtn.textContent = readerView ? '切回博主视角' : '切到读者视角';
         }
         syncAdminUi();
+        if (typeof render === 'function') render(lastItems);
       }
 
       function setUser(token, user) {
         USER_TOKEN = token || '';
         USER = user || null;
+        anonMode = false;
         try {
           if (USER_TOKEN) localStorage.setItem(USER_KEY, USER_TOKEN);
           else localStorage.removeItem(USER_KEY);
@@ -427,6 +470,30 @@
 
       [loginBtn, regBtn].forEach(function (b) {
         b.addEventListener('click', function () { openAuth(b === regBtn ? 'reg' : 'login'); });
+      });
+
+      // 评论身份：账号身份 / 匿名
+      document.getElementById('sqc-idas').addEventListener('click', function (e) {
+        var c = e.target.closest ? e.target.closest('.sqc-idchip') : null;
+        if (!c) return;
+        anonMode = c.getAttribute('data-idmode') === 'anon';
+        syncUserUi();
+        if (anonMode) document.getElementById('sqc-name').focus();
+      });
+
+      // 邮箱默认收起，需要回复提醒再展开
+      document.getElementById('sqc-mail-toggle').addEventListener('click', function () {
+        mailOpen = true;
+        syncUserUi();
+        document.getElementById('sqc-email').focus();
+      });
+
+      // 博主：读者视角 / 博主视角 切换（不掉权限，只是换浏览身份）
+      document.getElementById('sqc-view-btn').addEventListener('click', function () {
+        readerView = !readerView;
+        try { localStorage.setItem(VIEW_KEY, readerView ? '1' : '0'); } catch (e) {}
+        syncUserUi();
+        render(lastItems);
       });
       passBtn.addEventListener('click', function () {
         if (!USER) return;
@@ -545,28 +612,32 @@
         });
 
         function toolsOf(it) {
-          if (!isAdmin()) return '';
-          return '<div class="sqc-tools">' +
-            '<button type="button" class="sqc-tool" data-act="pin" data-id="' + esc(it.id) + '" data-pinned="' + (it.pinned ? '1' : '0') + '">' +
-              (it.pinned ? '取消置顶' : '置顶') + '</button>' +
-            '<button type="button" class="sqc-tool sqc-tool-danger" data-act="del" data-id="' + esc(it.id) + '">删除</button>' +
-          '</div>';
+          var mine = USER && it.uid && it.uid === USER.uid;
+          var html = '<button type="button" class="sqc-tool" data-act="reply" data-id="' + esc(it.id) + '" data-name="' + esc(it.name) + '">回复</button>';
+          if (it.uid && !mine && !it.anon) {
+            html += '<button type="button" class="sqc-tool" data-act="dm" data-uid="' + esc(it.uid) + '" data-name="' + esc(it.name) + '">私信</button>';
+          }
+          if (isAdmin()) {
+            html += '<button type="button" class="sqc-tool" data-act="pin" data-id="' + esc(it.id) + '" data-pinned="' + (it.pinned ? '1' : '0') + '">' +
+              (it.pinned ? '取消置顶' : '置顶') + '</button>';
+            html += '<button type="button" class="sqc-tool sqc-tool-danger" data-act="del" data-id="' + esc(it.id) + '">删除</button>';
+          }
+          return '<div class="sqc-tools">' + html + '</div>';
         }
 
         function bodyOf(it, isChild) {
-          var av = '<span class="sqc-av sqc-who" data-uid="' + esc(it.uid || '') + '" data-name="' + esc(it.name) + '"' +
+          var whoCls = it.uid ? ' sqc-who' : '';
+          var av = '<span class="sqc-av' + whoCls + '" data-uid="' + esc(it.uid || '') + '" data-name="' + esc(it.name) + '"' +
             (it.avatar ? ' style="background-image:url(&quot;' + esc(it.avatar).replace(/"/g, '%22') + '&quot;)"' : '') + '>' +
             (it.avatar ? '' : esc((it.name || '?').slice(0, 1))) + '</span>';
-          var head = '<div class="sqc-meta">' + av + '<span class="sqc-name sqc-who" data-uid="' + esc(it.uid || '') + '" data-name="' + esc(it.name) + '">' + esc(it.name) + '</span>' +
+          var head = '<div class="sqc-meta">' + av + '<span class="sqc-name' + whoCls + '" data-uid="' + esc(it.uid || '') + '" data-name="' + esc(it.name) + '">' + esc(it.name) + '</span>' +
+            (it.anon ? '<span class="sqc-anon">匿名</span>' : '') +
             (it.pinned ? '<span class="sqc-badge">置顶</span>' : '') +
             (USER && it.uid && it.uid === USER.uid ? '<span class="sqc-me">我</span>' : '') +
             (isChild && it.replyToName ? '<span class="sqc-to">回复 @' + esc(it.replyToName) + '</span>' : '') +
             '<time>' + fmt(it.createdAt) + '</time></div>';
           var text = '<div class="sqc-body">' + esc(it.content).replace(/\n/g, '<br>') + '</div>';
-          var act = '<div class="sqc-tools">' +
-            '<button type="button" class="sqc-tool" data-act="reply" data-id="' + esc(it.id) + '" data-name="' + esc(it.name) + '">回复</button>' +
-            '</div>';
-          return head + text + act;
+          return head + text;
         }
 
         listEl.innerHTML = tops.map(function (it) {
@@ -698,6 +769,13 @@
           askModal('删除这条评论？', '删除后不可恢复。', '删除', function () { adminAct('delete', delId, false); });
           return;
         }
+        if (act === 'dm') {
+          var dmUid = b.getAttribute('data-uid');
+          var dmName = b.getAttribute('data-name') || '';
+          if (!USER_TOKEN) { document.getElementById('sqc-login-btn').click(); return; }
+          location.href = '/admin/#dm=' + encodeURIComponent(dmUid) + '&n=' + encodeURIComponent(dmName);
+          return;
+        }
         if (act === 'pin') {
           if (isAdmin()) adminAct('pin', b.getAttribute('data-id'), b.getAttribute('data-pinned') === '1');
         }
@@ -714,12 +792,15 @@
         var email = document.getElementById('sqc-email').value.trim();
         var content = document.getElementById('sqc-content').value.trim();
         var hp = document.getElementById('sqc-hp').value;
-        if (!USER && (!name || !email)) { msg.textContent = '昵称、邮箱和内容都要填（也可以先登录）。'; return; }
+        var anonymous = !USER || anonMode;
+        if (anonymous && !name) { msg.textContent = '填个昵称就能匿名评论。'; return; }
         if (!content) { msg.textContent = '评论内容不能为空。'; return; }
+        try { if (name) localStorage.setItem('sqc_nick', name); } catch (e) {}
         btn.disabled = true; btn.textContent = '发送中…'; msg.textContent = '';
-        var base = USER
-          ? { action: 'add', page: page, content: content, token: USER_TOKEN, hp: hp }
-          : { action: 'add', page: page, name: name, email: email, content: content, hp: hp };
+        var base = anonymous
+          ? { action: 'add', page: page, name: name, content: content, hp: hp, anon: true }
+          : { action: 'add', page: page, content: content, token: USER_TOKEN, hp: hp };
+        if (email) base.email = email;
         if (replyTo) base.parentId = replyTo.id;
         getGeo().then(function (geo) {
           var payload = Object.assign(base, sourceOf(geo));

@@ -212,6 +212,27 @@
   }
   function isAdmin() { return !!(user && user.role === 'admin'); }
 
+  /** 管理动作统一入口：失败要显性提示，成功后刷新。之前失败是静默的，看着像按钮没反应。 */
+  function adminAct(payload, doing) {
+    if (statusEl) statusEl.textContent = doing + '…';
+    return post(payload).then(function (res) {
+      if (!res || !res.ok) {
+        var code = (res && res.error) || 'failed';
+        if (code === 'forbidden' || code === 'session_expired' || code === 'no_token') {
+          askTip('登录状态失效', '管理动作需要博主账号，请重新登录后再试。');
+          token = '';
+          user = null;
+          try { localStorage.removeItem('sqc_user_token'); } catch (e) {}
+          paint();
+        } else {
+          askTip('操作失败', code);
+        }
+        throw new Error(code);
+      }
+      return res;
+    });
+  }
+
   function loadMsgs() {
     if (!token) { msgBox.hidden = true; return; }
     msgBox.hidden = false;
@@ -764,15 +785,17 @@
     var act = b.getAttribute('data-act');
     if (act === 'pin') {
       var target = b.getAttribute('data-pinned') !== '1';
-      statusEl.textContent = target ? '正在置顶…' : '正在取消置顶…';
-      post({ action: 'pin', token: token, id: id, pinned: target }).then(function () { loadAll(); });
+      b.disabled = true;
+      adminAct({ action: 'pin', token: token, id: id, pinned: target }, target ? '正在置顶' : '正在取消置顶')
+        .then(function () { loadAll(); })
+        .catch(function (err) { b.disabled = false; statusEl.textContent = '操作失败：' + err.message; });
     } else {
       var row = b.closest('.adm-item');
       var nameEl = row ? row.querySelector('.adm-item-name') : null;
       var who = nameEl ? nameEl.textContent : '';
       askConfirm('删除这条评论？', (who ? who + '：' : '') + '删除后不可恢复。', '删除', function () {
-        statusEl.textContent = '正在删除…';
-        post({ action: 'delete', token: token, id: id }).then(function () { loadAll(); })
+        adminAct({ action: 'delete', token: token, id: id }, '正在删除')
+          .then(function () { loadAll(); })
           .catch(function (e) { statusEl.textContent = '删除失败：' + e.message; });
       });
     }
@@ -793,17 +816,15 @@
     askConfirm(role === 'admin' ? '设为博主？' : '取消博主权限？', email,
       role === 'admin' ? '设为博主' : '取消博主', function () {
         b.disabled = true;
-        post({ action: 'grant', token: token, email: email, role: role }).then(function (res) {
-          if (!res || !res.ok) throw new Error((res && res.error) || 'failed');
-          loadUsers();
-          if (user && user.email && user.email.toLowerCase() === email.toLowerCase()) {
-            user.role = role;
-            paint();
-          }
-        }).catch(function (err) {
-          b.disabled = false;
-          askTip('操作失败', err.message);
-        });
+        adminAct({ action: 'grant', token: token, email: email, role: role }, '正在调整权限')
+          .then(function () {
+            loadUsers();
+            if (user && user.email && user.email.toLowerCase() === email.toLowerCase()) {
+              user.role = role;
+              paint();
+            }
+          })
+          .catch(function () { b.disabled = false; });
       });
   });
 
