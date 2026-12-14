@@ -1156,8 +1156,10 @@
       var ua = navigator.userAgent || ''
       var isMobile = /Android|iPhone|iPad|iPod|Mobile|HarmonyOS|MiuiBrowser/i.test(ua)
       if (isMobile) return   // 手机保持 mailto:，交给系统邮件 App
-      e.preventDefault()
-      window.open('https://mail.qq.com/', '_blank', 'noopener')
+      // 桌面：把 mailto 换成 QQ 邮箱网页，让它走普通链接（不被弹窗拦截）
+      a.setAttribute('href', 'https://mail.qq.com/')
+      a.setAttribute('target', '_blank')
+      a.setAttribute('rel', 'noopener')
     })
   }
 
