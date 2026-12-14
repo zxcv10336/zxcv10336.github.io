@@ -309,12 +309,7 @@ public class SectionActivity extends BaseActivity {
         t.setTextSize(14f);
         t.setTextColor(Skin.ink(this));
         col.addView(t);
-        TextView d = new TextView(this);
-        d.setText(desc);
-        d.setTextSize(11f);
-        d.setTextColor(Skin.inkSoft(this));
-        d.setPadding(0, dp(3), 0, 0);
-        col.addView(d);
+        // 不再显示灰色说明小字，只保留主标题
         row.addView(col, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 
         TextView arrow = new TextView(this);

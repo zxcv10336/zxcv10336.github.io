@@ -53,7 +53,7 @@ public class MainActivity extends BaseActivity {
         padBottom(findViewById(R.id.nav));
 
         headerSite = findViewById(R.id.header_site);
-        headerSite.setText(hostOf(Prefs.get(this).site()));
+        headerSite.setText("读者端");
 
 
         ImageButton refresh = findViewById(R.id.btn_refresh);
@@ -179,7 +179,7 @@ public class MainActivity extends BaseActivity {
     public void refreshRoleUi() {
         if (headerSite == null) return;
         boolean admin = Account.isAdmin() && !Prefs.get(this).readerMode();
-        headerSite.setText((admin ? "管理端 · " : "读者端 · ") + hostOf(Prefs.get(this).site()));
+        headerSite.setText(admin ? "管理端" : "读者端");
         View login = findViewById(R.id.header_login);
         if (login != null) login.setVisibility(Account.loggedIn() ? View.GONE : View.VISIBLE);
         paintNav();

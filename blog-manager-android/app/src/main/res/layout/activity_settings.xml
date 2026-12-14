@@ -84,12 +84,6 @@
                                 android:textColor="?attr/cInk"
                                 android:textSize="15sp" />
 
-                            <TextView
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content"
-                                android:text="查看当前主题、切换或安装"
-                                android:textColor="?attr/cInkSoft"
-                                android:textSize="11.5sp" />
                         </LinearLayout>
 
                         <TextView
@@ -134,12 +128,6 @@
                                 android:textColor="?attr/cInk"
                                 android:textSize="15sp" />
 
-                            <TextView
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content"
-                                android:text="GitHub 登录、自动配置、构建历史"
-                                android:textColor="?attr/cInkSoft"
-                                android:textSize="11.5sp" />
                         </LinearLayout>
 
                         <TextView
@@ -183,12 +171,6 @@
                                 android:textColor="?attr/cInk"
                                 android:textSize="15sp" />
 
-                            <TextView
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content"
-                                android:text="从 GitHub Release 获取最新版本"
-                                android:textColor="?attr/cInkSoft"
-                                android:textSize="11.5sp" />
                         </LinearLayout>
 
                         <TextView
@@ -232,12 +214,6 @@
                                 android:textColor="?attr/cInk"
                                 android:textSize="15sp" />
 
-                            <TextView
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content"
-                                android:text="查看源码、提交问题与版本记录"
-                                android:textColor="?attr/cInkSoft"
-                                android:textSize="11.5sp" />
                         </LinearLayout>
 
                         <TextView
@@ -282,12 +258,6 @@
                                 android:textColor="?attr/cInk"
                                 android:textSize="15sp" />
 
-                            <TextView
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content"
-                                android:text="检查 GitHub 域名、端口与代理"
-                                android:textColor="?attr/cInkSoft"
-                                android:textSize="11.5sp" />
                         </LinearLayout>
 
                         <TextView
@@ -300,25 +270,7 @@
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
 
-            <TextView
-                android:id="@+id/config_summary"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginStart="22dp"
-                android:layout_marginTop="14dp"
-                android:layout_marginEnd="22dp"
-                android:textColor="?attr/cInkSoft"
-                android:textSize="12sp" />
 
-            <TextView
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginStart="22dp"
-                android:layout_marginTop="16dp"
-                android:layout_marginEnd="22dp"
-                android:text="仓库、分支、Token 等全部在「部署与登录」页里，那里进来就能改。"
-                android:textColor="?attr/cInkSoft"
-                android:textSize="11.5sp" />
 
             <TextView
                 android:id="@+id/version_text"

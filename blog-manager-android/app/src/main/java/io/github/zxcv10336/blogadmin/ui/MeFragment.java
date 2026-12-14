@@ -230,11 +230,7 @@ public class MeFragment extends Fragment {
         t.setTextSize(13.5f);
         t.setTextColor(Skin.ink(requireContext()));
         col.addView(t);
-        TextView d = new TextView(requireContext());
-        d.setText(desc);
-        d.setTextSize(10.5f);
-        d.setTextColor(Skin.inkSoft(requireContext()));
-        col.addView(d);
+        // 说明小字去掉：只留一行标题，列表更干净
         row.addView(col, new LinearLayout.LayoutParams(0,
                 ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 

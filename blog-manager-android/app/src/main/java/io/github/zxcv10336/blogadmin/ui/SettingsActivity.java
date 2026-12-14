@@ -30,7 +30,7 @@ public class SettingsActivity extends BaseActivity {
         padSystemBars(findViewById(R.id.root));
         toolbar.setNavigationOnClickListener(v -> finish());
 
-        summary = findViewById(R.id.config_summary);
+        // 仓库摘要那行小字已经去掉，这里不再取这个控件
         TextView version = findViewById(R.id.version_text);
         version.setText("博客管理器 v" + BuildConfig.VERSION_NAME + " · 开源版");
 
@@ -76,6 +76,7 @@ public class SettingsActivity extends BaseActivity {
     protected void onResume() {
         super.onResume();
         Prefs p = Prefs.get(this);
+        if (summary == null) return;
         if (!p.token().isEmpty() && !p.owner().isEmpty() && !p.repo().isEmpty()) {
             summary.setText("当前仓库：" + p.owner() + "/" + p.repo() + " · " + p.branch());
         } else if (!p.token().isEmpty()) {
