@@ -186,6 +186,7 @@
             <span class="sqc-authacts">
                 <button type="button" class="sqc-ghost" id="sqc-login-btn">登录</button>
                 <button type="button" class="sqc-ghost sqc-ghost-strong" id="sqc-reg-btn">注册</button>
+                <button type="button" class="sqc-ghost" id="sqc-pass-btn" hidden>改密码</button>
                 <button type="button" class="sqc-ghost" id="sqc-logout-btn" hidden>退出</button>
             </span>
         </div>
@@ -218,6 +219,7 @@
                     <input id="sqc-a-name" class="sqc-input" type="text" maxlength="20" placeholder="昵称（2–20 字，评论时显示）" hidden>
                     <input id="sqc-a-account" class="sqc-input" type="text" maxlength="80" placeholder="邮箱或昵称">
                     <input id="sqc-a-pass" class="sqc-input" type="password" maxlength="64" placeholder="密码（至少 6 位）">
+                    <input id="sqc-a-new" class="sqc-input" type="password" maxlength="64" placeholder="新密码（至少 6 位）" hidden>
                     <div class="sqc-auth-msg" id="sqc-auth-msg"></div>
                     <button id="sqc-auth-submit" class="sqc-submit" type="submit">登录</button>
                 </form>
@@ -237,12 +239,12 @@
       var btn = document.getElementById('sqc-submit');
       var titleEl = document.getElementById('sqc-title');
       var adminTag = document.getElementById('sqc-admin-tag');
-      var TOKEN_KEY = 'sqc_admin_token';
-      var TOKEN = '';
-      try { TOKEN = localStorage.getItem(TOKEN_KEY) || ''; } catch (e) { TOKEN = ''; }
+      // 博主权限完全由登录账号的角色决定，不再有手输管理令牌
+      function isAdmin() { return !!(USER && USER.role === 'admin'); }
 
       // ---------- 账号状态 ----------
       var USER_KEY = 'sqc_user_token';
+      try { localStorage.removeItem('sqc_admin_token'); } catch (e) {}
       var USER_TOKEN = '';
       var USER = null;
       try { USER_TOKEN = localStorage.getItem(USER_KEY) || ''; } catch (e) { USER_TOKEN = ''; }
@@ -251,6 +253,7 @@
       var authName = document.getElementById('sqc-a-name');
       var authAccount = document.getElementById('sqc-a-account');
       var authPass = document.getElementById('sqc-a-pass');
+      var authNew = document.getElementById('sqc-a-new');
       var authMsg = document.getElementById('sqc-auth-msg');
       var authSubmit = document.getElementById('sqc-auth-submit');
       var authTitle = document.getElementById('sqc-auth-title');
@@ -259,6 +262,7 @@
       var loginBtn = document.getElementById('sqc-login-btn');
       var regBtn = document.getElementById('sqc-reg-btn');
       var logoutBtn = document.getElementById('sqc-logout-btn');
+      var passBtn = document.getElementById('sqc-pass-btn');
       var guestFields = document.getElementById('sqc-guest-fields');
 
       function post(payload) {
@@ -272,17 +276,20 @@
       function syncUserUi() {
         if (USER) {
           whoEl.innerHTML = '已登录 · <b>' + esc(USER.name) + '</b>';
-          loginBtn.hidden = true; regBtn.hidden = true; logoutBtn.hidden = false;
+          loginBtn.hidden = true; regBtn.hidden = true;
+          logoutBtn.hidden = false; passBtn.hidden = false;
           guestFields.hidden = true;
           document.getElementById('sqc-name').removeAttribute('required');
           document.getElementById('sqc-email').removeAttribute('required');
         } else {
           whoEl.textContent = '未登录 · 可直接匿名评论';
-          loginBtn.hidden = false; regBtn.hidden = false; logoutBtn.hidden = true;
+          loginBtn.hidden = false; regBtn.hidden = false;
+          logoutBtn.hidden = true; passBtn.hidden = true;
           guestFields.hidden = false;
           document.getElementById('sqc-name').setAttribute('required', '');
           document.getElementById('sqc-email').setAttribute('required', '');
         }
+        syncAdminUi();
       }
 
       function setUser(token, user) {
@@ -313,13 +320,18 @@
 
       function openAuth(mode) {
         authMode = mode || 'login';
+        var isReg = authMode === 'reg';
+        var isPass = authMode === 'pass';
+        document.querySelector('.sqc-auth-tabs').hidden = isPass;
         document.querySelectorAll('.sqc-auth-tab').forEach(function (t) {
           t.classList.toggle('on', t.getAttribute('data-tab') === authMode);
         });
-        var isReg = authMode === 'reg';
-        authTitle.textContent = isReg ? '注册账号' : '登录';
-        authSubmit.textContent = isReg ? '注册并登录' : '登录';
+        authTitle.textContent = isPass ? '修改密码' : (isReg ? '注册账号' : '登录');
+        authSubmit.textContent = isPass ? '保存新密码' : (isReg ? '注册并登录' : '登录');
         authName.hidden = !isReg;
+        authAccount.hidden = isPass;
+        authNew.hidden = !isPass;
+        authPass.placeholder = isPass ? '当前密码' : '密码（至少 6 位）';
         if (isReg) {
           authAccount.placeholder = '邮箱';
           authAccount.type = 'email';
@@ -328,15 +340,22 @@
           authAccount.type = 'text';
         }
         authPass.value = '';
+        authNew.value = '';
         authMsg.textContent = '';
         authEl.hidden = false;
-        setTimeout(function () { (isReg ? authName : authAccount).focus(); }, 30);
+        setTimeout(function () {
+          (isPass ? authPass : (isReg ? authName : authAccount)).focus();
+        }, 30);
       }
 
       function closeAuth() { authEl.hidden = true; }
 
       [loginBtn, regBtn].forEach(function (b) {
         b.addEventListener('click', function () { openAuth(b === regBtn ? 'reg' : 'login'); });
+      });
+      passBtn.addEventListener('click', function () {
+        if (!USER) return;
+        openAuth('pass');
       });
       logoutBtn.addEventListener('click', function () {
         var t = USER_TOKEN;
@@ -353,7 +372,14 @@
       authForm.addEventListener('submit', function (e) {
         e.preventDefault();
         var payload;
-        if (authMode === 'reg') {
+        if (authMode === 'pass') {
+          payload = {
+            action: 'password',
+            token: USER_TOKEN,
+            oldPassword: authPass.value,
+            newPassword: authNew.value
+          };
+        } else if (authMode === 'reg') {
           payload = {
             action: 'register',
             name: authName.value.trim(),
@@ -370,6 +396,17 @@
         authSubmit.disabled = true;
         authMsg.textContent = '';
         post(payload).then(function (res) {
+          if (authMode === 'pass') {
+            if (res && res.ok) {
+              closeAuth();
+              msg.textContent = '密码已更新。';
+            } else {
+              var pc = (res && res.error) || '';
+              authMsg.textContent = pc === 'bad_old_password' ? '当前密码不对。'
+                : (pc === 'bad_password' ? '新密码至少 6 位。' : '修改失败，请重新登录后再试。');
+            }
+            return;
+          }
           if (res && res.ok && res.data && res.data.token) {
             setUser(res.data.token, res.data.user);
             closeAuth();
@@ -392,7 +429,7 @@
       });
 
       function syncAdminUi() {
-        adminTag.hidden = !TOKEN;
+        adminTag.hidden = !isAdmin();
       }
 
       function esc(s) {
@@ -418,7 +455,7 @@
         });
         listEl.innerHTML = sorted.map(function (it) {
           var tools = '';
-          if (TOKEN) {
+          if (isAdmin()) {
             tools = '<div class="sqc-tools">' +
               '<button type="button" class="sqc-tool" data-act="pin" data-id="' + esc(it.id) + '" data-pinned="' + (it.pinned ? '1' : '0') + '">' +
                 (it.pinned ? '取消置顶' : '置顶') + '</button>' +
@@ -480,10 +517,10 @@
       });
 
       function adminAct(act, id, pinned) {
-        if (!TOKEN) return;
+        if (!isAdmin()) return;
         var body = act === 'pin'
-          ? { action: 'pin', token: TOKEN, id: id, pinned: !pinned }
-          : { action: 'delete', token: TOKEN, id: id };
+          ? { action: 'pin', token: USER_TOKEN, id: id, pinned: !pinned }
+          : { action: 'delete', token: USER_TOKEN, id: id };
         return fetch(API, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -498,7 +535,7 @@
 
       listEl.addEventListener('click', function (e) {
         var b = e.target.closest ? e.target.closest('.sqc-tool') : null;
-        if (!b || !TOKEN) return;
+        if (!b || !isAdmin()) return;
         var act = b.getAttribute('data-act');
         var id = b.getAttribute('data-id');
         if (act === 'pin') {
@@ -507,31 +544,6 @@
           if (confirm('删除这条评论？删除后不可恢复。')) adminAct('del', id, false);
         }
       });
-
-      // 博主授权：长按「评论」标题 1.2 秒，输入管理令牌；已授权时长按可退出
-      var pressTimer = null;
-      function pressStart() {
-        clearTimeout(pressTimer);
-        pressTimer = setTimeout(function () {
-          if (TOKEN) {
-            if (confirm('退出博主模式？')) {
-              TOKEN = '';
-              try { localStorage.removeItem(TOKEN_KEY); } catch (e) {}
-              syncAdminUi(); load();
-            }
-            return;
-          }
-          var t = prompt('博主管理令牌（只保存在本机浏览器）');
-          if (t && t.trim()) {
-            TOKEN = t.trim();
-            try { localStorage.setItem(TOKEN_KEY, TOKEN); } catch (e) {}
-            syncAdminUi(); load();
-          }
-        }, 1200);
-      }
-      function pressEnd() { clearTimeout(pressTimer); pressTimer = null; }
-      ['mousedown', 'touchstart'].forEach(function (n) { titleEl.addEventListener(n, pressStart, { passive: true }); });
-      ['mouseup', 'mouseleave', 'touchend', 'touchcancel'].forEach(function (n) { titleEl.addEventListener(n, pressEnd); });
 
       syncAdminUi();
       syncUserUi();

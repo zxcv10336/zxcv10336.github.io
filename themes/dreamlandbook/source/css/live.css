@@ -880,3 +880,5 @@ html.dark .sqc-auth-tab.on { background: rgba(255,255,255,.08); color: #e08a7c; 
 html.dark .sqc-auth-msg { color: #e08a7c; }
 .sqc-auth-note { margin: .7rem 0 0; font-size: .7rem; line-height: 1.6; color: rgba(130,120,112,.95); }
 html.dark .sqc-auth-note { color: #9a9089; }
+.sqc-auth-tabs[hidden] { display: none; }
+.sqc-ghost[hidden], .sqc-authwho[hidden] { display: none; }
