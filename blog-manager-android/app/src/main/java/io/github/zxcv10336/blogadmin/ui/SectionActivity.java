@@ -80,8 +80,16 @@ public class SectionActivity extends BaseActivity {
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
         if (SITE.equals(section)) {
-            addRow(card, "GitHub 授权", githubDesc(), v -> askGithub(), true);
-            addRow(card, "站点与仓库", "域名、分支、访问令牌", v ->
+            // 原来分在「博客管理」里的几项，直接并进站点设置，少一次跳转
+            addRow(card, "评论管理", "", v ->
+                    startActivity(new Intent(this, CommentsAdminActivity.class)), true);
+            addRow(card, "投稿审核", "", v ->
+                    startActivity(new Intent(this, SubmissionsActivity.class)), true);
+            addRow(card, "注册用户", "", v ->
+                    startActivity(new Intent(this, UsersActivity.class)), true);
+            addRow(card, "友链", "", v ->
+                    startActivity(new Intent(this, FriendsActivity.class)), true);
+            addRow(card, "部署与登录", "", v ->
                     startActivity(new Intent(this, SettingsActivity.class)), false);
             return;
         }

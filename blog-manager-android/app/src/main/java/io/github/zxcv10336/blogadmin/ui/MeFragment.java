@@ -163,12 +163,9 @@ public class MeFragment extends Fragment {
 
         if (admin && !reader) {
             addSection("管理");
-            addRow("站点设置", "GitHub 授权、域名与仓库", v ->
+            addRow("站点设置", "", v ->
                     openSection(SectionActivity.SITE), true);
-            addRow("博客管理", "评论、投稿、注册用户、友链", v ->
-                    openSection(SectionActivity.BLOG), true);
-            addSection("外观");
-            addRow("软件设置", "主题、字号、检查更新", v ->
+            addRow("软件设置", "", v ->
                     openSection(SectionActivity.APP), false);
             return;
         }
@@ -182,7 +179,7 @@ public class MeFragment extends Fragment {
             addRow("写稿投稿", "写好交博主审核，不用 GitHub", v ->
                     startActivity(new Intent(requireContext(), SubmitActivity.class)), false);
             addSection("外观");
-            addRow("软件设置", "主题、字号、检查更新", v ->
+            addRow("软件设置", "", v ->
                     openSection(SectionActivity.APP), false);
             return;
         }
@@ -191,7 +188,7 @@ public class MeFragment extends Fragment {
         addRow("评论", "收到的回复（含历史）和发出去的评论", v ->
                 startActivity(new Intent(requireContext(), MyCommentsActivity.class)), false);
         addSection("外观");
-        addRow("软件设置", "主题、字号、检查更新", v ->
+        addRow("软件设置", "", v ->
                 openSection(SectionActivity.APP), false);
     }
 
