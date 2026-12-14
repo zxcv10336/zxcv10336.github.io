@@ -1132,12 +1132,15 @@ html.dark .nav-item:hover { background: rgba(255,255,255,.09); }
 .dm-emoji button { font-size: 1.15rem; line-height: 1; padding: .28rem 0; border: 0; background: none; border-radius: 8px; cursor: pointer; }
 .dm-emoji button:hover { background: rgba(158, 59, 46, .1); }
 .dm-bub.is-emoji { font-size: 1.75rem; line-height: 1.2; padding: .1rem .15rem; background: none !important; border-color: transparent !important; }
-.dm-bub.is-loc a { color: inherit; text-decoration: underline; text-decoration-color: rgba(255, 255, 255, .45); }
+.dm-bub.is-loc a { color: inherit !important; text-decoration: underline; text-decoration-color: rgba(255, 255, 255, .45); }
 .dm-row:not(.is-mine) .dm-bub.is-loc a { text-decoration-color: rgba(158, 59, 46, .35); }
+.dm-row.is-mine .dm-bub.is-loc a, .dm-row.is-mine .dm-bub.is-file .dm-file-btn { color: #fdf6ee !important; }
+.dm-row:not(.is-mine) .dm-bub.is-loc a, .dm-row:not(.is-mine) .dm-bub.is-file .dm-file-btn { color: #3a3530 !important; }
+.dm-file-btn.is-loading { opacity: .6; }
 .dm-bub.is-file { padding: .28rem .34rem; }
 .dm-file-btn {
   display: inline-flex; align-items: center; gap: .3rem; flex-wrap: wrap;
-  border: 0; background: none; color: inherit; font: inherit; cursor: pointer; padding: .1rem .2rem;
+  border: 0; background: none; color: inherit !important; font: inherit; cursor: pointer; padding: .1rem .2rem;
 }
 .dm-file-btn i { font-style: normal; font-size: .66rem; opacity: .7; }
 .dm-img { display: block; max-width: min(15rem, 62vw); border-radius: .5rem; }
