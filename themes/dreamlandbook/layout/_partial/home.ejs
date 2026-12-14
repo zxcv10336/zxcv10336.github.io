@@ -117,21 +117,11 @@
         </aside>
     </div>
 
-    <% var friends = site.data.friends || [] %>
-    <% if (friends.length) { %>
-    <section class="home-friends">
+    <section class="home-friends" id="home-friends" hidden>
         <div class="home-friends-head">
             <p class="home-friends-title"><i class="ri-links-line"></i>友情链接</p>
             <a class="home-friends-all" href="/links">全部<i class="ri-arrow-right-s-line"></i></a>
         </div>
-        <div class="home-friends-grid">
-            <% friends.forEach(function (f) { %>
-                <a class="friend-item" href="<%= f.link %>" target="_blank" rel="noopener">
-                    <span class="friend-name"><%= f.name %></span>
-                    <span class="friend-desc"><%= f.desc %></span>
-                </a>
-            <% }) %>
-        </div>
+        <div class="home-friends-grid" id="home-friends-grid"></div>
     </section>
-    <% } %>
 </div>

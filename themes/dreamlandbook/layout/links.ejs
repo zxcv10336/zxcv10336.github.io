@@ -1,68 +1,16 @@
-<%
-// 友链页：一条会自动流动的卡片带（桌面循环 / 手机横滑吸附），悬停暂停方便点
-var friends = (site.data.friends || []).slice();
-var total = friends.length;
-var cycle = friends.map(function (f) { return { name: f.name, link: f.link, avatar: f.avatar, desc: f.desc }; });
-cycle.push({ apply: true });
-var rows = [cycle, cycle];
-var repsOf = function (n) { return Math.max(1, Math.ceil(70 / (n * 19))); };
-var dur = Math.max(34, cycle.length * 8);
-%>
 <section class="sqc-page">
     <header class="sqc-head">
         <p class="sqc-eyebrow">Friends</p>
         <h1 class="sqc-h1"><%= _p('links.title') %></h1>
         <p class="sqc-sub"><%= _p('links.desc') %></p>
         <div class="sqc-meta">
-            <span class="sqc-chip">共 <b><%= total %></b> 位朋友</span>
+            <span class="sqc-chip">共 <b id="sqc-fcount">—</b> 位朋友</span>
             <span class="sqc-chip sqc-chip-quiet">悬停暂停 · 点卡片直达</span>
         </div>
     </header>
 
-    <% if (!total) { %>
-    <div class="sqc-empty">
-        <p class="sqc-empty-title">这里还空着</p>
-        <p class="sqc-empty-desc">在 <code>source/_data/friends.yml</code> 里加一条 <code>name / link / avatar / desc</code>，就会出现在这儿。</p>
+    <%# 友链由后台管理，这里只留容器，卡片交给 live.js 生成 %>
+    <div id="sqc-friends">
+        <p class="sqc-empty-desc">正在读取友链…</p>
     </div>
-    <% } else { %>
-
-    <% rows.forEach(function (rowList, row) { %>
-    <% var list = row ? rowList.slice().reverse() : rowList; var reps = repsOf(list.length); %>
-    <div class="sqc-flow sqc-flow-friends<%= row ? ' sqc-flow-rev sqc-flow-alt' : '' %>" style="--dur:<%= dur %>s">
-        <div class="sqc-flow-track">
-            <% for (var dup = 0; dup < 2; dup++) { %>
-            <div class="sqc-flow-set<%= dup ? ' sqc-dup' : '' %>"<%= dup ? ' aria-hidden="true"' : '' %>>
-                <% for (var r = 0; r < reps; r++) { %>
-                    <span class="sqc-repgroup">
-                    <% list.forEach(function (item) { %>
-                        <% if (item.apply) { %>
-                        <a class="sqc-lcard sqc-lcard-add" href="mailto:1370773709@qq.com?subject=%E7%94%B3%E8%AF%B7%E5%8F%8B%E9%93%BE" title="发邮件申请交换友链">
-                            <span class="sqc-lav sqc-lav-add">
-                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
-                            </span>
-                            <span class="sqc-ltext">
-                                <b>申请友链</b>
-                                <em>写信告诉我你的站点</em>
-                            </span>
-                            <svg class="sqc-go" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M7 17 17 7"/><path d="M9 7h8v8"/></svg>
-                        </a>
-                        <% } else { %>
-                        <a class="sqc-lcard" href="<%- item.link %>" target="_blank" rel="noopener noreferrer" title="<%- item.desc || item.name %>">
-                            <img class="sqc-lav" src="<%- item.avatar || '/img/avatar.png' %>" alt="<%- item.name %>" loading="lazy">
-                            <span class="sqc-ltext">
-                                <b><%- item.name %></b>
-                                <% if (item.desc) { %><em><%- item.desc %></em><% } %>
-                            </span>
-                            <svg class="sqc-go" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M7 17 17 7"/><path d="M9 7h8v8"/></svg>
-                        </a>
-                        <% } %>
-                    <% }) %>
-                    </span>
-                <% } %>
-            </div>
-            <% } %>
-        </div>
-    </div>
-    <% }) %>
-    <% } %>
 </section>

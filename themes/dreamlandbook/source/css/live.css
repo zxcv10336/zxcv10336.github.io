@@ -1001,6 +1001,13 @@ html.dark .adm-user-anon { background: rgba(255,255,255,.02); border-color: rgba
 .adm-user-anon .adm-user-main b { color: rgba(70,60,54,.95); font-weight: 600; }
 html.dark .adm-user-anon .adm-user-main b { color: rgba(235,225,215,.9); }
 .adm-pill-quiet { border-color: rgba(140,130,120,.4); color: rgba(120,110,102,.95); }
+/* 友链管理 */
+.adm-friends { margin-top: .6rem; }
+.adm-friend-add { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: .5rem; }
+.adm-friend-add .sqc-input { width: 100%; }
+@media (max-width: 560px) { .adm-friend-add { grid-template-columns: minmax(0,1fr); } }
+.adm-friend-row .adm-user-mail { word-break: break-all; }
+.adm-user-tools { display: flex; flex-wrap: wrap; gap: .4rem; }
 
 /* 个人信息 */
 .adm-profile { margin-top: 1.2rem; padding-top: 1rem; border-top: 1px dashed rgba(168,64,47,.18); }

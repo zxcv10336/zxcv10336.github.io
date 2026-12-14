@@ -143,6 +143,22 @@
         </button>
         <div class="adm-users" id="adm-users" hidden></div>
       </div>
+
+      <div class="adm-sub-block adm-fold" id="adm-friends-block">
+        <button type="button" class="adm-fold-head" id="adm-friends-toggle" aria-expanded="false">
+          <h3 class="adm-title-sm">友链管理</h3>
+          <span class="adm-mini" id="adm-friend-status"></span>
+          <i class="ri-arrow-down-s-line adm-fold-ic" id="adm-friends-ic"></i>
+        </button>
+        <div class="adm-friends" id="adm-friends" hidden>
+          <div class="adm-friend-add">
+            <input class="sqc-input" id="adm-friend-url" type="text" inputmode="url" maxlength="300" placeholder="粘贴对方网址，如 https://example.com">
+            <button type="button" class="sqc-ghost is-on" id="adm-friend-add">添加</button>
+          </div>
+          <p class="adm-mini" id="adm-friend-msg">只填网址就行，标题、简介、图标会自动抓取。</p>
+          <div class="adm-users" id="adm-friend-list"></div>
+        </div>
+      </div>
     </div>
   </section>
 
@@ -746,6 +762,88 @@
     btn.addEventListener('click', function () { apply(body.hidden); });
   })();
 
+  /* ---------------- 友链管理（贴网址自动抓站点信息） ---------------- */
+  (function initFriendFold() {
+    var btn = el('adm-friends-toggle'), body = el('adm-friends'), block = el('adm-friends-block');
+    var saved = '';
+    try { saved = localStorage.getItem('sqc_friends_open') || ''; } catch (e) {}
+    function apply(open) {
+      body.hidden = !open;
+      btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+      block.classList.toggle('is-open', open);
+      try { localStorage.setItem('sqc_friends_open', open ? '1' : ''); } catch (e) {}
+    }
+    apply(saved === '1');
+    btn.addEventListener('click', function () { apply(body.hidden); });
+  })();
+
+  function loadFriends() {
+    var box = el('adm-friend-list');
+    el('adm-friend-status').textContent = '读取中…';
+    post({ action: 'friendlist', token: token }).then(function (res) {
+      if (!res || !res.ok) throw new Error((res && res.error) || 'failed');
+      var rows = res.data || [];
+      el('adm-friend-status').textContent = rows.length ? '共 ' + rows.length + ' 个' : '还没有友链';
+      if (!rows.length) {
+        box.innerHTML = '<p class="adm-mini">还没有友链，在上面贴一个网址试试。</p>';
+        return;
+      }
+      box.innerHTML = rows.map(function (f) {
+        var avStyle = f.avatar ? ' style="background-image:url(\'' + esc(f.avatar) + '\')"' : '';
+        return '<div class="adm-user adm-friend-row">' +
+          '<div class="adm-user-head">' +
+            '<span class="sqc-av adm-user-av"' + avStyle + '>' + (f.avatar ? '' : esc((f.name || '?').slice(0, 1))) + '</span>' +
+            '<div class="adm-user-main"><b>' + esc(f.name) + '</b>' +
+              '<span class="adm-user-mail">' + esc(f.url) + '</span></div>' +
+          '</div>' +
+          '<div class="adm-user-meta">' + esc(f.desc || '（没有简介）') + '</div>' +
+          '<div class="adm-user-tools">' +
+            '<a class="sqc-ghost" href="' + esc(f.url) + '" target="_blank" rel="noopener">访问</a>' +
+            '<button type="button" class="sqc-ghost sqc-ghost-danger" data-fdel="' + esc(f.id) + '" data-fname="' + esc(f.name) + '">删除</button>' +
+          '</div>' +
+        '</div>';
+      }).join('');
+    }).catch(function (e) {
+      el('adm-friend-status').textContent = '读取失败：' + e.message;
+    });
+  }
+
+  el('adm-friend-add').addEventListener('click', function () {
+    var input = el('adm-friend-url'), tip = el('adm-friend-msg'), btn = this;
+    var url = (input.value || '').trim();
+    if (!url) { tip.textContent = '先粘一个网址。'; input.focus(); return; }
+    btn.disabled = true;
+    tip.textContent = '正在抓取站点信息…';
+    post({ action: 'friendadd', token: token, url: url }).then(function (res) {
+      if (!res || !res.ok) {
+        var map = { bad_url: '网址不对，检查一下', exists: '这个网址已经在友链里了', forbidden: '需要博主权限' };
+        throw new Error(map[res && res.error] || (res && res.error) || '添加失败');
+      }
+      tip.textContent = '已添加：' + res.data.name + '（' + res.data.url + '）';
+      input.value = '';
+      loadFriends();
+    }).catch(function (e) {
+      tip.textContent = e.message;
+    }).then(function () { btn.disabled = false; });
+  });
+
+  el('adm-friend-url').addEventListener('keydown', function (e) {
+    if (e.key === 'Enter') { e.preventDefault(); el('adm-friend-add').click(); }
+  });
+
+  el('adm-friend-list').addEventListener('click', function (e) {
+    var b = e.target.closest ? e.target.closest('[data-fdel]') : null;
+    if (!b) return;
+    var id = b.getAttribute('data-fdel');
+    var nm = b.getAttribute('data-fname') || '';
+    askConfirm('删除友链', '确定把「' + nm + '」从友链里删掉？', '删除', function () {
+      post({ action: 'frienddel', token: token, id: id }).then(function () {
+        el('adm-friend-msg').textContent = '已删除：' + nm;
+        loadFriends();
+      });
+    });
+  });
+
   // 评论区点「私信」跳过来：#dm=<uid>&n=<昵称>
   var dmHashDone = false;
   function openFromHash() {
@@ -983,6 +1081,7 @@
       render();
       loadStats();
       loadUsers();
+      loadFriends();
     }).catch(function (e) {
       statusEl.textContent = '读取失败：' + e.message + '（点右上角刷新重试）';
     });

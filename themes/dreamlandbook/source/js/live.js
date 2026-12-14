@@ -1148,6 +1148,89 @@
     }, { passive: true })
   }
 
+  /* ---------------- 友链：接口动态渲染（/links 流动带 + 首页三张卡） ---------------- */
+  function registerFriends() {
+    var band = document.getElementById('sqc-friends')
+    var grid = document.getElementById('home-friends-grid')
+    if (!band && !grid) return
+
+    var API = 'https://blog-comments-d2gksh59ma1ca2251-1302066905.ap-shanghai.app.tcloudbase.com/comments'
+    var ESC = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }
+    function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return ESC[c] }) }
+    function pickAvatar(f) {
+      if (f.avatar) return f.avatar
+      try { return new URL('/favicon.ico', f.url).toString() } catch (e) { return '/images/brand/avatar.jpg' }
+    }
+
+    function cardHtml(f) {
+      return '<a class="sqc-lcard" href="' + esc(f.url) + '" target="_blank" rel="noopener noreferrer" title="' + esc(f.desc || f.name) + '">'
+        + '<img class="sqc-lav" src="' + esc(pickAvatar(f)) + '" alt="' + esc(f.name) + '" loading="lazy" onerror="this.src=\'/images/brand/avatar.jpg\'">'
+        + '<span class="sqc-ltext"><b>' + esc(f.name) + '</b>' + (f.desc ? '<em>' + esc(f.desc) + '</em>' : '') + '</span>'
+        + '<svg class="sqc-go" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M7 17 17 7"/><path d="M9 7h8v8"/></svg>'
+        + '</a>'
+    }
+
+    var APPLY = '<a class="sqc-lcard sqc-lcard-add" href="mailto:1370773709@qq.com?subject=%E7%94%B3%E8%AF%B7%E5%8F%8B%E9%93%BE" title="发邮件申请交换友链">'
+      + '<span class="sqc-lav sqc-lav-add"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></span>'
+      + '<span class="sqc-ltext"><b>申请友链</b><em>写信告诉我你的站点</em></span>'
+      + '<svg class="sqc-go" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M7 17 17 7"/><path d="M9 7h8v8"/></svg>'
+      + '</a>'
+
+    function rowHtml(list, reverse, dur) {
+      var items = reverse ? list.slice().reverse() : list
+      var cycle = items.map(cardHtml).join('') + APPLY
+      var reps = Math.max(1, Math.ceil(70 / (items.length * 19)))
+      var set = ''
+      for (var r = 0; r < reps; r++) set += '<span class="sqc-repgroup">' + cycle + '</span>'
+      return '<div class="sqc-flow sqc-flow-friends' + (reverse ? ' sqc-flow-rev sqc-flow-alt' : '') + '" style="--dur:' + dur + 's">'
+        + '<div class="sqc-flow-track">'
+        + '<div class="sqc-flow-set">' + set + '</div>'
+        + '<div class="sqc-flow-set sqc-dup" aria-hidden="true">' + set + '</div>'
+        + '</div></div>'
+    }
+
+    function renderBand(list) {
+      var cnt = document.getElementById('sqc-fcount')
+      if (cnt) cnt.textContent = list.length
+      if (!list.length) {
+        band.innerHTML = '<div class="sqc-empty">'
+          + '<p class="sqc-empty-title">这里还空着</p>'
+          + '<p class="sqc-empty-desc">在后台「友链管理」里贴一个网址，站点信息会自动补全并出现在这里。</p>'
+          + '</div>'
+        return
+      }
+      var dur = Math.max(34, (list.length + 1) * 8)
+      band.innerHTML = rowHtml(list, false, dur) + rowHtml(list, true, dur)
+    }
+
+    function renderGrid(list) {
+      var box = document.getElementById('home-friends')
+      if (!box || !grid) return
+      if (!list.length) { box.hidden = true; return }
+      grid.innerHTML = list.slice(0, 3).map(function (f) {
+        return '<a class="friend-item" href="' + esc(f.url) + '" target="_blank" rel="noopener">'
+          + '<span class="friend-name">' + esc(f.name) + '</span>'
+          + '<span class="friend-desc">' + esc(f.desc || '') + '</span>'
+          + '</a>'
+      }).join('')
+      box.hidden = false
+    }
+
+    fetch(API + '?_t=' + Date.now(), {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-cache' },
+      body: JSON.stringify({ action: 'friendlist' })
+    }).then(function (r) { return r.json() }).then(function (d) {
+      var list = (d && d.data) || []
+      if (band) renderBand(list)
+      if (grid) renderGrid(list)
+    }).catch(function () {
+      if (band && band.querySelector('.sqc-empty-desc')) {
+        band.innerHTML = '<p class="sqc-empty-desc">友链读取失败，刷新一下再试。</p>'
+      }
+    })
+  }
+
   /* ---------------- 邮箱：手机走系统邮件 App，电脑走 QQ 邮箱网页 ---------------- */
   function registerMail() {
     document.addEventListener('click', function (e) {
@@ -1172,6 +1255,7 @@
     registerToolbar()
     registerHome()
     registerMail()
+    registerFriends()
   }
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot)
