@@ -813,8 +813,9 @@
           : { action: 'add', page: page, content: content, token: USER_TOKEN, hp: hp };
         if (email) base.email = email;
         if (replyTo) base.parentId = replyTo.id;
-        getGeo().then(function (geo) {
-          var payload = Object.assign(base, sourceOf(geo));
+        var geoTimer = new Promise(function (r) { setTimeout(function () { r({}); }, 2500); });
+        Promise.race([getGeo(), geoTimer]).then(function (geo) {
+          var payload = Object.assign(base, sourceOf(geo || {}));
           return fetch(API, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
