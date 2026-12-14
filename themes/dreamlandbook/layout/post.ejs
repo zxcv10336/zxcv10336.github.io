@@ -178,7 +178,7 @@
     <!-- 评论 -->
     <!-- 评论（CloudBase 匿名评论：昵称 + 邮箱，无需登录） -->
     <section class="post-comments" id="post-comments">
-        <h3 class="pc-title"><i class="ri-chat-3-line"></i>评论 <span id="sqc-count" class="sqc-count"></span></h3>
+        <h3 class="pc-title" id="sqc-title"><i class="ri-chat-3-line"></i>评论 <span id="sqc-count" class="sqc-count"></span><span id="sqc-admin-tag" class="sqc-admin-tag" hidden>博主模式</span></h3>
         <div id="sqc-list" class="sqc-list"><div class="sqc-tip">正在加载评论…</div></div>
 
         <form id="sqc-form" class="sqc-form" autocomplete="off">
@@ -203,6 +203,15 @@
       var form = document.getElementById('sqc-form');
       var msg = document.getElementById('sqc-msg');
       var btn = document.getElementById('sqc-submit');
+      var titleEl = document.getElementById('sqc-title');
+      var adminTag = document.getElementById('sqc-admin-tag');
+      var TOKEN_KEY = 'sqc_admin_token';
+      var TOKEN = '';
+      try { TOKEN = localStorage.getItem(TOKEN_KEY) || ''; } catch (e) { TOKEN = ''; }
+
+      function syncAdminUi() {
+        adminTag.hidden = !TOKEN;
+      }
 
       function esc(s) {
         return String(s || '').replace(/[&<>"']/g, function (c) {
@@ -225,11 +234,20 @@
           return (b.createdAt || 0) - (a.createdAt || 0);
         });
         listEl.innerHTML = sorted.map(function (it) {
+          var tools = '';
+          if (TOKEN) {
+            tools = '<div class="sqc-tools">' +
+              '<button type="button" class="sqc-tool" data-act="pin" data-id="' + esc(it.id) + '" data-pinned="' + (it.pinned ? '1' : '0') + '">' +
+                (it.pinned ? '取消置顶' : '置顶') + '</button>' +
+              '<button type="button" class="sqc-tool sqc-tool-danger" data-act="del" data-id="' + esc(it.id) + '">删除</button>' +
+            '</div>';
+          }
           return '<article class="sqc-item' + (it.pinned ? ' sqc-pinned' : '') + '">' +
             '<div class="sqc-meta"><span class="sqc-name">' + esc(it.name) + '</span>' +
             (it.pinned ? '<span class="sqc-badge">置顶</span>' : '') +
             '<time>' + fmt(it.createdAt) + '</time></div>' +
             '<div class="sqc-body">' + esc(it.content).replace(/\n/g, '<br>') + '</div>' +
+            tools +
           '</article>';
         }).join('');
       }
@@ -270,6 +288,61 @@
         });
       });
 
+      function adminAct(act, id, pinned) {
+        if (!TOKEN) return;
+        var body = act === 'pin'
+          ? { action: 'pin', token: TOKEN, id: id, pinned: !pinned }
+          : { action: 'delete', token: TOKEN, id: id };
+        return fetch(API, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(body)
+        }).then(function (r) { return r.json(); }).then(function (res) {
+          if (!res || !res.ok) throw new Error((res && res.error) || 'failed');
+          load();
+        }).catch(function () {
+          alert(act === 'pin' ? '置顶操作失败，请重试' : '删除失败，请重试');
+        });
+      }
+
+      listEl.addEventListener('click', function (e) {
+        var b = e.target.closest ? e.target.closest('.sqc-tool') : null;
+        if (!b || !TOKEN) return;
+        var act = b.getAttribute('data-act');
+        var id = b.getAttribute('data-id');
+        if (act === 'pin') {
+          adminAct('pin', id, b.getAttribute('data-pinned') === '1');
+        } else if (act === 'del') {
+          if (confirm('删除这条评论？删除后不可恢复。')) adminAct('del', id, false);
+        }
+      });
+
+      // 博主授权：长按「评论」标题 1.2 秒，输入管理令牌；已授权时长按可退出
+      var pressTimer = null;
+      function pressStart() {
+        clearTimeout(pressTimer);
+        pressTimer = setTimeout(function () {
+          if (TOKEN) {
+            if (confirm('退出博主模式？')) {
+              TOKEN = '';
+              try { localStorage.removeItem(TOKEN_KEY); } catch (e) {}
+              syncAdminUi(); load();
+            }
+            return;
+          }
+          var t = prompt('博主管理令牌（只保存在本机浏览器）');
+          if (t && t.trim()) {
+            TOKEN = t.trim();
+            try { localStorage.setItem(TOKEN_KEY, TOKEN); } catch (e) {}
+            syncAdminUi(); load();
+          }
+        }, 1200);
+      }
+      function pressEnd() { clearTimeout(pressTimer); pressTimer = null; }
+      ['mousedown', 'touchstart'].forEach(function (n) { titleEl.addEventListener(n, pressStart, { passive: true }); });
+      ['mouseup', 'mouseleave', 'touchend', 'touchcancel'].forEach(function (n) { titleEl.addEventListener(n, pressEnd); });
+
+      syncAdminUi();
       load();
     })();
     </script>

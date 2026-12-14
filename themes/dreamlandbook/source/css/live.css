@@ -558,6 +558,14 @@ html.dark .sqc-name { color: #e08a7c; }
 
 .sqc-meta time { font-size: .72rem; color: rgba(130,130,130,.9); }
 
+.sqc-admin-tag { display: inline-block; margin-left: .5rem; padding: .08rem .45rem; font-size: .66rem; letter-spacing: .04em; color: #8c2f24; border: 1px solid rgba(168,64,47,.45); border-radius: 4px; vertical-align: 1px; }
+html.dark .sqc-admin-tag { color: #e08a7c; border-color: rgba(224,138,124,.5); }
+.sqc-tools { display: flex; gap: .5rem; margin-top: .55rem; }
+.sqc-tool { padding: .22rem .7rem; font-size: .74rem; color: #8c2f24; background: transparent; border: 1px solid rgba(168,64,47,.35); border-radius: 999px; cursor: pointer; }
+.sqc-tool:hover { background: rgba(168,64,47,.07); }
+.sqc-tool-danger { color: #a8402f; }
+html.dark .sqc-tool { color: #e08a7c; border-color: rgba(224,138,124,.35); }
+html.dark .sqc-tool:hover { background: rgba(224,138,124,.1); }
 .sqc-badge { display: inline-block; margin-left: .45rem; padding: .05rem .4rem; font-size: .68rem; line-height: 1.5; color: #fff; background: #a8402f; border-radius: 4px; vertical-align: 1px; }
 html.dark .sqc-badge { background: #b8533f; }
 .sqc-pinned { border-left: 2px solid #a8402f; }
