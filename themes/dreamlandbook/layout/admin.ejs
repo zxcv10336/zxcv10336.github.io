@@ -1063,7 +1063,7 @@
           '<div class="adm-user-meta">' + regLine + '</div>' +
           '<div class="adm-user-meta">' + lastLine + '</div>' +
           '<div class="adm-user-meta">评论 ' + (u.comments || 0) + ' 条'
-            + (u.uid ? ' · ID ' + esc(String(u.uid).slice(0, 8)) : '') + '</div>' +
+            + (u.uid ? ' · ID …' + esc(String(u.uid).slice(-8)) : '') + '</div>' +
           '<div class="adm-user-tools">' +
             '<button type="button" class="sqc-ghost" data-uid="' + esc(u.uid) + '" data-email="' + esc(u.email) + '" data-role="' + (isAdmin ? 'admin' : 'user') + '">' +
               (isAdmin ? '取消博主' : '设为博主') + '</button>' +
