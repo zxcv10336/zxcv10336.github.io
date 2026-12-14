@@ -23,7 +23,11 @@ how to add a tag page:
         <h1 class="sqc-h1"><%= _p('tags.title') %></h1>
         <p class="sqc-sub">一共 <%= site.tags.length %> 个标签，点一下就能翻到对应的文章</p>
         <div class="sqc-meta">
-            <% var tagList = site.tags.sort('length', -1).toArray(); %>
+            <%
+            var tagList = site.tags.toArray().sort(function (a, b) {
+                return b.length - a.length || a.name.localeCompare(b.name, 'zh');
+            });
+            %>
             <span class="sqc-chip">按文章数排序</span>
             <span class="sqc-chip sqc-chip-quiet">篇数越多颜色越深</span>
         </div>
