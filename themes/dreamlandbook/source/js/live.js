@@ -1148,6 +1148,19 @@
     }, { passive: true })
   }
 
+  /* ---------------- 邮箱：手机走系统邮件 App，电脑走 QQ 邮箱网页 ---------------- */
+  function registerMail() {
+    document.addEventListener('click', function (e) {
+      var a = e.target && e.target.closest ? e.target.closest('[data-mail]') : null
+      if (!a) return
+      var ua = navigator.userAgent || ''
+      var isMobile = /Android|iPhone|iPad|iPod|Mobile|HarmonyOS|MiuiBrowser/i.test(ua)
+      if (isMobile) return   // 手机保持 mailto:，交给系统邮件 App
+      e.preventDefault()
+      window.open('https://mail.qq.com/', '_blank', 'noopener')
+    })
+  }
+
   /* ---------------- 启动 ---------------- */
   function boot() {
     registerIntro()
@@ -1156,6 +1169,7 @@
     registerPalette()
     registerToolbar()
     registerHome()
+    registerMail()
   }
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot)

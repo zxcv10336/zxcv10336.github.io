@@ -37,11 +37,6 @@ title_font:
   font_size: 3.5rem
 
 # 页脚社交图标（key 对应 remixicon：ri-<key>-line）
-links:
-  Github: https://github.com/zxcv10336
-  Rss: /atom.xml
-  Mail: mailto:1370773709@qq.com
-
 # 静态资源（第三方库全部本地化，避免 CDN 在国内加载失败）
 CDN:
   internal_provider: local

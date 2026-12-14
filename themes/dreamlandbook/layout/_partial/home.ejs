@@ -10,7 +10,7 @@
         <ul class="intro-socials">
             <% (intro.socials || []).forEach(function (s) { if (!s.url) return; %>
             <li>
-                <a href="<%- s.url %>"<%- /^https?:/.test(s.url) ? ' target="_blank" rel="noopener"' : '' %> data-social>
+                <a href="<%- s.url %>"<%- /^https?:/.test(s.url) ? ' target="_blank" rel="noopener"' : '' %><%- /^mailto:/i.test(s.url) ? ' data-mail="1"' : '' %> data-social>
                     <i class="<%= s.icon %>"></i><span><%= s.name %></span>
                 </a>
             </li>
@@ -81,10 +81,13 @@
                 </div>
                 <p class="side-brand-bio">Android 折腾记录与 AI 写作系统，内容都来自跑通之后再回看的笔记。</p>
                 <div class="side-brand-links">
-                    <% for (var key in theme.links) { %>
-                        <a href="<%= theme.links[key] %>" title="<%- key %>"><i class="ri-<%- key.toLowerCase() %>-line"></i></a>
-                    <% } %>
-                    <a href="/about" title="关于"><i class="ri-user-3-line"></i></a>
+                    <% (intro.socials || []).forEach(function (s) { if (!s.url) return; %>
+                        <a href="<%- s.url %>" title="<%= s.name %>"
+                           <%- /^https?:/.test(s.url) ? 'target="_blank" rel="noopener"' : '' %>
+                           <%- /^mailto:/i.test(s.url) ? 'data-mail="1"' : '' %>>
+                            <i class="<%= s.icon %>"></i>
+                        </a>
+                    <% }) %>
                 </div>
             </div>
 
