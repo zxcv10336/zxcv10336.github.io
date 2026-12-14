@@ -17,9 +17,6 @@ nav:
   - title: 友链
     icon: ri-links-line
     url: /links
-  - title: 关于
-    icon: ri-user-3-line
-    url: /about
   - title: 登录
     icon: ri-account-circle-line
     url: /admin
