@@ -709,6 +709,18 @@
     });
   }
 
+  // 弹层挂载：必须加 is-open，否则 motion.css 的 opacity:0 会让面板一直透明
+  function mountModal(wrap) {
+    document.body.appendChild(wrap);
+    var raf = window.requestAnimationFrame || function (f) { return setTimeout(f, 16); };
+    raf(function () { wrap.classList.add('is-open'); });
+    return function close() {
+      wrap.classList.remove('is-open');
+      wrap.classList.add('is-closing');
+      setTimeout(function () { if (wrap.parentNode) wrap.parentNode.removeChild(wrap); }, 300);
+    };
+  }
+
   // 主题内弹窗：与站点纸墨风格一致，替代浏览器原生 confirm / alert
   function ask(opts) {
     var wrap = document.createElement('div');
@@ -726,13 +738,12 @@
     if (opts.okText) wrap.querySelector('[data-ok]').textContent = opts.okText;
     var cancelBtn = wrap.querySelector('[data-cancel]');
     if (opts.okText) cancelBtn.textContent = '取消';
-    function close() { if (wrap.parentNode) wrap.parentNode.removeChild(wrap); }
+    var close = mountModal(wrap);
     wrap.querySelector('.ysy-modal-mask').addEventListener('click', close);
     cancelBtn.addEventListener('click', close);
     if (opts.okText) {
       wrap.querySelector('[data-ok]').addEventListener('click', function () { close(); opts.onOk && opts.onOk(); });
     }
-    document.body.appendChild(wrap);
     return wrap;
   }
   function askConfirm(title, message, okText, onOk) {

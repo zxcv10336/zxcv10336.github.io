@@ -655,6 +655,18 @@
         if (!t) return 0;
         return Math.max(1, Math.floor((Date.now() - t) / 86400000) + 1);
       }
+      // 弹层必须挂上 is-open，否则 motion.css 里 opacity:0 会一直透明，看起来像“点了没反应”
+      function mountModal(wrap) {
+        document.body.appendChild(wrap);
+        var raf = window.requestAnimationFrame || function (f) { return setTimeout(f, 16); };
+        raf(function () { wrap.classList.add('is-open'); });
+        return function close() {
+          wrap.classList.remove('is-open');
+          wrap.classList.add('is-closing');
+          setTimeout(function () { if (wrap.parentNode) wrap.parentNode.removeChild(wrap); }, 300);
+        };
+      }
+
       function openCard(uid, name) {
         var wrap = document.createElement('div');
         wrap.className = 'ysy-modal';
@@ -679,9 +691,8 @@
         meta.textContent = '读取中…';
         bio.textContent = '';
         dmBtn.hidden = true;
-        function close() { if (wrap.parentNode) wrap.parentNode.removeChild(wrap); }
+        var close = mountModal(wrap);
         wrap.querySelectorAll('[data-close]').forEach(function (n) { n.addEventListener('click', close); });
-        document.body.appendChild(wrap);
 
         function fill(d) {
           var nm = (d && d.name) || name || '读者';
@@ -836,11 +847,10 @@
         wrap.querySelector('.ysy-modal-title').textContent = title;
         wrap.querySelector('.ysy-modal-sub').textContent = message || '';
         wrap.querySelector('[data-ok]').textContent = okText || '确定';
-        function close() { if (wrap.parentNode) wrap.parentNode.removeChild(wrap); }
+        var close = mountModal(wrap);
         wrap.querySelector('.ysy-modal-mask').addEventListener('click', close);
         wrap.querySelector('[data-cancel]').addEventListener('click', close);
         wrap.querySelector('[data-ok]').addEventListener('click', function () { close(); onOk && onOk(); });
-        document.body.appendChild(wrap);
       }
 
       function adminAct(act, id, pinned) {
