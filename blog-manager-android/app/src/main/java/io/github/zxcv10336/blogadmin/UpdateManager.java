@@ -111,16 +111,34 @@ public final class UpdateManager {
                         String apkUrl = null;
                         long size = 0;
                         JSONArray assets = o.optJSONArray("assets");
+                        JSONObject pick = null;
+                        JSONObject plain = null;
+                        JSONObject other = null;
                         if (assets != null) {
+                            // Release 里同时挂了「带后端」和「去后端」两个包，
+                            // 本包是哪一个就挑哪一个，别把去后端的空壳装进带后端的机器上。
+                            boolean withBackend = !BuildConfig.COMMENTS_API.isEmpty();
+                            String want = withBackend ? "with-backend" : "no-backend";
+                            String deny = withBackend ? "no-backend" : "with-backend";
                             for (int i = 0; i < assets.length(); i++) {
                                 JSONObject a = assets.getJSONObject(i);
-                                String name = a.optString("name", "");
-                                if (name.toLowerCase().endsWith(".apk")) {
-                                    apkUrl = a.optString("browser_download_url", "");
-                                    size = a.optLong("size", 0);
+                                String name = a.optString("name", "").toLowerCase();
+                                if (!name.endsWith(".apk")) continue;
+                                if (name.contains(want)) {
+                                    pick = a;
                                     break;
                                 }
+                                if (name.contains(deny)) {
+                                    if (other == null) other = a;
+                                    continue;
+                                }
+                                if (plain == null) plain = a;
                             }
+                            if (pick == null) pick = plain != null ? plain : other;
+                        }
+                        if (pick != null) {
+                            apkUrl = pick.optString("browser_download_url", "");
+                            size = pick.optLong("size", 0);
                         }
                         if (tag.isEmpty() || apkUrl == null || apkUrl.isEmpty()) {
                             err = "这个版本没有附带 APK";
