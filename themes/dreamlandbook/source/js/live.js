@@ -1256,6 +1256,7 @@
       var s = String(p || '').split('?')[0].split('#')[0]
       if (!s) s = '/'
       if (s.charAt(0) !== '/') s = '/' + s
+      s = s.replace(/\/{2,}/g, '/')
       if (!/\/$/.test(s) && !/\.[a-z0-9]+$/i.test(s)) s += '/'
       return s
     }

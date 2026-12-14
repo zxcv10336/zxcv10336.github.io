@@ -61,7 +61,7 @@
                             <div class="post-card-meta">
                                 <% if (post.sticky) { %><span class="post-card-sticky"><i class="ri-skip-up-line"></i>置顶</span><% } %>
                                 <span><i class="ri-time-line"></i><%= min2read(post.content) %> 分钟</span>
-                                <span class="post-card-views" data-pv-post="/<%= post.path %>"><i class="ri-eye-line"></i><em>—</em></span>
+                                <span class="post-card-views" data-pv-post="<%- url_for(post.path) %>"><i class="ri-eye-line"></i><em>—</em></span>
                                 <% post.tags.data.slice(0, 3).forEach(function (tag) { %>
                                     <span class="post-card-tag"><%= tag.name %></span>
                                 <% }) %>
