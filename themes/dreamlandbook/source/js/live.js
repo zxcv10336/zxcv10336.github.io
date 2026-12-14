@@ -1314,13 +1314,12 @@
         }
         if (tintCache[key]) { paint(tintCache[key]); return }
         var seed = fallbackColor(key)
-        paintTint(card, seed)         // 先给一个色，避免等网络时是灰白
+        paint(seed)                   // 先落实一个色，避免等网络时是灰白
         if (!img || !img.src) return
         dominantColor(img.src).then(function (c) {
-          var color = c || seed
-          tintCache[key] = color
-          paintTint(card, color)
-          if (c) { sum.r += c.r; sum.g += c.g; sum.b += c.b; sum.n++ }
+          if (!c) { tintCache[key] = seed; return }
+          tintCache[key] = c
+          paintTint(card, c)
         })
       })
 
