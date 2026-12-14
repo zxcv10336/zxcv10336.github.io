@@ -266,6 +266,7 @@
 
   function paint() {
     if (user) {
+      try { if (user.role) localStorage.setItem('sqc_role', user.role); } catch (e) {}
       whoText.textContent = '已登录 · ' + user.name;
       rolePill.hidden = !isAdmin();
       el('adm-login').hidden = true;
@@ -286,7 +287,7 @@
       el('adm-logout').hidden = true;
       profile.hidden = true;
       panel.hidden = true;
-      el('adm-title').textContent = '后台';
+      el('adm-title').textContent = '登录';
     }
   }
 
@@ -350,7 +351,10 @@
       if (res && res.ok && res.data && res.data.token) {
         token = res.data.token;
         user = res.data.user;
-        try { localStorage.setItem(TOKEN_KEY, token); } catch (e) {}
+        try {
+          localStorage.setItem(TOKEN_KEY, token);
+          if (user && user.role) localStorage.setItem('sqc_role', user.role);
+        } catch (e) {}
         closeForm();
         paint();
         refreshMe().then(paint);

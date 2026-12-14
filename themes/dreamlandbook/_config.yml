@@ -23,8 +23,8 @@ nav:
   - title: 关于
     icon: ri-user-3-fill
     url: /about
-  - title: 后台
-    icon: ri-lock-2-line
+  - title: 登录
+    icon: ri-account-circle-line
     url: /admin
 
 # 复制行为与版权信息

@@ -368,6 +368,10 @@
         try {
           if (USER_TOKEN) localStorage.setItem(USER_KEY, USER_TOKEN);
           else localStorage.removeItem(USER_KEY);
+          if (USER && USER.role) localStorage.setItem('sqc_role', USER.role);
+          else if (!USER_TOKEN) localStorage.removeItem('sqc_role');
+          var lab = document.getElementById('nav-account-label');
+          if (lab) lab.textContent = USER ? (USER.role === 'admin' ? '后台' : '个人中心') : '登录';
         } catch (e) {}
         syncUserUi();
         render(lastItems);

@@ -1,2 +1,14 @@
 <script src="<%= url_for(theme.asset.main_js) %>"></script>
 <script src="/js/live.js?v=<%= Date.now() %>" defer></script>
+
+<script>
+(function () {
+  var label = document.getElementById('nav-account-label');
+  if (!label) return;
+  var role = '';
+  try { role = localStorage.getItem('sqc_role') || ''; } catch (e) {}
+  if (role === 'admin') label.textContent = '后台';
+  else if (role === 'user') label.textContent = '个人中心';
+  else label.textContent = '登录';
+})();
+</script>
