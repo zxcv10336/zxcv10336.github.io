@@ -924,8 +924,15 @@ html.dark .adm-title-sm { color: #e8b3a8; }
 .adm-stat b { display: block; font-size: 1.15rem; color: #8c2f24; }
 html.dark .adm-stat b { color: #e08a7c; }
 .adm-stat span { font-size: .7rem; color: rgba(120,110,100,.95); }
-.adm-toolbar { display: flex; gap: .5rem; margin: .9rem 0 .5rem; }
-.adm-toolbar .sqc-input { flex: 1; }
+.adm-toolbar { display: flex; gap: .5rem; margin: .9rem 0 .5rem; flex-wrap: wrap; }
+.adm-toolbar .sqc-input { flex: 1 1 12rem; min-width: 0; }
+.sqc-ghost.is-on {
+  background: rgba(168,64,47,.12);
+  border-color: rgba(168,64,47,.55);
+  color: #8c2f24;
+  font-weight: 600;
+}
+html.dark .sqc-ghost.is-on { background: rgba(224,138,124,.16); border-color: rgba(224,138,124,.6); color: #e8b3a8; }
 .adm-status { font-size: .76rem; color: rgba(120,110,100,.95); margin: .2rem 0 .7rem; }
 .adm-list { display: flex; flex-direction: column; gap: .7rem; }
 .adm-item { padding: .85rem .95rem; background: rgba(255,255,255,.72); border: 1px solid rgba(128,128,128,.16); border-radius: .6rem; }

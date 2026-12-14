@@ -45,6 +45,8 @@
 
       <div class="adm-toolbar">
         <input class="sqc-input" id="adm-filter" type="text" placeholder="按昵称、内容或文章路径筛选">
+        <button type="button" class="sqc-ghost is-on" id="adm-scope-all">全部</button>
+        <button type="button" class="sqc-ghost" id="adm-scope-pin">只看置顶</button>
         <button type="button" class="sqc-ghost" id="adm-reload">刷新</button>
       </div>
 
@@ -79,6 +81,7 @@
   var user = null;
   var mode = 'login';
   var items = [];
+  var scope = 'all';
 
   try { token = localStorage.getItem(TOKEN_KEY) || ''; } catch (e) { token = ''; }
 
@@ -276,9 +279,43 @@
     });
   }
 
+  // 主题内弹窗：与站点纸墨风格一致，替代浏览器原生 confirm / alert
+  function ask(opts) {
+    var wrap = document.createElement('div');
+    wrap.className = 'ysy-modal';
+    wrap.innerHTML = '<div class="ysy-modal-mask"></div>'
+      + '<div class="ysy-modal-panel" role="dialog" aria-modal="true">'
+      + '<h3 class="ysy-modal-title"></h3>'
+      + '<p class="ysy-modal-sub"></p>'
+      + '<div class="ysy-modal-actions">'
+      + (opts.okText ? '<button type="button" data-ok></button>' : '')
+      + '<button type="button" data-cancel>关闭</button>'
+      + '</div></div>';
+    wrap.querySelector('.ysy-modal-title').textContent = opts.title || '';
+    wrap.querySelector('.ysy-modal-sub').textContent = opts.message || '';
+    if (opts.okText) wrap.querySelector('[data-ok]').textContent = opts.okText;
+    var cancelBtn = wrap.querySelector('[data-cancel]');
+    if (opts.okText) cancelBtn.textContent = '取消';
+    function close() { if (wrap.parentNode) wrap.parentNode.removeChild(wrap); }
+    wrap.querySelector('.ysy-modal-mask').addEventListener('click', close);
+    cancelBtn.addEventListener('click', close);
+    if (opts.okText) {
+      wrap.querySelector('[data-ok]').addEventListener('click', function () { close(); opts.onOk && opts.onOk(); });
+    }
+    document.body.appendChild(wrap);
+    return wrap;
+  }
+  function askConfirm(title, message, okText, onOk) {
+    return ask({ title: title, message: message, okText: okText, onOk: onOk });
+  }
+  function askTip(title, message) {
+    return ask({ title: title, message: message });
+  }
+
   function render() {
     var kw = (filterEl.value || '').trim().toLowerCase();
     var rows = items.filter(function (i) {
+      if (scope === 'pin' && !i.pinned) return false;
       if (!kw) return true;
       return (i.name + ' ' + i.content + ' ' + i.page + ' ' + (i.email || '')).toLowerCase().indexOf(kw) >= 0;
     });
@@ -287,7 +324,10 @@
       return (b.createdAt || 0) - (a.createdAt || 0);
     });
 
-    statusEl.textContent = rows.length ? '共 ' + rows.length + ' 条' : '没有符合筛选的评论。';
+    var pinCount = rows.filter(function (i) { return i.pinned; }).length;
+    statusEl.textContent = rows.length
+      ? '共 ' + rows.length + ' 条' + (pinCount ? ' · 置顶 ' + pinCount + ' 条' : '') + '（全部文章，置顶优先）'
+      : (items.length ? '没有符合筛选的评论。' : '还没有评论。');
     listEl.innerHTML = rows.map(function (it) {
       return '<article class="adm-item' + (it.pinned ? ' adm-item-pin' : '') + '">' +
         '<div class="adm-item-head">' +
@@ -318,9 +358,14 @@
       statusEl.textContent = target ? '正在置顶…' : '正在取消置顶…';
       post({ action: 'pin', token: token, id: id, pinned: target }).then(function () { loadAll(); });
     } else {
-      if (!confirm('删除这条评论？删除后不可恢复。')) return;
-      statusEl.textContent = '正在删除…';
-      post({ action: 'delete', token: token, id: id }).then(function () { loadAll(); });
+      var row = b.closest('.adm-item');
+      var nameEl = row ? row.querySelector('.adm-item-name') : null;
+      var who = nameEl ? nameEl.textContent : '';
+      askConfirm('删除这条评论？', (who ? who + '：' : '') + '删除后不可恢复。', '删除', function () {
+        statusEl.textContent = '正在删除…';
+        post({ action: 'delete', token: token, id: id }).then(function () { loadAll(); })
+          .catch(function (e) { statusEl.textContent = '删除失败：' + e.message; });
+      });
     }
   });
 
@@ -329,23 +374,38 @@
     if (!b) return;
     var email = b.getAttribute('data-email');
     var role = b.getAttribute('data-role') === 'admin' ? 'user' : 'admin';
-    if (!email) { alert('这个账号没有邮箱，无法调整权限。'); return; }
-    if (!confirm((role === 'admin' ? '设为博主？' : '取消博主权限？') + '\n' + email)) return;
-    b.disabled = true;
-    post({ action: 'grant', token: token, email: email, role: role }).then(function (res) {
-      if (!res || !res.ok) throw new Error((res && res.error) || 'failed');
-      loadUsers();
-      if (user && user.email && user.email.toLowerCase() === email.toLowerCase()) {
-        user.role = role;
-        paint();
-      }
-    }).catch(function (err) {
-      b.disabled = false;
-      alert('操作失败：' + err.message);
-    });
+    if (!email) { askTip('无法调整', '这个账号没有邮箱。'); return; }
+    askConfirm(role === 'admin' ? '设为博主？' : '取消博主权限？', email,
+      role === 'admin' ? '设为博主' : '取消博主', function () {
+        b.disabled = true;
+        post({ action: 'grant', token: token, email: email, role: role }).then(function (res) {
+          if (!res || !res.ok) throw new Error((res && res.error) || 'failed');
+          loadUsers();
+          if (user && user.email && user.email.toLowerCase() === email.toLowerCase()) {
+            user.role = role;
+            paint();
+          }
+        }).catch(function (err) {
+          b.disabled = false;
+          askTip('操作失败', err.message);
+        });
+      });
   });
 
-  filterEl.addEventListener('input', render);
+  el('adm-scope-all').addEventListener('click', function () {
+    scope = 'all';
+    this.classList.add('is-on');
+    el('adm-scope-pin').classList.remove('is-on');
+    render();
+  });
+  el('adm-scope-pin').addEventListener('click', function () {
+    scope = 'pin';
+    this.classList.add('is-on');
+    el('adm-scope-all').classList.remove('is-on');
+    render();
+  });
+
+  filterEl.addEventListener('input', render);  filterEl.addEventListener('input', render);
   el('adm-reload').addEventListener('click', loadAll);
 
   function boot() {
