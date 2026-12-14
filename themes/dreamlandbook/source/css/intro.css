@@ -237,3 +237,24 @@ html.dark .intro-socials a:hover i { color: #fff; }
   .intro-cover.is-ready .intro-inner > *,
   .intro-hint i { animation: none !important; transition-duration: .01ms !important; }
 }
+
+/* 首屏：博客客户端下载 */
+.intro-dl {
+  display: inline-flex; align-items: center; gap: .46rem;
+  margin-top: 1.9rem; padding: .6rem 1.15rem;
+  font-size: .82rem; line-height: 1;
+  color: #fff; text-decoration: none;
+  background: #a8402f; border: 1px solid #a8402f; border-radius: 999px;
+  box-shadow: 0 10px 24px rgba(168, 64, 47, .22);
+  transition: transform .2s ease, background .2s ease, box-shadow .2s ease;
+}
+.intro-dl i { font-size: 1.02rem; }
+.intro-dl em {
+  padding: .16rem .44rem; font-size: .62rem; font-style: normal; letter-spacing: .04em;
+  color: #a8402f; background: rgba(255, 255, 255, .94); border-radius: 999px;
+}
+.intro-dl:hover { color: #fff; background: #8f3628; transform: translateY(-2px); box-shadow: 0 14px 30px rgba(168, 64, 47, .3); }
+html.dark .intro-dl { background: #c25540; border-color: #c25540; }
+html.dark .intro-dl:hover { background: #d06350; }
+html.dark .intro-dl em { color: #a8402f; }
+.intro-dl + .intro-hint { margin-top: 1.9rem; }
