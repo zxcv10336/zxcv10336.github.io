@@ -792,7 +792,7 @@
         var avStyle = f.avatar ? ' style="background-image:url(\'' + esc(f.avatar) + '\')"' : '';
         return '<div class="adm-user adm-friend-row">' +
           '<div class="adm-user-head">' +
-            '<span class="sqc-av adm-user-av"' + avStyle + '>' + (f.avatar ? '' : esc((f.name || '?').slice(0, 1))) + '</span>' +
+            '<span class="sqc-av adm-user-av"' + avStyle + '>' + esc((f.name || '?').slice(0, 1)) + '</span>' +
             '<div class="adm-user-main"><b>' + esc(f.name) + '</b>' +
               '<span class="adm-user-mail">' + esc(f.url) + '</span></div>' +
           '</div>' +

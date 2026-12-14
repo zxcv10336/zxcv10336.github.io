@@ -1218,7 +1218,7 @@
 
     fetch(API + '?_t=' + Date.now(), {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-cache' },
+      headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ action: 'friendlist' })
     }).then(function (r) { return r.json() }).then(function (d) {
       var list = (d && d.data) || []
