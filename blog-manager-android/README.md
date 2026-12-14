@@ -83,7 +83,7 @@ https://api.github.com/repos/<UPDATE_OWNER>/<UPDATE_REPO>/releases/latest
 
 ## 评论 / 私信后端（必需，仓库里没有）
 
-这个仓库**不包含任何可用的后端地址**，也没有内置任何令牌。`BuildConfig.COMMENTS_API` 默认为空字符串，站点地址默认也是空——别人拿到源码直接 `assembleRelease` 编译出来，评论、私信、注册登录、投稿这些联网功能会统一提示「这个包没有配置评论后端」，**不会连到本项目作者的任何服务器**。
+这个仓库**不包含任何可用的后端地址**，也没有内置任何令牌。`BuildConfig.COMMENTS_API` 默认为空字符串，站点地址默认也是空——别人拿到源码直接 `assembleRelease` 编译出来，评论、私信、注册登录、投稿这些联网功能会统一提示「这个包没有配置评论后端」，**不会连到发布者的服务器**。
 
 要让这些功能跑起来，得自己准备一个后端，并在 `local.properties` 里填地址：
 
