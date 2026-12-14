@@ -1540,6 +1540,17 @@ html.dark .sqc-empty-title { color: #e6e1db; }
   color: rgba(158, 59, 46, .62);
 }
 
+/* 消息 / 私信：块头也用虚线分隔，和评论管理一致 */
+.adm-msgs .adm-sub-head,
+.adm-dm .adm-sec-head {
+  padding-bottom: .6rem;
+  margin-bottom: .8rem;
+  border-bottom: 1px dashed rgba(158, 59, 46, .18);
+}
+html.dark .adm-msgs .adm-sub-head,
+html.dark .adm-dm .adm-sec-head { border-bottom-color: rgba(224, 138, 124, .16); }
+.adm-msgs > .sqc-ghost { margin-top: .6rem; }
+
 /* 个人信息：左头像、右表单 */
 .prf-grid {
   display: grid;
