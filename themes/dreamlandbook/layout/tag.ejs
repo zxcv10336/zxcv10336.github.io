@@ -23,31 +23,58 @@ how to add a tag page:
         <h1 class="sqc-h1"><%= _p('tags.title') %></h1>
         <p class="sqc-sub">一共 <%= site.tags.length %> 个标签，点一下就能翻到对应的文章</p>
         <div class="sqc-meta">
-            <%
-            var tagList = site.tags.toArray().sort(function (a, b) {
-                return b.length - a.length || a.name.localeCompare(b.name, 'zh');
-            });
-            %>
             <span class="sqc-chip">按文章数排序</span>
-            <span class="sqc-chip sqc-chip-quiet">篇数越多颜色越深</span>
+            <span class="sqc-chip sqc-chip-quiet">悬停暂停 · 篇数越多颜色越深</span>
         </div>
     </header>
 
+    <%
+    var tagList = site.tags.toArray().sort(function (a, b) {
+        return b.length - a.length || a.name.localeCompare(b.name, 'zh');
+    });
+    var half = Math.ceil(tagList.length / 2);
+    var rows = [tagList.slice(0, half), tagList.slice(half)];
+    var dur = Math.max(30, tagList.length * 4);
+    %>
     <% if (!tagList.length) { %>
     <div class="sqc-empty">
         <p class="sqc-empty-title">还没有标签</p>
         <p class="sqc-empty-desc">给文章加上 <code>tags</code>，这里就会自动长出来。</p>
     </div>
     <% } else { %>
-    <div class="sqc-grid sqc-grid-tags">
-        <% tagList.forEach(function (tag, i) { %>
-        <a class="sqc-tcard<%- tag.length >= 3 ? ' is-hot' : '' %>" href="<%- url_for(tag.path) %>" style="--i:<%= i %>">
+    <div class="sqc-flows">
+    <% rows.forEach(function (row, rowIndex) { if (!row.length) return; var reps = Math.max(1, Math.ceil(90 / (row.length * 10))); %>
+    <div class="sqc-flow sqc-flow-tags<%= rowIndex ? ' sqc-flow-rev' : '' %>" style="--dur:<%= dur %>s">
+        <div class="sqc-flow-track">
+            <% for (var dup = 0; dup < 2; dup++) { %>
+            <div class="sqc-flow-set<%= dup ? ' sqc-dup' : '' %>"<%= dup ? ' aria-hidden="true"' : '' %>>
+                <% for (var r = 0; r < reps; r++) { %>
+                <span class="sqc-repgroup">
+                <% row.forEach(function (tag) { %>
+                <a class="sqc-tcard<%= tag.length >= 3 ? ' is-hot' : '' %>" href="<%- url_for(tag.path) %>">
+                    <span class="sqc-hash">#</span>
+                    <b class="sqc-tname"><%- tag.name %></b>
+                    <i class="sqc-tcount"><%= tag.length %></i>
+                </a>
+                <% }) %>
+                </span>
+                <% } %>
+            </div>
+            <% } %>
+        </div>
+    </div>
+    <% }); %>
+    </div>
+
+    <div class="sqc-tags-mobile">
+        <% tagList.forEach(function (tag) { %>
+        <a class="sqc-tcard<%= tag.length >= 3 ? ' is-hot' : '' %>" href="<%- url_for(tag.path) %>">
             <span class="sqc-hash">#</span>
             <b class="sqc-tname"><%- tag.name %></b>
             <i class="sqc-tcount"><%= tag.length %></i>
         </a>
         <% }) %>
     </div>
-    <% } %>
 </section>
+<% } %>
 <% } %>
