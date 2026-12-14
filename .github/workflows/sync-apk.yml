@@ -22,6 +22,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
 
       - name: Fetch latest with-backend APK
         env:
@@ -52,7 +55,7 @@ jobs:
             echo "APK unchanged, skip commit"
           else
             git commit -m "chore(download): 同步最新安装包 $(date -u +%Y-%m-%d)"
-            git push
+            git push origin HEAD:main
           fi
 
       - uses: actions/setup-node@v4
