@@ -4,7 +4,10 @@ var friends = (site.data.friends || []).slice();
 var total = friends.length;
 var cycle = friends.map(function (f) { return { name: f.name, link: f.link, avatar: f.avatar, desc: f.desc }; });
 cycle.push({ apply: true });
-var reps = Math.max(1, Math.ceil(70 / (cycle.length * 19)));
+var friendOnly = cycle.filter(function (x) { return !x.apply; });
+// 第二行只放朋友、不放“申请”卡，免得 CTA 满屏重复
+var rows = [cycle, friendOnly.length > 1 ? friendOnly : cycle];
+var repsOf = function (n) { return Math.max(1, Math.ceil(70 / (n * 19))); };
 var dur = Math.max(34, cycle.length * 8);
 %>
 <section class="sqc-page">
@@ -25,8 +28,8 @@ var dur = Math.max(34, cycle.length * 8);
     </div>
     <% } else { %>
 
-    <% for (var row = 0; row < 2; row++) { %>
-    <% var list = row ? cycle.slice().reverse() : cycle; %>
+    <% rows.forEach(function (rowList, row) { %>
+    <% var list = row ? rowList.slice().reverse() : rowList; var reps = repsOf(list.length); %>
     <div class="sqc-flow sqc-flow-friends<%= row ? ' sqc-flow-rev sqc-flow-alt' : '' %>" style="--dur:<%= dur %>s">
         <div class="sqc-flow-track">
             <% for (var dup = 0; dup < 2; dup++) { %>
@@ -62,6 +65,6 @@ var dur = Math.max(34, cycle.length * 8);
             <% } %>
         </div>
     </div>
-    <% } %>
+    <% }) %>
     <% } %>
 </section>
