@@ -1,43 +1,64 @@
-<section class="sqc-band-wrap">
-    <header class="sqc-wall-head">
-        <h1 class="heti--serif sqc-wall-title"><%= _p('links.title') %></h1>
-        <p class="sqc-wall-desc"><%= _p('links.desc') %></p>
+<%
+// 友链页：上面一条头像走带（桌面端）负责活气，下面卡片墙负责真正好找、好点
+var friends = (site.data.friends || []).slice();
+var total = friends.length;
+%>
+<section class="sqc-page">
+    <header class="sqc-head">
+        <p class="sqc-eyebrow">Friends</p>
+        <h1 class="sqc-h1"><%= _p('links.title') %></h1>
+        <p class="sqc-sub"><%= _p('links.desc') %></p>
+        <div class="sqc-meta">
+            <span class="sqc-chip">共 <b><%= total %></b> 位朋友</span>
+            <span class="sqc-chip sqc-chip-quiet">点卡片直接跳转</span>
+        </div>
     </header>
 
-    <%
-    var friends = (site.data.friends || []).slice();
-    for (var i = friends.length - 1; i > 0; i--) {
-        var j = Math.floor(Math.random() * (i + 1));
-        var tmp = friends[i]; friends[i] = friends[j]; friends[j] = tmp;
-    }
-    // 参考站的做法：同一条友链带上排几行，方向交错，看着更满也更活
-    var rowCount = friends.length > 8 ? Math.min(4, Math.ceil(friends.length / 4)) : (friends.length > 1 ? 3 : 1);
-    var reps = Math.max(1, Math.ceil(16 / Math.max(1, friends.length)));
-    var dur = Math.max(22, Math.round(friends.length * reps * 1.6));
-    %>
-
-    <% if (!friends.length) { %>
-    <p class="sqc-band-empty">还没有添加友链，在 <code>source/_data/friends.yml</code> 里加就行。</p>
+    <% if (!total) { %>
+    <div class="sqc-empty">
+        <p class="sqc-empty-title">这里还空着</p>
+        <p class="sqc-empty-desc">在 <code>source/_data/friends.yml</code> 里加一条 <code>name / link / avatar / desc</code>，就会出现在这儿。</p>
+    </div>
     <% } else { %>
-    <div class="sqc-band" id="sqc-friendband">
-        <% for (var r = 0; r < rowCount; r++) { %>
-        <div class="sqc-band-row">
-            <div class="sqc-band-in" style="--dur:<%= dur %>s; --dir:<%= r % 2 === 0 ? 'normal' : 'reverse' %>">
-                <% [0, 1].forEach(function (copy) { %>
-                <div class="sqc-band-set"<%- copy ? ' aria-hidden="true"' : '' %>>
-                    <% for (var k = 0; k < reps; k++) { friends.forEach(function (item) { %>
-                    <a class="sqc-fcard" href="<%- item.link %>" target="_blank" rel="noopener noreferrer"
-                       title="<%- item.desc || item.name %>">
-                        <img class="sqc-fav" src="<%- item.avatar || '/img/avatar.png' %>" alt="<%- item.name %>" loading="lazy">
-                        <span class="sqc-fname"><%- item.name %></span>
-                    </a>
-                    <% }); } %>
-                </div>
+
+    <div class="sqc-strip" aria-hidden="true">
+        <div class="sqc-strip-in" style="--dur:<%= Math.max(26, total * 5) %>s">
+            <% for (var copy = 0; copy < 2; copy++) { %>
+            <div class="sqc-strip-set">
+                <% friends.forEach(function (item) { %>
+                <span class="sqc-pill">
+                    <img src="<%- item.avatar || '/img/avatar.png' %>" alt="" loading="lazy">
+                    <i><%- item.name %></i>
+                </span>
                 <% }) %>
             </div>
+            <% } %>
         </div>
-        <% } %>
     </div>
-    <p class="sqc-band-tip">鼠标移上去会停住，想慢慢看就悬停一下；手机上可以直接上下滑动。</p>
+
+    <div class="sqc-grid sqc-grid-friends">
+        <% friends.forEach(function (item, i) { %>
+        <a class="sqc-lcard" href="<%- item.link %>" target="_blank" rel="noopener noreferrer"
+           style="--i:<%= i %>" title="<%- item.desc || item.name %>">
+            <img class="sqc-lav" src="<%- item.avatar || '/img/avatar.png' %>" alt="<%- item.name %>" loading="lazy">
+            <span class="sqc-ltext">
+                <b><%- item.name %></b>
+                <% if (item.desc) { %><em><%- item.desc %></em><% } %>
+            </span>
+            <svg class="sqc-go" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M7 17 17 7"/><path d="M9 7h8v8"/></svg>
+        </a>
+        <% }) %>
+        <a class="sqc-lcard sqc-lcard-add" href="mailto:1370773709@qq.com?subject=%E7%94%B3%E8%AF%B7%E5%8F%8B%E9%93%BE"
+           style="--i:<%= total %>" title="发邮件申请交换友链">
+            <span class="sqc-lav sqc-lav-add">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+            </span>
+            <span class="sqc-ltext">
+                <b>申请友链</b>
+                <em>写信告诉我你的站点</em>
+            </span>
+            <svg class="sqc-go" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M7 17 17 7"/><path d="M9 7h8v8"/></svg>
+        </a>
+    </div>
     <% } %>
 </section>
