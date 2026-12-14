@@ -265,6 +265,37 @@
       var passBtn = document.getElementById('sqc-pass-btn');
       var guestFields = document.getElementById('sqc-guest-fields');
 
+      var GEO_KEY = 'sqc_geo';
+      function getGeo() {
+        try {
+          var c = JSON.parse(localStorage.getItem(GEO_KEY) || 'null');
+          if (c && c.v && Date.now() - c.t < 21600000) return Promise.resolve(c.v);
+        } catch (e) {}
+        return fetch('https://ipapi.co/json/').then(function (r) { return r.json(); }).then(function (j) {
+          var v = { ip: j.ip || '', city: j.city || '', region: j.region || '', country: j.country_name || '', geoSource: 'ipapi' };
+          try { localStorage.setItem(GEO_KEY, JSON.stringify({ t: Date.now(), v: v })); } catch (e) {}
+          return v;
+        }).catch(function () {
+          return fetch('https://api.ipify.org?format=json').then(function (r) { return r.json(); })
+            .then(function (j) { return { ip: j.ip || '', city: '', region: '', country: '', geoSource: 'ipify' }; })
+            .catch(function () { return {}; });
+        });
+      }
+
+      function sourceOf(geo) {
+        return {
+          ip: (geo && geo.ip) || '',
+          city: (geo && geo.city) || '',
+          region: (geo && geo.region) || '',
+          country: (geo && geo.country) || '',
+          geoSource: (geo && geo.geoSource) || '',
+          ua: navigator.userAgent.slice(0, 300),
+          ref: (document.referrer || '').slice(0, 300),
+          tz: (function () { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || ''; } catch (e) { return ''; } })(),
+          client: 'web'
+        };
+      }
+
       function post(payload) {
         return fetch(API, {
           method: 'POST',
@@ -494,14 +525,17 @@
         if (!USER && (!name || !email)) { msg.textContent = '昵称、邮箱和内容都要填（也可以先登录）。'; return; }
         if (!content) { msg.textContent = '评论内容不能为空。'; return; }
         btn.disabled = true; btn.textContent = '发送中…'; msg.textContent = '';
-        var payload = USER
+        var base = USER
           ? { action: 'add', page: page, content: content, token: USER_TOKEN, hp: hp }
           : { action: 'add', page: page, name: name, email: email, content: content, hp: hp };
-        fetch(API, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(payload)
-        }).then(function (r) { return r.json(); }).then(function (res) {
+        getGeo().then(function (geo) {
+          var payload = Object.assign(base, sourceOf(geo));
+          return fetch(API, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload)
+          }).then(function (r) { return r.json(); });
+        }).then(function (res) {
           if (!res || !res.ok) {
             if (res && res.error === 'session_expired') { setUser('', null); msg.textContent = '登录已过期，请重新登录。'; return; }
             throw new Error((res && res.error) || 'send_failed');

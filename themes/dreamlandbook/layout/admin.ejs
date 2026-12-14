@@ -37,10 +37,11 @@
     <div class="adm-panel" id="adm-panel" hidden>
       <div class="adm-stats">
         <div class="adm-stat"><b id="adm-total">—</b><span>评论总数</span></div>
-        <div class="adm-stat"><b id="adm-pinned">—</b><span>置顶</span></div>
-        <div class="adm-stat"><b id="adm-pages">—</b><span>涉及文章</span></div>
-        <div class="adm-stat"><b id="adm-accounts">—</b><span>篇均评论</span></div>
+        <div class="adm-stat"><b id="adm-today">—</b><span>今日新增</span></div>
+        <div class="adm-stat"><b id="adm-people">—</b><span>独立评论人</span></div>
+        <div class="adm-stat"><b id="adm-accounts">—</b><span>注册账号</span></div>
       </div>
+      <p class="adm-mini" id="adm-mini"></p>
 
       <div class="adm-toolbar">
         <input class="sqc-input" id="adm-filter" type="text" placeholder="按昵称、内容或文章路径筛选">
@@ -49,6 +50,14 @@
 
       <p class="adm-status" id="adm-status">正在读取评论…</p>
       <div class="adm-list" id="adm-list"></div>
+
+      <div class="adm-sub-block">
+        <div class="adm-sub-head">
+          <h3 class="adm-title-sm">账号</h3>
+          <span class="adm-mini" id="adm-user-status"></span>
+        </div>
+        <div class="adm-users" id="adm-users"></div>
+      </div>
     </div>
   </section>
 
@@ -207,20 +216,67 @@
       if (!res || !res.ok) throw new Error('读取失败');
       items = res.data || [];
       render();
+      loadStats();
+      loadUsers();
     }).catch(function (e) {
       statusEl.textContent = '读取失败：' + e.message + '（点右上角刷新重试）';
     });
   }
 
-  function render() {
-    var pinned = items.filter(function (i) { return i.pinned; }).length;
-    var pages = {};
-    items.forEach(function (i) { pages[i.page] = 1; });
-    el('adm-total').textContent = items.length;
-    el('adm-pinned').textContent = pinned;
-    el('adm-pages').textContent = Object.keys(pages).length;
-    el('adm-accounts').textContent = items.length ? Math.round(items.length / Math.max(1, Object.keys(pages).length) * 10) / 10 : 0;
+  function srcLine(it) {
+    var bits = [];
+    if (it.ip) bits.push(esc(it.ip));
+    var geo = [it.city, it.region, it.country].filter(Boolean).join(' · ');
+    if (geo) bits.push(esc(geo));
+    if (it.client) bits.push(it.client === 'android' ? 'App' : '网页');
+    if (it.tz) bits.push(esc(it.tz));
+    if (it.ua) bits.push(esc(it.ua.length > 60 ? it.ua.slice(0, 60) + '…' : it.ua));
+    if (it.ref) bits.push('来自 ' + esc(it.ref.length > 48 ? it.ref.slice(0, 48) + '…' : it.ref));
+    if (!bits.length) return '<span class="adm-dim">无来源信息</span>';
+    return bits.join(' <i>·</i> ');
+  }
 
+  function loadStats() {
+    post({ action: 'stats', token: token }).then(function (res) {
+      if (!res || !res.ok) return;
+      var d = res.data || {};
+      el('adm-total').textContent = d.total == null ? '—' : d.total;
+      el('adm-today').textContent = d.today == null ? '—' : d.today;
+      el('adm-people').textContent = d.people == null ? '—' : d.people;
+      el('adm-accounts').textContent = d.accounts == null ? '—' : d.accounts;
+      var cities = (d.topCities || []).map(function (c) { return c.key + ' ' + c.count; }).join(' · ');
+      el('adm-mini').textContent = (d.pinned ? '置顶 ' + d.pinned + ' 条 · ' : '')
+        + (d.pages ? '涉及 ' + d.pages + ' 篇文章' : '')
+        + (cities ? ' · 来源 ' + cities : '');
+    }).catch(function () {});
+  }
+
+  function loadUsers() {
+    var box = el('adm-users');
+    el('adm-user-status').textContent = '读取中…';
+    post({ action: 'users', token: token }).then(function (res) {
+      if (!res || !res.ok) throw new Error((res && res.error) || 'failed');
+      var rows = res.data || [];
+      el('adm-user-status').textContent = rows.length ? '共 ' + rows.length + ' 个' : '还没有注册账号';
+      box.innerHTML = rows.map(function (u) {
+        var isAdmin = u.role === 'admin';
+        return '<div class="adm-user">' +
+          '<div class="adm-user-main"><b>' + esc(u.name) + '</b>' +
+            (isAdmin ? '<span class="adm-pill">博主</span>' : '') +
+            '<span class="adm-user-mail">' + esc(u.email) + '</span></div>' +
+          '<div class="adm-user-meta">注册 ' + fmt(u.createdAt) +
+            (u.lastLoginAt ? ' · 最近登录 ' + fmt(u.lastLoginAt) : '') +
+            ' · 评论 ' + (u.comments || 0) + ' 条</div>' +
+          '<button type="button" class="sqc-ghost" data-uid="' + esc(u.uid) + '" data-email="' + esc(u.email) + '" data-role="' + (isAdmin ? 'admin' : 'user') + '">' +
+            (isAdmin ? '取消博主' : '设为博主') + '</button>' +
+        '</div>';
+      }).join('');
+    }).catch(function (e) {
+      el('adm-user-status').textContent = '读取失败：' + e.message;
+    });
+  }
+
+  function render() {
     var kw = (filterEl.value || '').trim().toLowerCase();
     var rows = items.filter(function (i) {
       if (!kw) return true;
@@ -241,6 +297,7 @@
           '<time>' + fmt(it.createdAt) + '</time>' +
         '</div>' +
         '<a class="adm-item-page" href="' + esc(it.page) + '" target="_blank" rel="noopener">' + esc(it.page) + '</a>' +
+        '<div class="adm-item-src">' + srcLine(it) + '</div>' +
         '<div class="adm-item-body">' + esc(it.content).replace(/\n/g, '<br>') + '</div>' +
         '<div class="sqc-tools">' +
           '<button type="button" class="sqc-tool" data-id="' + esc(it.id) + '" data-act="pin" data-pinned="' + (it.pinned ? '1' : '0') + '">' +
@@ -265,6 +322,27 @@
       statusEl.textContent = '正在删除…';
       post({ action: 'delete', token: token, id: id }).then(function () { loadAll(); });
     }
+  });
+
+  el('adm-users').addEventListener('click', function (e) {
+    var b = e.target.closest ? e.target.closest('button[data-email]') : null;
+    if (!b) return;
+    var email = b.getAttribute('data-email');
+    var role = b.getAttribute('data-role') === 'admin' ? 'user' : 'admin';
+    if (!email) { alert('这个账号没有邮箱，无法调整权限。'); return; }
+    if (!confirm((role === 'admin' ? '设为博主？' : '取消博主权限？') + '\n' + email)) return;
+    b.disabled = true;
+    post({ action: 'grant', token: token, email: email, role: role }).then(function (res) {
+      if (!res || !res.ok) throw new Error((res && res.error) || 'failed');
+      loadUsers();
+      if (user && user.email && user.email.toLowerCase() === email.toLowerCase()) {
+        user.role = role;
+        paint();
+      }
+    }).catch(function (err) {
+      b.disabled = false;
+      alert('操作失败：' + err.message);
+    });
   });
 
   filterEl.addEventListener('input', render);

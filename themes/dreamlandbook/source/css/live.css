@@ -941,3 +941,25 @@ html.dark .adm-item-body { color: #ddd; }
 .adm-list-note { margin: 0; padding-left: 1.1rem; font-size: .8rem; line-height: 1.9; color: rgba(90,84,78,.98); }
 html.dark .adm-list-note { color: #c9bfb6; }
 .adm-list-note code { padding: 0 .2rem; background: rgba(168,64,47,.08); border-radius: 3px; }
+
+/* 后台：来源信息与账号列表 */
+.adm-mini { margin: .35rem 0 0; font-size: .72rem; color: rgba(130,120,112,.95); }
+.adm-item-src { margin-top: .35rem; font-size: .68rem; line-height: 1.7; color: rgba(130,120,112,.98); word-break: break-word; }
+.adm-item-src i { font-style: normal; color: rgba(168,64,47,.5); margin: 0 .1rem; }
+.adm-dim { color: rgba(150,140,132,.9); }
+.adm-sub-block { margin-top: 1.6rem; border-top: 1px dashed rgba(168,64,47,.18); padding-top: 1rem; }
+.adm-sub-head { display: flex; align-items: baseline; justify-content: space-between; gap: .6rem; }
+.adm-users { display: flex; flex-direction: column; gap: .55rem; margin-top: .6rem; }
+.adm-user {
+  display: flex; align-items: center; gap: .7rem; flex-wrap: wrap;
+  padding: .6rem .75rem;
+  background: rgba(255,255,255,.7);
+  border: 1px solid rgba(128,128,128,.16);
+  border-radius: .55rem;
+}
+html.dark .adm-user { background: rgba(255,255,255,.04); border-color: rgba(255,255,255,.1); }
+.adm-user-main { display: flex; align-items: center; gap: .45rem; font-size: .85rem; min-width: 9rem; }
+.adm-user-main b { color: #8c2f24; }
+html.dark .adm-user-main b { color: #e08a7c; }
+.adm-user-mail { font-size: .7rem; color: rgba(130,120,112,.95); }
+.adm-user-meta { flex: 1; font-size: .7rem; color: rgba(130,120,112,.95); min-width: 10rem; }
