@@ -1220,14 +1220,127 @@
       box.hidden = false
     }
 
+
+    /* 友链：从站点图标里取一个主色，卡片背景跟着它走；取不到就按域名散列一个色相。
+       取色失败是常态（对方域名基本不给 CORS），所以两条路都要能出效果。 */
+    var tintCache = {}
+
+    function hashHue(str) {
+      var h = 0
+      for (var i = 0; i < str.length; i++) h = (h * 31 + str.charCodeAt(i)) % 360
+      return h
+    }
+
+    function hsl2rgb(h, s, l) {
+      s /= 100; l /= 100
+      var k = function (n) { return (n + h / 30) % 12 }
+      var a = s * Math.min(l, 1 - l)
+      var f = function (n) { return l - a * Math.max(-1, Math.min(k(n) - 3, Math.min(9 - k(n), 1))) }
+      return { r: Math.round(f(0) * 255), g: Math.round(f(8) * 255), b: Math.round(f(4) * 255) }
+    }
+
+    function fallbackColor(key) {
+      return hsl2rgb(hashHue(key), 46, 52)
+    }
+
+    function dominantColor(src) {
+      return new Promise(function (resolve) {
+        var img = new Image()
+        var settled = false
+        img.crossOrigin = 'anonymous'
+        img.referrerPolicy = 'no-referrer'
+        var timer = setTimeout(function () {
+          if (settled) return
+          settled = true
+          resolve(null)
+        }, 2600)
+        img.onload = function () {
+          if (settled) return
+          settled = true
+          clearTimeout(timer)
+          try {
+            var n = 14
+            var cv = document.createElement('canvas')
+            cv.width = n; cv.height = n
+            var ctx = cv.getContext('2d')
+            ctx.drawImage(img, 0, 0, n, n)
+            var data = ctx.getImageData(0, 0, n, n).data
+            var r = 0, g = 0, b = 0, w = 0
+            for (var i = 0; i < data.length; i += 4) {
+              if (data[i + 3] < 140) continue
+              var rr = data[i], gg = data[i + 1], bb = data[i + 2]
+              var mx = Math.max(rr, gg, bb), mn = Math.min(rr, gg, bb)
+              var sat = mx === 0 ? 0 : (mx - mn) / mx
+              var lum = (rr * 0.299 + gg * 0.587 + bb * 0.114) / 255
+              if (lum > 0.96 || lum < 0.04) continue
+              var weight = 0.25 + sat * 2.2
+              r += rr * weight; g += gg * weight; b += bb * weight; w += weight
+            }
+            if (!w) { resolve(null); return }
+            resolve({ r: Math.round(r / w), g: Math.round(g / w), b: Math.round(b / w) })
+          } catch (e) {
+            resolve(null)
+          }
+        }
+        img.onerror = function () {
+          if (settled) return
+          settled = true
+          clearTimeout(timer)
+          resolve(null)
+        }
+        img.src = src
+      })
+    }
+
+    function paintTint(el, c) {
+      if (!c) return
+      el.classList.add('is-tinted')
+      el.style.setProperty('--fc', c.r + ',' + c.g + ',' + c.b)
+    }
+
+    function tintCards(scope, selector) {
+      if (!scope) return
+      var cards = scope.querySelectorAll(selector)
+      if (!cards.length) return
+      var sum = { r: 0, g: 0, b: 0, n: 0 }
+
+      cards.forEach(function (card) {
+        if (card.classList.contains('sqc-lcard-add')) return
+        var key = card.getAttribute('href') || card.getAttribute('data-key') || ''
+        var img = card.querySelector('img')
+        var paint = function (c) {
+          paintTint(card, c)
+          if (c) { sum.r += c.r; sum.g += c.g; sum.b += c.b; sum.n++ }
+        }
+        if (tintCache[key]) { paint(tintCache[key]); return }
+        var seed = fallbackColor(key)
+        paintTint(card, seed)         // 先给一个色，避免等网络时是灰白
+        if (!img || !img.src) return
+        dominantColor(img.src).then(function (c) {
+          var color = c || seed
+          tintCache[key] = color
+          paintTint(card, color)
+          if (c) { sum.r += c.r; sum.g += c.g; sum.b += c.b; sum.n++ }
+        })
+      })
+
+      // 页面上再铺一层同色系的氛围光，卡片和底色连起来
+      setTimeout(function () {
+        if (!sum.n) return
+        document.documentElement.style.setProperty('--friends-ambient',
+          Math.round(sum.r / sum.n) + ',' + Math.round(sum.g / sum.n) + ',' + Math.round(sum.b / sum.n))
+        document.body.classList.add('has-friends-tint')
+      }, 900)
+    }
+
     fetch(API + '?_t=' + Date.now(), {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ action: 'friendlist' })
     }).then(function (r) { return r.json() }).then(function (d) {
       var list = (d && d.data) || []
-      if (band) renderBand(list)
-      if (grid) renderGrid(list)
+      if (band) { renderBand(list); tintCards(band, '.sqc-lcard') }
+      if (grid) { renderGrid(list); tintCards(grid, '.friend-item') }
     }).catch(function () {
       if (band && band.querySelector('.sqc-empty-desc')) {
         band.innerHTML = '<p class="sqc-empty-desc">友链读取失败，刷新一下再试。</p>'

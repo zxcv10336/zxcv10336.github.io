@@ -484,6 +484,9 @@ html.dark .home-hero-dl-tag { color: #a8402f; }
 }
 
 .friend-item {
+  --fc: 168, 64, 47;
+  background: linear-gradient(150deg, rgba(var(--fc), .14), rgba(255, 255, 255, .9) 70%);
+  border-color: rgba(var(--fc), .2);
   display: flex;
   flex-direction: column;
   gap: .2rem;
@@ -492,10 +495,10 @@ html.dark .home-hero-dl-tag { color: #a8402f; }
   border-radius: .6rem;
   text-decoration: none;
   transition: border-color .2s ease, transform .2s ease;
-}
+
 
 .friend-item:hover {
-  border-color: var(--roy-theme);
+  border-color: rgba(var(--fc), .5);
   transform: translateY(-1px);
 }
 

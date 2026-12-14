@@ -1396,19 +1396,32 @@ html.dark .adm-pill-danger { color: #e08a7c; border-color: rgba(224,138,124,.6);
 .sqc-dup, .sqc-repgroup + .sqc-repgroup { }
 @keyframes sqcFlow { from { transform: translate3d(0, 0, 0); } to { transform: translate3d(-50%, 0, 0); } }
 
-/* 友链卡 */
+/* 友链卡：背景色来自站点图标的主色（取不到就按域名散列），卡片自带宽的光晕 */
 .sqc-lcard {
+  --fc: 168, 64, 47;
+  position: relative; overflow: hidden;
   display: flex; align-items: center; gap: .8rem; flex: 0 0 auto; width: 18rem;
   padding: .82rem .95rem; border-radius: 16px; text-decoration: none;
-  background: linear-gradient(180deg, #fdfbf7 0%, #f4ece1 100%);
-  border: 1px solid rgba(120, 96, 72, .14);
-  box-shadow: 0 1px 2px rgba(80, 55, 30, .04);
+  background:
+    linear-gradient(150deg, rgba(var(--fc), .22) 0%, rgba(253, 251, 247, .95) 52%, #f6efe5 100%);
+  border: 1px solid rgba(var(--fc), .22);
+  box-shadow: 0 1px 2px rgba(80, 55, 30, .05);
   transition: transform .18s ease, box-shadow .18s ease, border-color .18s ease;
 }
+.sqc-lcard::after {
+  content: ""; position: absolute; right: -18%; top: -46%;
+  width: 62%; height: 120%; border-radius: 50%;
+  background: radial-gradient(closest-side, rgba(var(--fc), .55), rgba(var(--fc), 0) 72%);
+  filter: blur(12px); opacity: .55; pointer-events: none;
+  transition: opacity .25s ease, transform .25s ease;
+}
+.sqc-lcard > * { position: relative; z-index: 1; }
+.sqc-lcard:hover::after { opacity: .8; transform: scale(1.08); }
+.sqc-lcard.is-tinted { border-color: rgba(var(--fc), .3); }
 .sqc-lcard:hover {
   transform: translateY(-3px);
-  border-color: rgba(158, 59, 46, .34);
-  box-shadow: 0 14px 26px -18px rgba(120, 60, 40, .6);
+  border-color: rgba(var(--fc), .46);
+  box-shadow: 0 16px 30px -18px rgba(var(--fc), .62);
 }
 .sqc-lav {
   width: 2.5rem; height: 2.5rem; flex: none; border-radius: 999px;
@@ -1425,8 +1438,10 @@ html.dark .adm-pill-danger { color: #e08a7c; border-color: rgba(224,138,124,.6);
 
 /* 申请友链：虚线卡，收尾也顺手好用 */
 .sqc-lcard-add {
+  --fc: 158, 59, 46;
   background: transparent; border-style: dashed; border-color: rgba(120, 96, 72, .3); box-shadow: none;
 }
+.sqc-lcard-add::after { display: none; }
 .sqc-lcard-add:hover { background: rgba(158, 59, 46, .04); border-color: rgba(158, 59, 46, .4); }
 .sqc-lav-add {
   display: grid; place-items: center; background: rgba(158, 59, 46, .08); color: #9e3b2e;
@@ -1760,4 +1775,18 @@ html.dark .site-footer-dl:hover { background: rgba(224,138,124,.1); }
 .site-footer-gh:hover { color: #6b6b70; }
 @media (max-width: 768px) {
   .site-footer-inner { padding: 1.7rem 1.1rem 4.4rem; flex-direction: column; gap: .7rem; }
+}
+
+/* 友链页：整页铺一层同色系的氛围光，卡片像浸在里面 */
+body.has-friends-tint::before {
+  content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none;
+  background:
+    radial-gradient(60% 42% at 18% 8%, rgba(var(--friends-ambient), .16), transparent 68%),
+    radial-gradient(58% 40% at 88% 26%, rgba(var(--friends-ambient), .12), transparent 70%);
+  transition: background .6s ease;
+}
+html.dark body.has-friends-tint::before {
+  background:
+    radial-gradient(60% 42% at 18% 8%, rgba(var(--friends-ambient), .22), transparent 68%),
+    radial-gradient(58% 40% at 88% 26%, rgba(var(--friends-ambient), .16), transparent 70%);
 }
