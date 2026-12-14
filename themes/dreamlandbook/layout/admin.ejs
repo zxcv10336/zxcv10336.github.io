@@ -172,6 +172,12 @@
   }
   function isAdmin() { return !!(user && user.role === 'admin'); }
 
+  function syncNavLabel() {
+    var lab = document.getElementById('nav-account-label');
+    if (!lab) return;
+    lab.textContent = user ? (user.role === 'admin' ? '后台' : '个人中心') : '登录';
+  }
+
   function paintProfile() {
     if (!user) return;
     prfName.value = user.name || '';
@@ -276,6 +282,7 @@
       profile.hidden = false;
       panel.hidden = !isAdmin();
       el('adm-title').textContent = isAdmin() ? '后台' : '个人中心';
+      syncNavLabel();
       paintProfile();
       if (isAdmin()) loadAll();
     } else {
@@ -288,6 +295,7 @@
       profile.hidden = true;
       panel.hidden = true;
       el('adm-title').textContent = '登录';
+      syncNavLabel();
     }
   }
 
