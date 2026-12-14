@@ -22,17 +22,8 @@ import okhttp3.Response;
  */
 public final class Comments {
 
-    /**
-     * 评论 / 账号 / 私信后端地址。开源版不内置任何地址，
-     * 必须在 local.properties 里填 blogadmin.comments.api 才会编译进包里。
-     */
+    /** 评论后端地址：编译时由 BuildConfig 注入，默认指向本站正在用的环境。 */
     public static final String API = BuildConfig.COMMENTS_API;
-
-    /** 没配后端时统一拦在这里，避免请求打到一个空地址。 */
-    public static boolean configured() {
-        String a = API == null ? "" : API.trim();
-        return a.startsWith("http://") || a.startsWith("https://");
-    }
 
     /** 仅编译进自用包；开源包里为空，管理接口直接拒绝。 */
     static final String ADMIN_TOKEN = BuildConfig.COMMENTS_TOKEN;
@@ -1242,9 +1233,6 @@ public final class Comments {
     }
 
     static JSONObject call(JSONObject body) throws Exception {
-        if (!configured()) {
-            throw new Exception("这个包没有配置评论后端，请在 local.properties 里填 blogadmin.comments.api 后重新编译");
-        }
         // 网关会缓存同 URL 的 POST 响应，带上时间戳才能拿到最新的评论列表
         String url = API + "?_t=" + System.currentTimeMillis();
         Request req = new Request.Builder()

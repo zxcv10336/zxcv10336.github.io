@@ -15,11 +15,10 @@ def ksFile = file(ksPath)
 
 // 开源版不内置任何仓库、账号或令牌：仓库由 GitHub 授权后自动识别，
 // 只有站点地址作为公开默认值，换博客改这一处或进「站点与仓库」改。
-// 开源版不给任何默认站点：不写死别人的域名，配置从 local.properties 注入
-def defaultSite = localProps.getProperty("blogadmin.site", "")
+def defaultSite = localProps.getProperty("blogadmin.site", "https://zxcv10336.github.io")
 // 评论后端（CloudBase 云函数 HTTP 地址）：换后端在 local.properties 里改这一项即可
-// 评论/账号后端同样不内置：没有配置时客户端所有联网功能直接拒绝，fork 者必须填自己的接口
-def defaultComments = localProps.getProperty("blogadmin.comments.api", "")
+def defaultComments = localProps.getProperty("blogadmin.comments.api",
+        "https://blog-comments-d2gksh59ma1ca2251-1302066905.ap-shanghai.app.tcloudbase.com/comments")
 
 def quote = { String s -> '"' + (s == null ? "" : s.replace('\\', '\\\\').replace('"', '\\"')) + '"' }
 
@@ -31,8 +30,8 @@ android {
         applicationId "io.github.zxcv10336.blogadmin"
         minSdk 24
         targetSdk 34
-        versionCode 81
-        versionName "1.44.0"
+        versionCode 80
+        versionName "1.43.0"
         buildConfigField "String", "DEFAULT_BRANCH", '"main"'
         buildConfigField "String", "DEFAULT_API", '"https://api.github.com"'
         buildConfigField "String", "UPDATE_OWNER", '"zxcv10336"'

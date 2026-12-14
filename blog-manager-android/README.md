@@ -81,26 +81,14 @@ https://api.github.com/repos/<UPDATE_OWNER>/<UPDATE_REPO>/releases/latest
 
 下载器会用 8 条连接按 `Range` 分段并行写同一个文件；直连 GitHub 不通或过慢时，自动切换 `ghfast.top` / `gh-proxy.com` / `ghproxy.net` 镜像重试；服务器不支持分段时回退单连接。下完会校验文件头是 ZIP，再拉起系统安装器。启动时静默检查一次，6 小时内不重复打扰。
 
-## 评论 / 私信后端（必需，仓库里没有）
+## 评论 / 私信后端
 
-这个仓库**不包含任何可用的后端地址**，也没有内置任何令牌。`BuildConfig.COMMENTS_API` 默认为空字符串，站点地址默认也是空——别人拿到源码直接 `assembleRelease` 编译出来，评论、私信、注册登录、投稿这些联网功能会统一提示「这个包没有配置评论后端」，**不会连到本项目作者的任何服务器**。
+App 不自带服务端逻辑，所有评论、私信、账号操作都打一个 CloudBase 云函数 HTTP 端点（`BuildConfig.COMMENTS_API`）。端点地址通过 `local.properties` 的 `blogadmin.comments.api` 注入，源码和构建产物里都不含任何管理令牌：
 
-要让这些功能跑起来，得自己准备一个后端，并在 `local.properties` 里填地址：
+- `COMMENTS_TOKEN` 默认为空；为空时管理动作由登录会话的角色（`role=admin`）授权
+- `GH_TOKEN` 默认为空；GitHub 写操作需在 App 内走设备码授权
 
-```properties
-blogadmin.comments.api=https://你的域名/comments
-```
-
-接口约定是单个 POST 端点，用 `action` 区分动作，返回 `{"ok":true,"data":…}` 或 `{"ok":false,"error":"…"}`。客户端用到的 action 大致分四组：
-
-- 评论：`list` / `all` / `add` / `delete` / `pin` / `card`
-- 账号：`register` / `login` / `logout` / `me` / `profile` / `password`
-- 消息与私信：`notices` / `readnotice` / `mycomments` / `dmsend` / `dmpeers` / `dmthreads` / `dmthread` / `dmfile*`
-- 管理与其他：`users` / `block` / `blocklist` / `submitsend` / `submitlist` / `submitreview` / `submitdelete`
-
-全部调用集中在 `Comments.java`，照着实现一份自己的服务端即可（Node、Go、Java 都行）。管理动作靠登录会话的角色（`role=admin`）授权，`COMMENTS_TOKEN` 默认为空。
-
-`GH_TOKEN` 同样默认为空，GitHub 写操作需要 App 内走设备码授权，仓库信息也是授权后自动识别的。
+想接自己的后端，只要提供同名 action 的 HTTP 接口即可，客户端调用集中在 `Comments.java`。
 
 ## 目录结构
 
