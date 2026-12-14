@@ -266,20 +266,55 @@
       var guestFields = document.getElementById('sqc-guest-fields');
 
       var GEO_KEY = 'sqc_geo';
+      function fetchJson(url, ms) {
+        return new Promise(function (resolve, reject) {
+          var ctrl = (typeof AbortController !== 'undefined') ? new AbortController() : null;
+          var timer = setTimeout(function () { if (ctrl) ctrl.abort(); reject(new Error('timeout')); }, ms || 4500);
+          fetch(url, ctrl ? { signal: ctrl.signal } : {})
+            .then(function (r) { return r.json(); })
+            .then(function (j) { clearTimeout(timer); resolve(j); })
+            .catch(function (e) { clearTimeout(timer); reject(e); });
+        });
+      }
+      // 依次尝试几个免费来源，任一成功即用
       function getGeo() {
         try {
           var c = JSON.parse(localStorage.getItem(GEO_KEY) || 'null');
-          if (c && c.v && Date.now() - c.t < 21600000) return Promise.resolve(c.v);
+          if (c && c.v && c.v.ip && Date.now() - c.t < 21600000) return Promise.resolve(c.v);
         } catch (e) {}
-        return fetch('https://ipapi.co/json/').then(function (r) { return r.json(); }).then(function (j) {
-          var v = { ip: j.ip || '', city: j.city || '', region: j.region || '', country: j.country_name || '', geoSource: 'ipapi' };
-          try { localStorage.setItem(GEO_KEY, JSON.stringify({ t: Date.now(), v: v })); } catch (e) {}
-          return v;
-        }).catch(function () {
-          return fetch('https://api.ipify.org?format=json').then(function (r) { return r.json(); })
-            .then(function (j) { return { ip: j.ip || '', city: '', region: '', country: '', geoSource: 'ipify' }; })
-            .catch(function () { return {}; });
-        });
+        var providers = [
+          function () {
+            return fetchJson('https://ip.useragentinfo.com/json').then(function (j) {
+              return { ip: j.ip || '', city: j.city || '', region: j.province || '', country: j.country || '', geoSource: 'useragentinfo' };
+            });
+          },
+          function () {
+            return fetchJson('https://ipapi.co/json/').then(function (j) {
+              return { ip: j.ip || '', city: j.city || '', region: j.region || '', country: j.country_name || '', geoSource: 'ipapi' };
+            });
+          },
+          function () {
+            return fetchJson('https://api.vore.top/api/IPdata').then(function (j) {
+              var d = j.ipdata || {};
+              return { ip: d.ip || '', city: d.info2 || '', region: d.info1 || '', country: d.info3 || '中国', geoSource: 'vore' };
+            });
+          },
+          function () {
+            return fetchJson('https://api.ipify.org?format=json').then(function (j) {
+              return { ip: j.ip || '', city: '', region: '', country: '', geoSource: 'ipify' };
+            });
+          }
+        ];
+        var i = 0;
+        function next() {
+          if (i >= providers.length) return Promise.resolve({});
+          return providers[i++]().then(function (v) {
+            if (!v || !v.ip) return next();
+            try { localStorage.setItem(GEO_KEY, JSON.stringify({ t: Date.now(), v: v })); } catch (e) {}
+            return v;
+          }).catch(next);
+        }
+        return next();
       }
 
       function sourceOf(geo) {
