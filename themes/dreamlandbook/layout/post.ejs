@@ -196,6 +196,7 @@
                 <input id="sqc-name" class="sqc-input" type="text" maxlength="20" placeholder="昵称" required>
                 <input id="sqc-email" class="sqc-input" type="email" maxlength="80" placeholder="邮箱（仅用于识别，不会公开）" required>
             </div>
+            <div class="sqc-replybar" id="sqc-replybar" hidden>正在回复 <b id="sqc-replywho"></b><button type="button" class="sqc-reply-x" id="sqc-reply-cancel" aria-label="取消回复">×</button></div>
             <textarea id="sqc-content" class="sqc-textarea" maxlength="1000" placeholder="说点什么…" required></textarea>
             <input id="sqc-hp" class="sqc-hp" type="text" tabindex="-1" autocomplete="off" aria-hidden="true">
             <div class="sqc-foot">
@@ -527,26 +528,51 @@
           listEl.innerHTML = '<div class="sqc-tip">还没有评论，来坐第一排。</div>';
           return;
         }
-        var sorted = items.slice().sort(function (a, b) {
+        var tops = [];
+        var kids = {};
+        var byId = {};
+        items.forEach(function (it) { byId[it.id] = it; });
+        items.forEach(function (it) {
+          if (it.parentId && byId[it.parentId]) {
+            (kids[it.parentId] = kids[it.parentId] || []).push(it);
+          } else {
+            tops.push(it);
+          }
+        });
+        tops.sort(function (a, b) {
           if (!!a.pinned !== !!b.pinned) return a.pinned ? -1 : 1;
           return (b.createdAt || 0) - (a.createdAt || 0);
         });
-        listEl.innerHTML = sorted.map(function (it) {
-          var tools = '';
-          if (isAdmin()) {
-            tools = '<div class="sqc-tools">' +
-              '<button type="button" class="sqc-tool" data-act="pin" data-id="' + esc(it.id) + '" data-pinned="' + (it.pinned ? '1' : '0') + '">' +
-                (it.pinned ? '取消置顶' : '置顶') + '</button>' +
-              '<button type="button" class="sqc-tool sqc-tool-danger" data-act="del" data-id="' + esc(it.id) + '">删除</button>' +
-            '</div>';
-          }
-          return '<article class="sqc-item' + (it.pinned ? ' sqc-pinned' : '') + '">' +
-            '<div class="sqc-meta"><span class="sqc-name">' + esc(it.name) + '</span>' +
+
+        function toolsOf(it) {
+          if (!isAdmin()) return '';
+          return '<div class="sqc-tools">' +
+            '<button type="button" class="sqc-tool" data-act="pin" data-id="' + esc(it.id) + '" data-pinned="' + (it.pinned ? '1' : '0') + '">' +
+              (it.pinned ? '取消置顶' : '置顶') + '</button>' +
+            '<button type="button" class="sqc-tool sqc-tool-danger" data-act="del" data-id="' + esc(it.id) + '">删除</button>' +
+          '</div>';
+        }
+
+        function bodyOf(it, isChild) {
+          var head = '<div class="sqc-meta"><span class="sqc-name">' + esc(it.name) + '</span>' +
             (it.pinned ? '<span class="sqc-badge">置顶</span>' : '') +
             (USER && it.uid && it.uid === USER.uid ? '<span class="sqc-me">我</span>' : '') +
-            '<time>' + fmt(it.createdAt) + '</time></div>' +
-            '<div class="sqc-body">' + esc(it.content).replace(/\n/g, '<br>') + '</div>' +
-            tools +
+            (isChild && it.replyToName ? '<span class="sqc-to">回复 @' + esc(it.replyToName) + '</span>' : '') +
+            '<time>' + fmt(it.createdAt) + '</time></div>';
+          var text = '<div class="sqc-body">' + esc(it.content).replace(/\n/g, '<br>') + '</div>';
+          var act = '<div class="sqc-tools">' +
+            '<button type="button" class="sqc-tool" data-act="reply" data-id="' + esc(it.id) + '" data-name="' + esc(it.name) + '">回复</button>' +
+            '</div>';
+          return head + text + act;
+        }
+
+        listEl.innerHTML = tops.map(function (it) {
+          var children = (kids[it.id] || []).sort(function (a, b) { return (a.createdAt || 0) - (b.createdAt || 0); });
+          var childHtml = children.map(function (c) {
+            return '<article class="sqc-item sqc-child" data-id="' + esc(c.id) + '">' + bodyOf(c, true) + toolsOf(c) + '</article>';
+          }).join('');
+          return '<article class="sqc-item' + (it.pinned ? ' sqc-pinned' : '') + '" data-id="' + esc(it.id) + '">' +
+            bodyOf(it, false) + toolsOf(it) + childHtml +
           '</article>';
         }).join('');
       }
@@ -563,6 +589,37 @@
         });
       }
 
+      var replyTo = null;
+      var replyBar = document.getElementById('sqc-replybar');
+      var replyWho = document.getElementById('sqc-replywho');
+
+      listEl.addEventListener('click', function (e) {
+        var b = e.target.closest ? e.target.closest('.sqc-tool') : null;
+        if (!b) return;
+        var act = b.getAttribute('data-act');
+        if (act === 'reply') {
+          replyTo = { id: b.getAttribute('data-id'), name: b.getAttribute('data-name') || '' };
+          replyWho.textContent = '@' + replyTo.name;
+          replyBar.hidden = false;
+          document.getElementById('sqc-content').focus();
+          return;
+        }
+        if (act === 'del') {
+          if (!isAdmin()) return;
+          var delId = b.getAttribute('data-id');
+          askModal('删除这条评论？', '删除后不可恢复。', '删除', function () { adminAct('delete', delId, false); });
+          return;
+        }
+        if (act === 'pin') {
+          if (isAdmin()) adminAct('pin', b.getAttribute('data-id'), b.getAttribute('data-pinned') === '1');
+        }
+      });
+
+      document.getElementById('sqc-reply-cancel').addEventListener('click', function () {
+        replyTo = null;
+        replyBar.hidden = true;
+      });
+
       form.addEventListener('submit', function (e) {
         e.preventDefault();
         var name = document.getElementById('sqc-name').value.trim();
@@ -575,6 +632,7 @@
         var base = USER
           ? { action: 'add', page: page, content: content, token: USER_TOKEN, hp: hp }
           : { action: 'add', page: page, name: name, email: email, content: content, hp: hp };
+        if (replyTo) base.parentId = replyTo.id;
         getGeo().then(function (geo) {
           var payload = Object.assign(base, sourceOf(geo));
           return fetch(API, {
@@ -588,6 +646,8 @@
             throw new Error((res && res.error) || 'send_failed');
           }
           document.getElementById('sqc-content').value = '';
+          replyTo = null;
+          replyBar.hidden = true;
           msg.textContent = '已发表。';
           load();
         }).catch(function () {
@@ -596,6 +656,23 @@
           btn.disabled = false; btn.textContent = '发表评论';
         });
       });
+
+      function askModal(title, message, okText, onOk) {
+        var wrap = document.createElement('div');
+        wrap.className = 'ysy-modal';
+        wrap.innerHTML = '<div class="ysy-modal-mask"></div>'
+          + '<div class="ysy-modal-panel" role="dialog" aria-modal="true">'
+          + '<h3 class="ysy-modal-title"></h3><p class="ysy-modal-sub"></p>'
+          + '<div class="ysy-modal-actions"><button type="button" data-ok></button><button type="button" data-cancel>取消</button></div></div>';
+        wrap.querySelector('.ysy-modal-title').textContent = title;
+        wrap.querySelector('.ysy-modal-sub').textContent = message || '';
+        wrap.querySelector('[data-ok]').textContent = okText || '确定';
+        function close() { if (wrap.parentNode) wrap.parentNode.removeChild(wrap); }
+        wrap.querySelector('.ysy-modal-mask').addEventListener('click', close);
+        wrap.querySelector('[data-cancel]').addEventListener('click', close);
+        wrap.querySelector('[data-ok]').addEventListener('click', function () { close(); onOk && onOk(); });
+        document.body.appendChild(wrap);
+      }
 
       function adminAct(act, id, pinned) {
         if (!isAdmin()) return;
@@ -613,18 +690,6 @@
           alert(act === 'pin' ? '置顶操作失败，请重试' : '删除失败，请重试');
         });
       }
-
-      listEl.addEventListener('click', function (e) {
-        var b = e.target.closest ? e.target.closest('.sqc-tool') : null;
-        if (!b || !isAdmin()) return;
-        var act = b.getAttribute('data-act');
-        var id = b.getAttribute('data-id');
-        if (act === 'pin') {
-          adminAct('pin', id, b.getAttribute('data-pinned') === '1');
-        } else if (act === 'del') {
-          if (confirm('删除这条评论？删除后不可恢复。')) adminAct('del', id, false);
-        }
-      });
 
       syncAdminUi();
       syncUserUi();

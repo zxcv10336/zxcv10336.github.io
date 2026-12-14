@@ -995,3 +995,45 @@ html.dark .adm-user-main b { color: #e08a7c; }
 .prf-count { font-size: .72rem; color: rgba(130,120,112,.95); }
 .prf-meta { margin: .8rem 0 0; font-size: .7rem; color: rgba(140,130,120,.95); line-height: 1.7; word-break: break-word; }
 html.dark .prf-label { color: rgba(200,190,182,.9); }
+
+/* 楼中楼回复 */
+.sqc-replybar {
+  display: flex; align-items: center; gap: .35rem;
+  margin: 0 0 .5rem; padding: .32rem .6rem;
+  font-size: .74rem; color: #8c2f24;
+  background: rgba(168,64,47,.07);
+  border: 1px solid rgba(168,64,47,.2);
+  border-radius: .5rem;
+}
+.sqc-replybar[hidden] { display: none; }
+.sqc-reply-x {
+  margin-left: auto; border: 0; background: transparent;
+  font-size: 1rem; line-height: 1; color: inherit; cursor: pointer;
+}
+.sqc-child {
+  margin: .55rem 0 0 1.1rem;
+  padding-left: .75rem;
+  border-left: 2px solid rgba(168,64,47,.18);
+}
+.sqc-to { font-size: .68rem; color: #8c2f24; opacity: .85; }
+html.dark .sqc-replybar { background: rgba(224,138,124,.1); border-color: rgba(224,138,124,.25); color: #e8b3a8; }
+html.dark .sqc-child { border-left-color: rgba(224,138,124,.25); }
+html.dark .sqc-to { color: #e8b3a8; }
+
+/* 消息中心 */
+.adm-msgs { margin-top: 1.4rem; border-top: 1px dashed rgba(168,64,47,.18); padding-top: 1rem; }
+.adm-msg-list { display: flex; flex-direction: column; gap: .5rem; margin: .5rem 0 .7rem; }
+.adm-msg {
+  padding: .55rem .7rem;
+  background: rgba(255,255,255,.72);
+  border: 1px solid rgba(128,128,128,.16);
+  border-radius: .5rem;
+}
+.adm-msg.is-new { border-color: rgba(168,64,47,.42); background: rgba(168,64,47,.05); }
+.adm-msg-head { display: flex; align-items: baseline; gap: .45rem; font-size: .8rem; }
+.adm-msg-head b { color: #8c2f24; }
+.adm-msg-head time { margin-left: auto; font-size: .68rem; color: rgba(130,120,112,.9); }
+.adm-msg-body { margin-top: .2rem; font-size: .76rem; color: rgba(70,66,62,.95); line-height: 1.6; }
+html.dark .adm-msg { background: rgba(255,255,255,.04); border-color: rgba(255,255,255,.1); }
+html.dark .adm-msg-body { color: rgba(226,222,218,.9); }
+html.dark .adm-msg-head b { color: #e08a7c; }

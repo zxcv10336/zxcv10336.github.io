@@ -57,6 +57,15 @@
       <p class="prf-meta" id="prf-meta"></p>
     </div>
 
+    <div class="adm-msgs" id="adm-msgs" hidden>
+      <div class="adm-sub-head">
+        <h3 class="adm-title-sm">消息</h3>
+        <span class="adm-mini" id="msg-count"></span>
+      </div>
+      <div class="adm-msg-list" id="msg-list"></div>
+      <button type="button" class="sqc-ghost" id="msg-read" hidden>全部标为已读</button>
+    </div>
+
     <div class="adm-panel" id="adm-panel" hidden>
       <div class="adm-stats">
         <div class="adm-stat"><b id="adm-total">—</b><span>评论总数</span></div>
@@ -110,6 +119,7 @@
   var prfName = el('prf-name'), prfMail = el('prf-mail'), prfBio = el('prf-bio'), prfMsg = el('prf-msg');
   var prfAvatar = el('prf-avatar'), prfMeta = el('prf-meta'), prfCount = el('prf-count');
   var pendingAvatar = null;
+  var msgBox = el('adm-msgs'), msgList = el('msg-list'), msgCount = el('msg-count');
   var listEl = el('adm-list'), statusEl = el('adm-status'), filterEl = el('adm-filter');
 
   function esc(s) {
@@ -171,6 +181,36 @@
     }).then(function (r) { return r.json(); });
   }
   function isAdmin() { return !!(user && user.role === 'admin'); }
+
+  function loadMsgs() {
+    if (!token) { msgBox.hidden = true; return; }
+    msgBox.hidden = false;
+    msgCount.textContent = '读取中…';
+    post({ action: 'notices', token: token }).then(function (res) {
+      if (!res || !res.ok) throw new Error((res && res.error) || 'failed');
+      var d = res.data || {};
+      var items = d.items || [];
+      msgCount.textContent = items.length
+        ? '共 ' + items.length + ' 条' + (d.unread ? ' · 未读 ' + d.unread + ' 条' : '')
+        : '还没有消息';
+      el('msg-read').hidden = !d.unread;
+      msgList.innerHTML = items.slice(0, 20).map(function (n) {
+        return '<article class="adm-msg' + (n.read ? '' : ' is-new') + '">' +
+          '<div class="adm-msg-head"><b>' + esc(n.fromName) + '</b>' +
+            '<span class="adm-mini">' + (n.kind === 'reply' ? '回复了你' : '评论了文章') + '</span>' +
+            '<time>' + fmt(n.createdAt) + '</time></div>' +
+          '<div class="adm-msg-body">' + esc(n.excerpt) + '</div>' +
+          '<a class="adm-item-page" href="' + esc(n.page) + '" target="_blank" rel="noopener">' + esc(n.page) + '</a>' +
+        '</article>';
+      }).join('');
+    }).catch(function () {
+      msgCount.textContent = '消息读取失败，稍后重试';
+    });
+  }
+
+  el('msg-read').addEventListener('click', function () {
+    post({ action: 'readnotice', token: token }).then(function () { loadMsgs(); });
+  });
 
   function syncNavLabel() {
     var lab = document.getElementById('nav-account-label');
@@ -284,6 +324,7 @@
       el('adm-title').textContent = isAdmin() ? '后台' : '个人中心';
       syncNavLabel();
       paintProfile();
+      loadMsgs();
       if (isAdmin()) loadAll();
     } else {
       whoText.textContent = '未登录';
@@ -294,6 +335,7 @@
       el('adm-logout').hidden = true;
       profile.hidden = true;
       panel.hidden = true;
+      msgBox.hidden = true;
       el('adm-title').textContent = '登录';
       syncNavLabel();
     }
