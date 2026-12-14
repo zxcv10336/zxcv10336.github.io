@@ -40,6 +40,8 @@
             <span><b><%= catCount %></b> 个分类</span>
             <span class="home-dot"></span>
             <span><b><%= tagCount %></b> 个标签</span>
+            <span class="home-dot"></span>
+            <span><b data-pv-total>—</b> 次浏览</span>
         </div>
     </div>
 
@@ -59,6 +61,7 @@
                             <div class="post-card-meta">
                                 <% if (post.sticky) { %><span class="post-card-sticky"><i class="ri-skip-up-line"></i>置顶</span><% } %>
                                 <span><i class="ri-time-line"></i><%= min2read(post.content) %> 分钟</span>
+                                <span class="post-card-views" data-pv-post="/<%= post.path %>"><i class="ri-eye-line"></i><em>—</em></span>
                                 <% post.tags.data.slice(0, 3).forEach(function (tag) { %>
                                     <span class="post-card-tag"><%= tag.name %></span>
                                 <% }) %>

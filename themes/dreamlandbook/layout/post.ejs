@@ -45,6 +45,14 @@
                         <%= min2read(page.content) %> 分钟
                     </span>
                 </div>
+                <div class="col-span-2 flex flex-col justify-center md:flex-row">
+                    <span>累计浏览</span>
+                    <span class="hidden pr-2 md:block"></span>
+                    <span>
+                        <i class="ri-eye-line"></i>
+                        <b data-pv-post="/<%= page.path %>" class="sqc-pv">—</b> 次
+                    </span>
+                </div>
             </div>
         </div>
     </header>

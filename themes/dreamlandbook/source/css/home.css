@@ -161,6 +161,11 @@ html.dark .post-card-title { color: #ececef; }
   color: #a5a5a5;
 }
 
+.post-card-views em {
+  font-style: normal;
+  font-variant-numeric: tabular-nums;
+}
+
 .post-card-meta > span {
   display: inline-flex;
   align-items: center;

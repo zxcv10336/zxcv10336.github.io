@@ -1248,6 +1248,71 @@
     })
   }
 
+  /* ---------------- 浏览量：全站次数 + 每篇文章阅读数 ---------------- */
+  function registerViews() {
+    var API = 'https://blog-comments-d2gksh59ma1ca2251-1302066905.ap-shanghai.app.tcloudbase.com/comments'
+
+    function norm(p) {
+      var s = String(p || '').split('?')[0].split('#')[0]
+      if (!s) s = '/'
+      if (s.charAt(0) !== '/') s = '/' + s
+      if (!/\/$/.test(s) && !/\.[a-z0-9]+$/i.test(s)) s += '/'
+      return s
+    }
+
+    function fmt(n) {
+      n = Number(n) || 0
+      if (n >= 10000) return (n / 10000).toFixed(1).replace(/\.0$/, '') + 'w'
+      return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ',')
+    }
+
+    function paint(pages, total) {
+      document.querySelectorAll('[data-pv-total]').forEach(function (el) {
+        el.textContent = fmt(total)
+      })
+      document.querySelectorAll('[data-pv-post]').forEach(function (el) {
+        var key = norm(el.getAttribute('data-pv-post'))
+        var v = pages[key] || 0
+        var target = el.querySelector('em') || el
+        target.textContent = v > 0 ? fmt(v) : '0'
+      })
+    }
+
+    fetch(API + '?_t=' + Date.now(), {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'viewstat' })
+    }).then(function (r) { return r.json() }).then(function (d) {
+      if (!d || !d.ok) return
+      paint((d.data && d.data.pages) || {}, (d.data && d.data.total) || 0)
+    }).catch(function () {})
+
+    if (document.body.classList.contains('admin') ||
+        /^\/admin(\/|$)/.test(location.pathname)) return
+
+    var path = norm(location.pathname)
+    var key = 'ysy:pv:' + path
+    try { if (sessionStorage.getItem(key)) return } catch (e) {}
+    try { sessionStorage.setItem(key, '1') } catch (e) {}
+
+    fetch(API + '?_t=' + Date.now(), {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'view', path: path })
+    }).then(function (r) { return r.json() }).then(function (d) {
+      if (!d || !d.ok) return
+      var one = (d.data && d.data.count) || 0
+      document.querySelectorAll('[data-pv-post]').forEach(function (el) {
+        if (norm(el.getAttribute('data-pv-post')) !== path) return
+        var target = el.querySelector('em') || el
+        target.textContent = fmt(one)
+      })
+      document.querySelectorAll('[data-pv-total]').forEach(function (el) {
+        el.textContent = fmt((d.data && d.data.total) || 0)
+      })
+    }).catch(function () {})
+  }
+
   /* ---------------- 邮箱：手机走系统邮件 App，电脑走 QQ 邮箱网页 ---------------- */
   function registerMail() {
     document.addEventListener('click', function (e) {
@@ -1273,6 +1338,7 @@
     registerHome()
     registerMail()
     registerBackTop()
+    registerViews()
     registerFriends()
   }
 

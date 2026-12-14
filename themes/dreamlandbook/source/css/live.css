@@ -1446,3 +1446,6 @@ html.dark .sqc-empty-title { color: #e6e1db; }
   .sqc-flow-track { animation: none !important; }
   .sqc-flow { overflow-x: auto; overflow-y: hidden; scrollbar-width: none; }
 }
+
+/* 浏览量 */
+.sqc-pv { font-weight: 600; font-variant-numeric: tabular-nums; }
