@@ -15,7 +15,7 @@ how to add a tag page:
     ---
  %>
 <% if(is_tag()){ %>
-    <%- partial('_partial/archive', { pagination: config.tag, index: true, title: page.tag }) %>
+    <%- partial('_partial/archive', { pagination: config.tag, index: true, title: page.tag && page.tag.name ? page.tag.name : page.tag }) %>
 <% } else { %>
     <section class="sqc-page">
     <header class="sqc-head">
