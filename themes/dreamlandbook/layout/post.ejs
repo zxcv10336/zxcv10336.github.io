@@ -241,6 +241,8 @@
     <script>
     (function () {
       var API = 'https://blog-comments-d2gksh59ma1ca2251-1302066905.ap-shanghai.app.tcloudbase.com/comments';
+      // 云函数前的网关会缓存 POST 响应，带上时间戳避免拿到旧列表
+      function apiUrl() { return API + '?_t=' + Date.now() + Math.floor(Math.random() * 1000); }
       var page = location.pathname.replace(/\/?$/, '/');
       var listEl = document.getElementById('sqc-list');
       var countEl = document.getElementById('sqc-count');
@@ -352,7 +354,7 @@
       }
 
       function post(payload) {
-        return fetch(API, {
+        return fetch(apiUrl(), {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(payload)
@@ -732,7 +734,7 @@
         }
 
         if (!uid) { fill(null); return; }
-        fetch(API, {
+        fetch(apiUrl(), {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ action: 'card', uid: uid })
@@ -742,7 +744,7 @@
       }
 
       function load() {
-        fetch(API, {
+        fetch(apiUrl(), {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ action: 'list', page: page })
@@ -816,7 +818,7 @@
         var geoTimer = new Promise(function (r) { setTimeout(function () { r({}); }, 2500); });
         Promise.race([getGeo(), geoTimer]).then(function (geo) {
           var payload = Object.assign(base, sourceOf(geo || {}));
-          return fetch(API, {
+          return fetch(apiUrl(), {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify(payload)
@@ -859,7 +861,7 @@
         var body = act === 'pin'
           ? { action: 'pin', token: USER_TOKEN, id: id, pinned: !pinned }
           : { action: 'delete', token: USER_TOKEN, id: id };
-        return fetch(API, {
+        return fetch(apiUrl(), {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(body)

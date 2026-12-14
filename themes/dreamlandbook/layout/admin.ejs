@@ -127,6 +127,8 @@
 <script>
 (function () {
   var API = 'https://blog-comments-d2gksh59ma1ca2251-1302066905.ap-shanghai.app.tcloudbase.com/comments';
+      // 云函数前的网关会缓存 POST 响应，带上时间戳避免拿到旧列表
+      function apiUrl() { return API + '?_t=' + Date.now() + Math.floor(Math.random() * 1000); }
   var TOKEN_KEY = 'sqc_user_token';
   var token = '';
   var user = null;
@@ -204,7 +206,7 @@
   }
 
   function post(payload) {
-    return fetch(API, {
+    return fetch(apiUrl(), {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload)
