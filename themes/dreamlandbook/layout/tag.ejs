@@ -17,22 +17,17 @@ how to add a tag page:
 <% if(is_tag()){ %>
     <%- partial('_partial/archive', { pagination: config.tag, index: true, title: page.tag }) %>
 <% } else { %>
-    <section class="px-6 max-w-prose mx-auto md:px-0">
-        <!-- header -->
-        <header class="overflow-hidden pt-6 pb-6 md:pt-12">
-            <div class="pt-4 md:pt-6">
-                <h1 id="article-title" class="heti--serif text-[2rem] font-bold leading-snug mb-4 md:mb-6 md:text-[2.6rem]">
-                    <%= _p('tags.title') %>
-                </h1>
-            </div>
+    <section class="sqc-wall-wrap">
+        <header class="sqc-wall-head">
+            <h1 id="article-title" class="heti--serif sqc-wall-title"><%= _p('tags.title') %></h1>
+            <p class="sqc-wall-desc">一共 <%= site.tags.length %> 个标签，点一下就能翻到对应的文章</p>
         </header>
-        <div class="flex flex-wrap gap-3">
-            <% site.tags.sort('length', -1).forEach(function (tag) { %>
-            <a href="<%- url_for(tag.path) %>"
-               class="no-a-hover group flex items-center gap-2 rounded-full border border-gray-200 dark:border-zinc-700 px-4 py-2 text-sm transition-colors hover:border-[color:var(--roy-theme)] hover:text-[color:var(--roy-theme)]">
-                <i class="ri-price-tag-3-line"></i>
-                <span><%- tag.name %></span>
-                <span class="text-xs text-gray-400 group-hover:text-current"><%= tag.length %></span>
+        <div class="sqc-wall" id="sqc-tagwall">
+            <% site.tags.sort('length', -1).forEach(function (tag, i) { %>
+            <a class="sqc-tcard" href="<%- url_for(tag.path) %>" style="--i:<%= i %>">
+                <span class="sqc-thash">#</span>
+                <span class="sqc-tname"><%- tag.name %></span>
+                <span class="sqc-tcount"><%= tag.length %></span>
             </a>
             <% }) %>
         </div>

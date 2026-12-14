@@ -5,9 +5,6 @@ site:
 
 # 顶部导航
 nav:
-  - title: 归档
-    icon: ri-archive-line
-    url: /archives
   - title: 分类
     icon: ri-folder-3-line
     url: /categories

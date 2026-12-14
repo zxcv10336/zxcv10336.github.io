@@ -1,23 +1,33 @@
-<section class="px-6 max-w-prose mx-auto md:px-0">
-    <header class="overflow-hidden pt-6 pb-6 md:pt-12">
-        <div class="pt-4 md:pt-6">
-            <h1 class="heti--serif text-[2rem] font-bold leading-snug mb-4 md:mb-6 md:text-[2.6rem]">
-                <%= _p('links.title') %>
-            </h1>
-            <span class="text-sm"><%= _p('links.desc') %></span>
-        </div>
+<section class="sqc-wall-wrap">
+    <header class="sqc-wall-head">
+        <h1 class="heti--serif sqc-wall-title"><%= _p('links.title') %></h1>
+        <p class="sqc-wall-desc"><%= _p('links.desc') %></p>
     </header>
-    <div class="grid grid-cols-1 gap-3 md:grid-cols-2">
-        <% (site.data.friends || []).forEach(function (item) { %>
-        <a href="<%- item.link %>" target="_blank" rel="noopener noreferrer"
-           class="no-a-hover flex items-start gap-3 rounded-xl border border-gray-200 dark:border-zinc-700 p-4 transition-colors hover:border-[color:var(--roy-theme)]">
-            <img src="<%- item.avatar || '/img/avatar.png' %>" alt="<%- item.name %>"
-                 class="h-11 w-11 shrink-0 rounded-full object-cover bg-gray-100 dark:bg-zinc-800" loading="lazy">
-            <span class="min-w-0">
-                <span class="block text-base font-bold"><%- item.name %></span>
-                <span class="mt-1 block text-sm leading-relaxed text-gray-500 dark:text-gray-400"><%- item.desc || '' %></span>
-            </span>
+
+    <div class="sqc-wall" id="sqc-wall">
+        <% (site.data.friends || []).forEach(function (item, i) { %>
+        <a class="sqc-fcard" href="<%- item.link %>" target="_blank" rel="noopener noreferrer"
+           style="--i:<%= i %>" title="<%- item.desc || item.name %>">
+            <img class="sqc-fav" src="<%- item.avatar || '/img/avatar.png' %>" alt="<%- item.name %>" loading="lazy">
+            <span class="sqc-fname"><%- item.name %></span>
         </a>
         <% }) %>
     </div>
 </section>
+
+<script>
+(function () {
+    var wall = document.getElementById('sqc-wall');
+    if (!wall) return;
+    var cards = Array.prototype.slice.call(wall.children);
+    // 打乱顺序，让卡片像一面随手贴上去的墙
+    for (var i = cards.length - 1; i > 0; i--) {
+        var j = Math.floor(Math.random() * (i + 1));
+        var t = cards[i]; cards[i] = cards[j]; cards[j] = t;
+    }
+    cards.forEach(function (c, i) {
+        c.style.setProperty('--i', i);
+        wall.appendChild(c);
+    });
+})();
+</script>
