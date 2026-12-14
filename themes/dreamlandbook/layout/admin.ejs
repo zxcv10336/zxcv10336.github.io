@@ -103,6 +103,47 @@
     function p(n) { return n < 10 ? '0' + n : '' + n; }
     return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()) + ' ' + p(d.getHours()) + ':' + p(d.getMinutes());
   }
+  var srcCache = null;
+  function fetchJson(url, ms) {
+    return new Promise(function (resolve, reject) {
+      var ctrl = (typeof AbortController !== 'undefined') ? new AbortController() : null;
+      var timer = setTimeout(function () { if (ctrl) ctrl.abort(); reject(new Error('timeout')); }, ms || 4500);
+      fetch(url, ctrl ? { signal: ctrl.signal } : {})
+        .then(function (r) { return r.json(); })
+        .then(function (j) { clearTimeout(timer); resolve(j); })
+        .catch(function (e) { clearTimeout(timer); reject(e); });
+    });
+  }
+  // 后台登录 / 注册时也带上来源，账号行里能看到 IP 与归属地
+  function getSrc() {
+    if (srcCache) return Promise.resolve(srcCache);
+    function base(ip, country, region, city) {
+      return {
+        ip: ip || '', country: country || '', region: region || '', city: city || '',
+        ua: navigator.userAgent.slice(0, 300),
+        ref: (document.referrer || '').slice(0, 300),
+        tz: (function () { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || ''; } catch (e) { return ''; } })(),
+        client: 'web'
+      };
+    }
+    return fetchJson('https://myip.ipip.net/json').then(function (j) {
+      var d = (j && j.data) || {};
+      if (!d.ip) throw new Error('no ip');
+      var loc = d.location || [];
+      return base(d.ip, loc[0], loc[1], loc[2]);
+    }).catch(function () {
+      return fetchJson('https://api.vore.top/api/IPdata').then(function (j) {
+        var d = j.ipdata || {}, info = j.ipinfo || {};
+        var ip = d.ip || info.text || '';
+        if (!ip) throw new Error('no ip');
+        return base(ip, d.info3, d.info1, d.info2);
+      });
+    }).then(function (src) {
+      srcCache = src;
+      return src;
+    }).catch(function () { var empty = base(); srcCache = empty; return empty; });
+  }
+
   function post(payload) {
     return fetch(API, {
       method: 'POST',
@@ -185,7 +226,9 @@
     }
     submit.disabled = true;
     msg.textContent = '';
-    post(payload).then(function (res) {
+    var needSrc = mode === 'register' || mode === 'login';
+    var ready = needSrc ? getSrc().then(function (src) { Object.assign(payload, src); }) : Promise.resolve();
+    ready.then(function () { return post(payload); }).then(function (res) {
       if (mode === 'password') {
         if (res && res.ok) { closeForm(); msg.textContent = '密码已更新。'; }
         else msg.textContent = (res && res.error) === 'bad_old_password' ? '当前密码不对。' : '修改失败。';
@@ -263,13 +306,27 @@
       el('adm-user-status').textContent = rows.length ? '共 ' + rows.length + ' 个' : '还没有注册账号';
       box.innerHTML = rows.map(function (u) {
         var isAdmin = u.role === 'admin';
+        var regGeo = [u.regCountry, u.regRegion, u.regCity].filter(Boolean).join(' · ');
+        var lastGeo = [u.lastCountry, u.lastRegion, u.lastCity].filter(Boolean).join(' · ');
+        var regLine = '注册 ' + fmt(u.createdAt)
+          + (u.regIp ? ' · ' + esc(u.regIp) : '')
+          + (regGeo ? ' · ' + esc(regGeo) : '')
+          + (u.regClient ? ' · ' + (u.regClient === 'android' ? 'App' : '网页') : '')
+          + (u.regTz ? ' · ' + esc(u.regTz) : '');
+        var lastLine = u.lastLoginAt
+          ? '最近登录 ' + fmt(u.lastLoginAt)
+            + (u.lastIp ? ' · ' + esc(u.lastIp) : '')
+            + (lastGeo ? ' · ' + esc(lastGeo) : '')
+            + (u.lastClient ? ' · ' + (u.lastClient === 'android' ? 'App' : '网页') : '')
+          : '还没有登录记录';
         return '<div class="adm-user">' +
           '<div class="adm-user-main"><b>' + esc(u.name) + '</b>' +
             (isAdmin ? '<span class="adm-pill">博主</span>' : '') +
             '<span class="adm-user-mail">' + esc(u.email) + '</span></div>' +
-          '<div class="adm-user-meta">注册 ' + fmt(u.createdAt) +
-            (u.lastLoginAt ? ' · 最近登录 ' + fmt(u.lastLoginAt) : '') +
-            ' · 评论 ' + (u.comments || 0) + ' 条</div>' +
+          '<div class="adm-user-meta">' + regLine + '</div>' +
+          '<div class="adm-user-meta">' + lastLine + '</div>' +
+          '<div class="adm-user-meta">评论 ' + (u.comments || 0) + ' 条'
+            + (u.uid ? ' · ID ' + esc(String(u.uid).slice(0, 8)) : '') + '</div>' +
           '<button type="button" class="sqc-ghost" data-uid="' + esc(u.uid) + '" data-email="' + esc(u.email) + '" data-role="' + (isAdmin ? 'admin' : 'user') + '">' +
             (isAdmin ? '取消博主' : '设为博主') + '</button>' +
         '</div>';

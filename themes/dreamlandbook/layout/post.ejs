@@ -465,7 +465,11 @@
         }
         authSubmit.disabled = true;
         authMsg.textContent = '';
-        post(payload).then(function (res) {
+        var needSrc = authMode === 'reg' || authMode === 'login';
+        var ready = needSrc
+          ? getGeo().then(function (geo) { Object.assign(payload, sourceOf(geo)); })
+          : Promise.resolve();
+        ready.then(function () { return post(payload); }).then(function (res) {
           if (authMode === 'pass') {
             if (res && res.ok) {
               closeAuth();

@@ -958,15 +958,22 @@ html.dark .adm-list-note { color: #c9bfb6; }
 .adm-sub-head { display: flex; align-items: baseline; justify-content: space-between; gap: .6rem; }
 .adm-users { display: flex; flex-direction: column; gap: .55rem; margin-top: .6rem; }
 .adm-user {
-  display: flex; align-items: center; gap: .7rem; flex-wrap: wrap;
-  padding: .6rem .75rem;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: .18rem .7rem;
+  padding: .65rem .8rem;
   background: rgba(255,255,255,.7);
   border: 1px solid rgba(128,128,128,.16);
   border-radius: .55rem;
+}
+.adm-user > .sqc-ghost { grid-column: 2; grid-row: 1 / span 4; align-self: center; }
+@media (max-width: 560px) {
+  .adm-user { grid-template-columns: minmax(0, 1fr); }
+  .adm-user > .sqc-ghost { grid-column: 1; grid-row: auto; justify-self: start; margin-top: .35rem; }
 }
 html.dark .adm-user { background: rgba(255,255,255,.04); border-color: rgba(255,255,255,.1); }
 .adm-user-main { display: flex; align-items: center; gap: .45rem; font-size: .85rem; min-width: 9rem; }
 .adm-user-main b { color: #8c2f24; }
 html.dark .adm-user-main b { color: #e08a7c; }
 .adm-user-mail { font-size: .7rem; color: rgba(130,120,112,.95); }
-.adm-user-meta { flex: 1; font-size: .7rem; color: rgba(130,120,112,.95); min-width: 10rem; }
+.adm-user-meta { font-size: .7rem; color: rgba(130,120,112,.95); line-height: 1.6; word-break: break-word; }
