@@ -63,6 +63,46 @@ html.dark .home-hero-stats b { color: #cfcfd4; }
   opacity: .5;
 }
 
+/* 首屏下载入口：一个胶囊，跟着纸墨朱红的色调走 */
+.home-hero-dl {
+  display: inline-flex;
+  align-items: center;
+  gap: .42rem;
+  margin-top: 1.55rem;
+  padding: .56rem 1.02rem;
+  font-size: .82rem;
+  line-height: 1;
+  color: #fff;
+  background: #a8402f;
+  border: 1px solid #a8402f;
+  border-radius: 999px;
+  text-decoration: none;
+  box-shadow: 0 8px 20px rgba(168, 64, 47, .18);
+  transition: transform .2s ease, box-shadow .2s ease, background .2s ease;
+}
+
+.home-hero-dl i { font-size: 1rem; }
+
+.home-hero-dl:hover {
+  color: #fff;
+  background: #8f3628;
+  transform: translateY(-2px);
+  box-shadow: 0 12px 26px rgba(168, 64, 47, .26);
+}
+
+.home-hero-dl-tag {
+  padding: .16rem .42rem;
+  font-size: .64rem;
+  letter-spacing: .06em;
+  color: #a8402f;
+  background: rgba(255, 255, 255, .92);
+  border-radius: 999px;
+}
+
+html.dark .home-hero-dl { background: #c25540; border-color: #c25540; }
+html.dark .home-hero-dl:hover { background: #d06350; }
+html.dark .home-hero-dl-tag { color: #a8402f; }
+
 .home-grid {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -342,7 +382,47 @@ html.dark .side-card { background: rgba(255, 255, 255, .03); }
 }
 
 @media (min-width: 900px) {
-  .home-grid {
+  /* 首屏下载入口：一个胶囊，跟着纸墨朱红的色调走 */
+.home-hero-dl {
+  display: inline-flex;
+  align-items: center;
+  gap: .42rem;
+  margin-top: 1.55rem;
+  padding: .56rem 1.02rem;
+  font-size: .82rem;
+  line-height: 1;
+  color: #fff;
+  background: #a8402f;
+  border: 1px solid #a8402f;
+  border-radius: 999px;
+  text-decoration: none;
+  box-shadow: 0 8px 20px rgba(168, 64, 47, .18);
+  transition: transform .2s ease, box-shadow .2s ease, background .2s ease;
+}
+
+.home-hero-dl i { font-size: 1rem; }
+
+.home-hero-dl:hover {
+  color: #fff;
+  background: #8f3628;
+  transform: translateY(-2px);
+  box-shadow: 0 12px 26px rgba(168, 64, 47, .26);
+}
+
+.home-hero-dl-tag {
+  padding: .16rem .42rem;
+  font-size: .64rem;
+  letter-spacing: .06em;
+  color: #a8402f;
+  background: rgba(255, 255, 255, .92);
+  border-radius: 999px;
+}
+
+html.dark .home-hero-dl { background: #c25540; border-color: #c25540; }
+html.dark .home-hero-dl:hover { background: #d06350; }
+html.dark .home-hero-dl-tag { color: #a8402f; }
+
+.home-grid {
     grid-template-columns: minmax(0, 1fr) 19rem;
     gap: 2.25rem;
     align-items: start;

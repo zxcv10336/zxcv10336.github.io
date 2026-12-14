@@ -12,7 +12,11 @@
                 <%- page.title %>
             </div>
             <div class="flex-1"></div>
-            <div class="nav-wrap">
+            <button type="button" id="nav-toggle" class="nav-toggle" aria-label="展开导航" aria-expanded="false" aria-controls="nav-wrap">
+                <i class="ri-menu-3-line nav-toggle-open" aria-hidden="true"></i>
+                <i class="ri-close-line nav-toggle-close" aria-hidden="true"></i>
+            </button>
+            <div class="nav-wrap" id="nav-wrap">
                 <% for (var i of theme.nav){ %>
                     <a class="nav-item no-a-hover" href="<%- url_for(i.url) %>" title="<%= i.title %>"<% if (i.url === '/admin') { %> id="nav-account"<% } %>>
                         <% if (i.icon) { %>
@@ -25,4 +29,30 @@
         </nav>
     </div>
 </header>
+<script>
+(function () {
+    var btn = document.getElementById('nav-toggle');
+    var wrap = document.getElementById('nav-wrap');
+    if (!btn || !wrap) return;
+    function setOpen(open) {
+        document.body.classList.toggle('nav-open', open);
+        btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+    }
+    btn.addEventListener('click', function (e) {
+        e.stopPropagation();
+        setOpen(!document.body.classList.contains('nav-open'));
+    });
+    wrap.addEventListener('click', function (e) {
+        if (e.target.closest('a')) setOpen(false);
+    });
+    document.addEventListener('click', function (e) {
+        if (!document.body.classList.contains('nav-open')) return;
+        if (e.target.closest('#nav-wrap') || e.target.closest('#nav-toggle')) return;
+        setOpen(false);
+    });
+    document.addEventListener('keydown', function (e) {
+        if (e.key === 'Escape') setOpen(false);
+    });
+})();
+</script>
 

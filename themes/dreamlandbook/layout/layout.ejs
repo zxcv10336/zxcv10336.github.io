@@ -9,6 +9,15 @@
 <main class="pt-12 px-0 md:px-12">
     <%- body %>
 </main>
+<footer class="site-footer">
+    <div class="site-footer-inner">
+        <p class="site-footer-copy">© <%= date(new Date(), 'YYYY') %> 升卿 · 写代码，也写故事</p>
+        <a class="site-footer-dl" href="https://github.com/zxcv10336/zxcv10336.github.io/releases/latest/download/BlogManager-latest.apk" target="_blank" rel="noopener">
+            <i class="ri-android-line" aria-hidden="true"></i>
+            <span>博客客户端 · Android 版下载</span>
+        </a>
+    </div>
+</footer>
 <div class="fixed right-4 bottom-10 z-1000 grid grid-cols-1 gap-y-2 justify-center items-center font-normal text-sm text-center">
     <span title="<%= _p('go_top') %>" class="opacity-0 p-4 bg-gray-100 dark:bg-black w-5 h-5 rounded-sm cursor-pointer flex justify-center items-center" id="go-top">
       <i class="ri-arrow-up-line"></i>

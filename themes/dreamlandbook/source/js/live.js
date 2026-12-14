@@ -754,14 +754,17 @@
     var line = document.createElement('p')
     line.className = 'home-greeting'
     line.textContent = greeting() + '，欢迎来到升卿'
-    hero.appendChild(line)
+    var dlSlot = hero.querySelector('.home-hero-dl')
+    if (dlSlot) hero.insertBefore(line, dlSlot)
+    else hero.appendChild(line)
 
     var actions = document.createElement('div')
     actions.className = 'home-quick'
     actions.innerHTML =
       '<button type="button" class="quick-btn" data-random><i class="ri-shuffle-line"></i>随便看看</button>' +
       '<button type="button" class="quick-btn" data-cmd-open><i class="ri-command-line"></i>快速跳转<kbd>⌘K</kbd></button>'
-    hero.appendChild(actions)
+    if (dlSlot) hero.insertBefore(actions, dlSlot)
+    else hero.appendChild(actions)
 
     actions.addEventListener('click', function (e) {
       if (e.target.closest('[data-cmd-open]')) { openPalette(); return }
