@@ -663,10 +663,15 @@
             + (lastGeo ? ' · ' + esc(lastGeo) : '')
             + (u.lastClient ? ' · ' + (u.lastClient === 'android' ? 'App' : '网页') : '')
           : '还没有登录记录';
+        var avStyle = u.avatar ? ' style="background-image:url(\'' + esc(u.avatar) + '\')"' : '';
+        var avText = u.avatar ? '' : esc((u.name || '?').slice(0, 1));
         return '<div class="adm-user">' +
-          '<div class="adm-user-main"><b>' + esc(u.name) + '</b>' +
-            (isAdmin ? '<span class="adm-pill">博主</span>' : '') +
-            '<span class="adm-user-mail">' + esc(u.email) + '</span></div>' +
+          '<div class="adm-user-head">' +
+            '<span class="sqc-av adm-user-av"' + avStyle + '>' + avText + '</span>' +
+            '<div class="adm-user-main"><b>' + esc(u.name) + '</b>' +
+              (isAdmin ? '<span class="adm-pill">博主</span>' : '') +
+              '<span class="adm-user-mail">' + esc(u.email) + '</span></div>' +
+          '</div>' +
           '<div class="adm-user-meta">' + regLine + '</div>' +
           '<div class="adm-user-meta">' + lastLine + '</div>' +
           '<div class="adm-user-meta">评论 ' + (u.comments || 0) + ' 条'
@@ -674,7 +679,7 @@
           '<div class="adm-user-tools">' +
             '<button type="button" class="sqc-ghost" data-uid="' + esc(u.uid) + '" data-email="' + esc(u.email) + '" data-role="' + (isAdmin ? 'admin' : 'user') + '">' +
               (isAdmin ? '取消博主' : '设为博主') + '</button>' +
-            (isAdmin ? '<button type="button" class="sqc-ghost" data-dm="' + esc(u.uid) + '" data-dmname="' + esc(u.name) + '">私信</button>' : '') +
+            (!isAdmin && u.uid ? '<button type="button" class="sqc-ghost" data-dm="' + esc(u.uid) + '" data-dmname="' + esc(u.name) + '">私信</button>' : '') +
           '</div>' +
         '</div>';
       }).join('');
