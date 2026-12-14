@@ -558,6 +558,10 @@ html.dark .sqc-name { color: #e08a7c; }
 
 .sqc-meta time { font-size: .72rem; color: rgba(130,130,130,.9); }
 
+.sqc-badge { display: inline-block; margin-left: .45rem; padding: .05rem .4rem; font-size: .68rem; line-height: 1.5; color: #fff; background: #a8402f; border-radius: 4px; vertical-align: 1px; }
+html.dark .sqc-badge { background: #b8533f; }
+.sqc-pinned { border-left: 2px solid #a8402f; }
+html.dark .sqc-pinned { border-left-color: #b8533f; }
 .sqc-body { font-size: .92rem; line-height: 1.75; color: #333; word-break: break-word; }
 html.dark .sqc-body { color: #ddd; }
 

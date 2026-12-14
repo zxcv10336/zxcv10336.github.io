@@ -220,9 +220,15 @@
           listEl.innerHTML = '<div class="sqc-tip">还没有评论，来坐第一排。</div>';
           return;
         }
-        listEl.innerHTML = items.map(function (it) {
-          return '<article class="sqc-item">' +
-            '<div class="sqc-meta"><span class="sqc-name">' + esc(it.name) + '</span><time>' + fmt(it.createdAt) + '</time></div>' +
+        var sorted = items.slice().sort(function (a, b) {
+          if (!!a.pinned !== !!b.pinned) return a.pinned ? -1 : 1;
+          return (b.createdAt || 0) - (a.createdAt || 0);
+        });
+        listEl.innerHTML = sorted.map(function (it) {
+          return '<article class="sqc-item' + (it.pinned ? ' sqc-pinned' : '') + '">' +
+            '<div class="sqc-meta"><span class="sqc-name">' + esc(it.name) + '</span>' +
+            (it.pinned ? '<span class="sqc-badge">置顶</span>' : '') +
+            '<time>' + fmt(it.createdAt) + '</time></div>' +
             '<div class="sqc-body">' + esc(it.content).replace(/\n/g, '<br>') + '</div>' +
           '</article>';
         }).join('');
