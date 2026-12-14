@@ -1232,6 +1232,25 @@
     })
   }
 
+  /* ---------------- 关于：回到博客首页第一屏（已在首屏就平滑回顶） ---------------- */
+  function registerBackTop() {
+    document.addEventListener('click', function (e) {
+      var a = e.target && e.target.closest ? e.target.closest('[data-top]') : null
+      if (!a) return
+      var home = location.pathname === '/' || location.pathname === '/index.html'
+      if (!home) return   // 别的页面交给正常跳转，落在首页首屏
+      e.preventDefault()
+      var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches
+      try {
+        window.scrollTo({ top: 0, behavior: reduce ? 'auto' : 'smooth' })
+      } catch (err) { window.scrollTo(0, 0) }
+      var hero = document.querySelector('.intro-cover, .hero, #intro-cover, .home-hero')
+      if (hero && hero.scrollIntoView) {
+        try { hero.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' }) } catch (err2) {}
+      }
+    })
+  }
+
   /* ---------------- 邮箱：手机走系统邮件 App，电脑走 QQ 邮箱网页 ---------------- */
   function registerMail() {
     document.addEventListener('click', function (e) {
@@ -1256,6 +1275,7 @@
     registerToolbar()
     registerHome()
     registerMail()
+    registerBackTop()
     registerFriends()
   }
 

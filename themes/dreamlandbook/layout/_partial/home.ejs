@@ -84,6 +84,7 @@
                     <% (intro.socials || []).forEach(function (s) { if (!s.url) return; %>
                         <a href="<%- s.url %>" title="<%= s.name %>"
                            <%- /^https?:/.test(s.url) ? 'target="_blank" rel="noopener"' : '' %>
+                           <%- s.url === '/' ? 'data-top="1"' : '' %>
                            <%- /^mailto:/i.test(s.url) ? 'data-mail="1"' : '' %>>
                             <i class="<%= s.icon %>"></i>
                         </a>

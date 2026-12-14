@@ -89,6 +89,9 @@ intro:
     - name: 邮箱
       url: mailto:1370773709@qq.com
       icon: ri-mail-fill
+    - name: 关于
+      url: /
+      icon: ri-user-3-line
 
 # 背景音乐（访客点播，音频走网易云外链，仅收录可播放的曲目）
 music:
