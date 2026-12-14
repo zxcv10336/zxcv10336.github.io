@@ -295,11 +295,12 @@
     post({ action: 'notices', token: token }).then(function (res) {
       if (!res || !res.ok) throw new Error((res && res.error) || 'failed');
       var d = res.data || {};
-      var items = d.items || [];
+      // 已读的不再留在列表里，接口万一返回了已读项也在这里滤掉
+      var items = (d.items || []).filter(function (n) { return !n.read; });
       msgCount.textContent = items.length
-        ? '共 ' + items.length + ' 条' + (d.unread ? ' · 未读 ' + d.unread + ' 条' : '')
-        : '还没有消息';
-      el('msg-read').hidden = !d.unread;
+        ? items.length + ' 条未读'
+        : '没有未读消息';
+      el('msg-read').hidden = !items.length;
       msgList.innerHTML = items.slice(0, 20).map(function (n) {
         var href = n.page ? esc(n.page) + (n.commentId ? '#c-' + esc(n.commentId) : '') : '#';
         return '<a class="adm-msg' + (n.read ? '' : ' is-new') + '" data-notice="' + esc(n.id) + '"'
@@ -316,8 +317,35 @@
     });
   }
 
+  // 全部标为已读：成功后立刻清空列表，失败给出明确提示，不再“点了没反应”
   el('msg-read').addEventListener('click', function () {
-    post({ action: 'readnotice', token: token }).then(function () { loadMsgs(); });
+    var btn = el('msg-read');
+    if (btn.disabled) return;
+    btn.disabled = true;
+    btn.textContent = '标记中…';
+    post({ action: 'readnotice', token: token }).then(function (res) {
+      if (!res || !res.ok) throw new Error((res && res.error) || 'failed');
+      msgList.innerHTML = '';
+      msgCount.textContent = '已全部标为已读';
+      btn.hidden = true;
+      btn.textContent = '全部标为已读';
+      btn.disabled = false;
+      loadMsgs();
+    }).catch(function (e) {
+      var code = (e && e.message) || 'failed';
+      btn.textContent = '全部标为已读';
+      btn.disabled = false;
+      if (code === 'forbidden' || code === 'session_expired' || code === 'no_token') {
+        askTip('登录状态失效', '标记已读需要博主账号，请重新登录后再试。');
+        token = '';
+        user = null;
+        try { localStorage.removeItem('sqc_user_token'); } catch (err) {}
+        paint();
+      } else {
+        msgCount.textContent = '标记失败：' + code;
+        askTip('标记失败', code);
+      }
+    });
   });
 
   // 点消息：新标签跳到那条评论，同时把这条提醒删掉（提醒只留一次）
@@ -326,12 +354,15 @@
     if (!a) return;
     var id = a.getAttribute('data-notice');
     if (!id) return;
-    post({ action: 'readnotice', token: token, id: id }).then(function () {
+    post({ action: 'readnotice', token: token, id: id }).then(function (res) {
+      if (!res || !res.ok) throw new Error((res && res.error) || 'failed');
       a.classList.remove('is-new');
       a.style.opacity = '0';
       a.style.transition = 'opacity .18s';
       setTimeout(loadMsgs, 200);
-    }).catch(function () {});
+    }).catch(function (e) {
+      askTip('标记失败', (e && e.message) || '稍后重试');
+    });
   });
 
   // ---------------- 私信 ----------------
