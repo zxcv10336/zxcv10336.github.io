@@ -2,8 +2,7 @@
   <section class="adm-card">
     <div class="adm-head">
       <div>
-        <h1 class="adm-title">后台</h1>
-        <p class="adm-sub">账号与评论一处管理。写作仍在 App 里进行。</p>
+        <h1 class="adm-title" id="adm-title">后台</h1>
       </div>
       <div class="adm-who" id="adm-who">
         <span id="adm-who-text">未登录</span>
@@ -30,8 +29,32 @@
       </div>
     </form>
 
-    <div class="adm-guest" id="adm-guest">
-      <p class="adm-note">游客只能看公开评论；置顶、删除仅博主账号可用。评论区不登录也能匿名发言。</p>
+    <div class="adm-profile" id="adm-profile" hidden>
+      <h2 class="adm-title-sm">个人信息</h2>
+      <div class="prf-head">
+        <div class="prf-avatar" id="prf-avatar"></div>
+        <div class="prf-pick">
+          <button type="button" class="sqc-ghost" id="prf-pick">更换头像</button>
+          <input type="file" id="prf-file" accept="image/*" hidden>
+        </div>
+      </div>
+      <div class="prf-form">
+        <label class="prf-label">昵称
+          <input class="sqc-input" id="prf-name" type="text" maxlength="20" placeholder="2–20 个字">
+        </label>
+        <label class="prf-label">邮箱
+          <input class="sqc-input" id="prf-mail" type="text" disabled>
+        </label>
+        <label class="prf-label">自我介绍
+          <textarea class="sqc-input prf-bio" id="prf-bio" rows="3" maxlength="200" placeholder="写点关于自己的话，最多 200 字"></textarea>
+        </label>
+      </div>
+      <div class="adm-msg" id="prf-msg"></div>
+      <div class="adm-form-foot">
+        <button type="button" class="sqc-submit" id="prf-save">保存</button>
+        <span class="prf-count" id="prf-count">0 / 200</span>
+      </div>
+      <p class="prf-meta" id="prf-meta"></p>
     </div>
 
     <div class="adm-panel" id="adm-panel" hidden>
@@ -63,14 +86,6 @@
     </div>
   </section>
 
-  <section class="adm-card adm-next">
-    <h2 class="adm-title-sm">后台分工</h2>
-    <ul class="adm-list-note">
-      <li><b>站点后台（本页）</b>：账号、评论审核与置顶，任何设备开浏览器都能用。</li>
-      <li><b>App 后台</b>：写文章、改稿、发布、主题与部署，评论管理同步走账号登录。</li>
-      <li><b>身份统一</b>：站点和 App 用同一个账号，博主角色由 <code>role=admin</code> 决定。</li>
-    </ul>
-  </section>
 </main>
 
 <script>
@@ -90,7 +105,11 @@
   var actions = el('adm-actions'), form = el('adm-form'), msg = el('adm-msg');
   var fName = el('adm-f-name'), fAccount = el('adm-f-account'), fPass = el('adm-f-pass'), fNew = el('adm-f-new');
   var submit = el('adm-submit'), cancel = el('adm-cancel');
-  var guest = el('adm-guest'), panel = el('adm-panel');
+  var panel = el('adm-panel');
+  var profile = el('adm-profile');
+  var prfName = el('prf-name'), prfMail = el('prf-mail'), prfBio = el('prf-bio'), prfMsg = el('prf-msg');
+  var prfAvatar = el('prf-avatar'), prfMeta = el('prf-meta'), prfCount = el('prf-count');
+  var pendingAvatar = null;
   var listEl = el('adm-list'), statusEl = el('adm-status'), filterEl = el('adm-filter');
 
   function esc(s) {
@@ -153,6 +172,98 @@
   }
   function isAdmin() { return !!(user && user.role === 'admin'); }
 
+  function paintProfile() {
+    if (!user) return;
+    prfName.value = user.name || '';
+    prfMail.value = user.email || '';
+    prfBio.value = user.bio || '';
+    prfCount.textContent = (user.bio || '').length + ' / 200';
+    var av = pendingAvatar != null ? pendingAvatar : (user.avatar || '');
+    if (av) {
+      prfAvatar.style.backgroundImage = 'url("' + av.replace(/"/g, '%22') + '")';
+      prfAvatar.textContent = '';
+    } else {
+      prfAvatar.style.backgroundImage = '';
+      prfAvatar.textContent = (user.name || '?').slice(0, 1);
+    }
+    var bits = ['注册 ' + fmt(user.createdAt)];
+    if (user.regIp) bits.push(user.regIp);
+    var regGeo = [user.regCountry, user.regRegion, user.regCity].filter(Boolean).join(' · ');
+    if (regGeo) bits.push(regGeo);
+    if (user.lastLoginAt) {
+      bits.push('最近登录 ' + fmt(user.lastLoginAt));
+      if (user.lastIp) bits.push(user.lastIp);
+      var lastGeo = [user.lastCountry, user.lastRegion, user.lastCity].filter(Boolean).join(' · ');
+      if (lastGeo) bits.push(lastGeo);
+    }
+    prfMeta.textContent = bits.join(' · ');
+  }
+
+  function refreshMe() {
+    if (!token) return Promise.resolve(user);
+    return post({ action: 'me', token: token }).then(function (res) {
+      if (res && res.ok && res.data && res.data.user) user = res.data.user;
+      return user;
+    }).catch(function () { return user; });
+  }
+
+  prfBio.addEventListener('input', function () {
+    prfCount.textContent = prfBio.value.length + ' / 200';
+  });
+
+  el('prf-pick').addEventListener('click', function () { el('prf-file').click(); });
+
+  el('prf-file').addEventListener('change', function () {
+    var f = el('prf-file').files && el('prf-file').files[0];
+    if (!f) return;
+    if (f.size > 8 * 1024 * 1024) { prfMsg.textContent = '图片太大了，换张小一点的。'; return; }
+    var reader = new FileReader();
+    reader.onload = function () {
+      var img = new Image();
+      img.onload = function () {
+        var size = 160;
+        var cv = document.createElement('canvas');
+        cv.width = size; cv.height = size;
+        var ctx = cv.getContext('2d');
+        var side = Math.min(img.width, img.height);
+        ctx.drawImage(img, (img.width - side) / 2, (img.height - side) / 2, side, side, 0, 0, size, size);
+        pendingAvatar = cv.toDataURL('image/jpeg', 0.82);
+        paintProfile();
+        prfMsg.textContent = '头像已选好，点保存生效。';
+      };
+      img.onerror = function () { prfMsg.textContent = '这张图读不出来，换一张试试。'; };
+      img.src = reader.result;
+    };
+    reader.readAsDataURL(f);
+  });
+
+  el('prf-save').addEventListener('click', function () {
+    var btn = this;
+    var name = prfName.value.trim();
+    var bio = prfBio.value.trim();
+    if (name.length < 2) { prfMsg.textContent = '昵称至少 2 个字。'; return; }
+    btn.disabled = true;
+    prfMsg.textContent = '保存中…';
+    var body = { action: 'profile', token: token, name: name, bio: bio };
+    if (pendingAvatar != null) body.avatar = pendingAvatar;
+    post(body).then(function (res) {
+      if (!res || !res.ok) {
+        var code = (res && res.error) || '';
+        throw new Error({
+          name_taken: '这个昵称已被占用。',
+          bad_name: '昵称至少 2 个字。',
+          avatar_too_large: '头像文件太大，换一张。'
+        }[code] || '保存失败，请重试。');
+      }
+      if (res.data && res.data.user) user = res.data.user;
+      pendingAvatar = null;
+      prfMsg.textContent = '已保存。';
+      paint();
+    }).catch(function (e) {
+      prfMsg.textContent = e.message;
+    }).then(function () { btn.disabled = false; });
+  });
+
   function paint() {
     if (user) {
       whoText.textContent = '已登录 · ' + user.name;
@@ -161,10 +272,11 @@
       el('adm-register').hidden = true;
       el('adm-pass').hidden = false;
       el('adm-logout').hidden = false;
-      guest.hidden = true;
+      profile.hidden = false;
       panel.hidden = !isAdmin();
+      el('adm-title').textContent = isAdmin() ? '后台' : '个人中心';
+      paintProfile();
       if (isAdmin()) loadAll();
-      else statusEl && (statusEl.textContent = '当前账号没有管理权限。');
     } else {
       whoText.textContent = '未登录';
       rolePill.hidden = true;
@@ -172,8 +284,9 @@
       el('adm-register').hidden = false;
       el('adm-pass').hidden = true;
       el('adm-logout').hidden = true;
-      guest.hidden = false;
+      profile.hidden = true;
       panel.hidden = true;
+      el('adm-title').textContent = '后台';
     }
   }
 
@@ -240,6 +353,7 @@
         try { localStorage.setItem(TOKEN_KEY, token); } catch (e) {}
         closeForm();
         paint();
+        refreshMe().then(paint);
         return;
       }
       var code = (res && res.error) || '';
@@ -470,9 +584,12 @@
     post({ action: 'me', token: token }).then(function (res) {
       if (res && res.ok && res.data && res.data.user) {
         user = res.data.user;
+      } else if (!(res && res.error === 'session_expired')) {
+        user = user || null;
       } else {
         token = '';
         try { localStorage.removeItem(TOKEN_KEY); } catch (e) {}
+        user = null;
       }
       paint();
     }).catch(function () { paint(); });

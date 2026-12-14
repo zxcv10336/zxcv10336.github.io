@@ -977,3 +977,21 @@ html.dark .adm-user { background: rgba(255,255,255,.04); border-color: rgba(255,
 html.dark .adm-user-main b { color: #e08a7c; }
 .adm-user-mail { font-size: .7rem; color: rgba(130,120,112,.95); }
 .adm-user-meta { font-size: .7rem; color: rgba(130,120,112,.95); line-height: 1.6; word-break: break-word; }
+
+/* 个人信息 */
+.adm-profile { margin-top: 1.2rem; padding-top: 1rem; border-top: 1px dashed rgba(168,64,47,.18); }
+.prf-head { display: flex; align-items: center; gap: .9rem; margin: .7rem 0 .2rem; }
+.prf-avatar {
+  width: 3.9rem; height: 3.9rem; border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 1.4rem; color: #fff; background-color: #9e3b2e;
+  background-size: cover; background-position: center;
+  border: 2px solid rgba(168,64,47,.25);
+}
+.prf-pick { display: flex; flex-direction: column; gap: .35rem; }
+.prf-form { display: flex; flex-direction: column; gap: .55rem; margin-top: .85rem; max-width: 24rem; }
+.prf-label { display: flex; flex-direction: column; gap: .28rem; font-size: .78rem; color: rgba(120,110,100,.95); }
+.prf-bio { resize: vertical; min-height: 4.4rem; line-height: 1.7; }
+.prf-count { font-size: .72rem; color: rgba(130,120,112,.95); }
+.prf-meta { margin: .8rem 0 0; font-size: .7rem; color: rgba(140,130,120,.95); line-height: 1.7; word-break: break-word; }
+html.dark .prf-label { color: rgba(200,190,182,.9); }
