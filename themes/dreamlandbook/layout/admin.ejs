@@ -404,7 +404,10 @@
       img.src = url;
       img.alt = btn.getAttribute('data-name') || '图片';
       img.addEventListener('click', function () { window.open(url, '_blank'); });
-      if (btn.parentNode) btn.parentNode.replaceChild(img, btn);
+      img.title = '点开看大图';
+      var holder = btn.parentNode;
+      if (holder && holder.classList) holder.classList.add('is-img');
+      if (holder) holder.replaceChild(img, btn);
     }).catch(function () { btn.classList.remove('is-loading'); });
   }
   function b64ToBlob(b64, mime) {

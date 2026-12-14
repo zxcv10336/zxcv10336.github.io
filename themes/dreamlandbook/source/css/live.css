@@ -1143,7 +1143,8 @@ html.dark .nav-item:hover { background: rgba(255,255,255,.09); }
   border: 0; background: none; color: inherit !important; font: inherit; cursor: pointer; padding: .1rem .2rem;
 }
 .dm-file-btn i { font-style: normal; font-size: .66rem; opacity: .7; }
-.dm-img { display: block; max-width: min(15rem, 62vw); border-radius: .5rem; }
+.dm-bub.is-img { background: none !important; border: 0 !important; padding: 0 !important; }
+.dm-img { display: block; max-width: min(15rem, 62vw); border-radius: .5rem; cursor: zoom-in; }
 .dm-text { flex: 1; resize: vertical; min-height: 2.4rem; }
 .dm-empty { margin: .8rem auto; font-size: .74rem; color: rgba(130,120,112,.9); text-align: center; }
 html.dark .dm-side, html.dark .dm-main { background: rgba(255,255,255,.04); border-color: rgba(255,255,255,.1); }
