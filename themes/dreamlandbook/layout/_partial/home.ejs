@@ -8,7 +8,7 @@
         <p class="intro-bio"><%= intro.bio %></p>
         <% if (intro.note) { %><p class="intro-note"><%= intro.note %></p><% } %>
         <ul class="intro-socials">
-            <% (intro.socials || []).forEach(function (s) { if (!s.url) return; %>
+            <% (intro.socials || []).forEach(function (s) { if (!s.url || s.url === '/') return; %>
             <li>
                 <a href="<%- s.url %>"<%- /^https?:/.test(s.url) ? ' target="_blank" rel="noopener"' : '' %><%- /^mailto:/i.test(s.url) ? ' data-mail="1"' : '' %> data-social>
                     <i class="<%= s.icon %>"></i><span><%= s.name %></span>
