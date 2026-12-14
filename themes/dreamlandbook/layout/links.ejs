@@ -4,9 +4,7 @@ var friends = (site.data.friends || []).slice();
 var total = friends.length;
 var cycle = friends.map(function (f) { return { name: f.name, link: f.link, avatar: f.avatar, desc: f.desc }; });
 cycle.push({ apply: true });
-var friendOnly = cycle.filter(function (x) { return !x.apply; });
-// 第二行只放朋友、不放“申请”卡，免得 CTA 满屏重复
-var rows = [cycle, friendOnly.length > 1 ? friendOnly : cycle];
+var rows = [cycle, cycle];
 var repsOf = function (n) { return Math.max(1, Math.ceil(70 / (n * 19))); };
 var dur = Math.max(34, cycle.length * 8);
 %>
