@@ -35,17 +35,21 @@ public final class UpdateManager {
     private static final String LATEST_API = "https://api.github.com/repos/"
             + BuildConfig.UPDATE_OWNER + "/" + BuildConfig.UPDATE_REPO + "/releases/latest";
     private static final String UA = "BlogManager-Android";
-    // 8 条连接比 4 条更快吃满带宽，分段太小反而多付握手成本，所以下限抬到 1 MB
-    private static final int THREADS = 8;
+    // 12 条连接比 8 条更能吃满弱网带宽，分段太小反而多付握手成本，所以下限抬到 1 MB
+    private static final int THREADS = 12;
     private static final long MIN_PARALLEL_SIZE = 1024 * 1024L;
     private static final int BUFFER = 128 * 1024;
-    // 直连不行就走镜像，镜像前缀直接拼在 GitHub 下载地址前面
-    private static final String[] MIRRORS = {
-            "",
+    // 站点自托管的同一份安装包，路径固定；国内比 GitHub 直链快一个数量级
+    private static final String SITE_APK_PATH = "/downloads/BlogManager-latest.apk";
+    // GitHub Release 资产的公共加速前缀
+    private static final String[] PROXIES = {
             "https://ghfast.top/",
             "https://gh-proxy.com/",
             "https://ghproxy.net/"
     };
+    // 测速只看开头 900ms，够分清快慢又不拖时间
+    private static final int PROBE_BYTES = 256 * 1024;
+    private static final long PROBE_WINDOW = 900;
 
     private static final Handler MAIN = new Handler(Looper.getMainLooper());
 
@@ -181,16 +185,102 @@ public final class UpdateManager {
         });
     }
 
+    /** 一个候选下载源；站点镜像可能还是旧文件，要拿大小核对。 */
+    private static final class Source {
+        final String label;
+        final String url;
+        final boolean checkSize;
+
+        Source(String label, String url, boolean checkSize) {
+            this.label = label;
+            this.url = url;
+            this.checkSize = checkSize;
+        }
+    }
+
+    private static final class Probe {
+        long speed;   // 字节/秒，-1 表示连不上
+        long total;   // 服务器报出的文件总长，-1 表示未知
+    }
+
+    private static List<Source> sources(Info info) {
+        List<Source> list = new ArrayList<>();
+        String owner = BuildConfig.UPDATE_OWNER;
+        String repo = BuildConfig.UPDATE_REPO;
+        boolean onPages = repo.endsWith(".github.io");
+        if (onPages) {
+            String base = BuildConfig.DEFAULT_SITE == null ? "" : BuildConfig.DEFAULT_SITE.trim();
+            while (base.endsWith("/")) base = base.substring(0, base.length() - 1);
+            if (base.isEmpty()) base = "https://" + owner + ".github.io";
+            list.add(new Source("站点", base + SITE_APK_PATH, true));
+            String cdn = "/gh/" + owner + "/" + repo + "@main/source/downloads" + "/BlogManager-latest.apk";
+            list.add(new Source("jsDelivr", "https://cdn.jsdelivr.net" + cdn, true));
+            list.add(new Source("jsDelivr", "https://fastly.jsdelivr.net" + cdn, true));
+        }
+        list.add(new Source("GitHub", info.url, false));
+        for (String p : PROXIES) {
+            String host = p.replace("https://", "").replace("/", "");
+            list.add(new Source(host, p + info.url, false));
+        }
+        return list;
+    }
+
     /**
-     * 多线程 Range 分段下载，8 条连接并发写同一文件的不同区段；
-     * 直连不行自动换镜像，服务器不支持 Range 时回退单连接。
+     * 先并行给每条线路测一下开头速度（站点镜像顺带核对文件长度，对不上就是还没同步到新版，直接弃用），
+     * 再按快慢排序逐个试。弱网下 GitHub 直链常常只有几十 KB/s，而站点同域镜像能跑满带宽。
      */
     public static void download(Context ctx, Info info, Progress progress, Done done) {
         final Context app = ctx.getApplicationContext();
         new Thread(() -> {
+            final OkHttpClient http = Net.downloadClient(app);
+            List<Source> all = sources(info);
+            List<Probe> probes = new ArrayList<>();
+            for (int i = 0; i < all.size(); i++) probes.add(null);
+            List<Thread> ts = new ArrayList<>();
+            for (int i = 0; i < all.size(); i++) {
+                final int idx = i;
+                final Source src = all.get(i);
+                Thread t = new Thread(() -> {
+                    Probe pr = probe(http, src.url);
+                    if (src.checkSize && info.size > 0 && pr.speed > 0
+                            && pr.total > 0 && pr.total != info.size) {
+                        pr.speed = -1; // 镜像上的还是旧包
+                    }
+                    probes.set(idx, pr);
+                }, "probe-" + i);
+                ts.add(t);
+                t.start();
+            }
+            for (Thread t : ts) {
+                try {
+                    t.join();
+                } catch (InterruptedException ignored) {
+                }
+            }
+
+            List<Source> ranked = new ArrayList<>();
+            List<Long> rankedSpeed = new ArrayList<>();
+            for (int i = 0; i < all.size(); i++) {
+                Probe pr = probes.get(i);
+                if (pr == null || pr.speed <= 0) continue;
+                int at = ranked.size();
+                for (int j = 0; j < ranked.size(); j++) {
+                    if (pr.speed > rankedSpeed.get(j)) {
+                        at = j;
+                        break;
+                    }
+                }
+                ranked.add(at, all.get(i));
+                rankedSpeed.add(at, pr.speed);
+            }
+            if (ranked.isEmpty()) {
+                MAIN.post(() -> done.onError("所有线路都连不上，检查一下网络"));
+                return;
+            }
+
             Exception last = null;
-            for (String mirror : MIRRORS) {
-                String url = mirror.isEmpty() ? info.url : mirror + info.url;
+            for (Source src : ranked) {
+                String url = src.url;
                 try {
                     File dir = new File(app.getCacheDir(), "updates");
                     if (!dir.exists()) dir.mkdirs();
@@ -199,7 +289,6 @@ public final class UpdateManager {
                             + info.version + "-" + System.currentTimeMillis() + ".apk");
 
                     long total = info.size;
-                    OkHttpClient http = Net.downloadClient(app);
                     boolean ok = false;
                     if (total >= MIN_PARALLEL_SIZE) {
                         ok = parallelDownload(http, url, out, total, progress);
@@ -223,6 +312,49 @@ public final class UpdateManager {
             MAIN.post(() -> done.onError(
                     fe == null || fe.getMessage() == null ? "下载失败" : fe.getMessage()));
         }, "update-download").start();
+    }
+
+    private static Probe probe(OkHttpClient http, String url) {
+        Probe pr = new Probe();
+        pr.speed = -1;
+        pr.total = -1;
+        long t0 = System.currentTimeMillis();
+        try {
+            Request req = new Request.Builder()
+                    .url(url)
+                    .header("User-Agent", UA)
+                    .header("Accept-Encoding", "identity")
+                    .header("Range", "bytes=0-" + (PROBE_BYTES - 1))
+                    .build();
+            Response r = http.newCall(req).execute();
+            try {
+                if (!r.isSuccessful() || r.body() == null) return pr;
+                String cr = r.header("Content-Range");
+                if (cr != null) {
+                    int slash = cr.lastIndexOf('/');
+                    if (slash > 0) {
+                        try {
+                            pr.total = Long.parseLong(cr.substring(slash + 1).trim());
+                        } catch (NumberFormatException ignored) {
+                        }
+                    }
+                }
+                InputStream in = r.body().byteStream();
+                byte[] buf = new byte[64 * 1024];
+                long got = 0;
+                int len;
+                while (got < PROBE_BYTES && (len = in.read(buf)) != -1) {
+                    got += len;
+                    if (System.currentTimeMillis() - t0 > PROBE_WINDOW) break;
+                }
+                if (got <= 0) return pr;
+                pr.speed = got * 1000L / Math.max(1, System.currentTimeMillis() - t0);
+            } finally {
+                r.close();
+            }
+        } catch (Exception ignored) {
+        }
+        return pr;
     }
 
     private static boolean parallelDownload(OkHttpClient http, String url, File out, long total, Progress progress)

@@ -34,7 +34,7 @@ public final class UpdateDialog {
         String sizeText = info.size > 0
                 ? String.format(Locale.CHINA, "%.1f MB", info.size / 1048576.0)
                 : "大小未知";
-        status.setText("安装包 " + sizeText + " · 八线程并行 · 多线路自动切换");
+        status.setText("安装包 " + sizeText + " · 十二线程并行 · 自动选最快线路");
         bar.setVisibility(View.GONE);
 
         AlertDialog dialog = new MaterialAlertDialogBuilder(activity)
