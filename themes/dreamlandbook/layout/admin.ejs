@@ -430,22 +430,57 @@
     if (!t || t.length > 12) return false;
     try { return /^(?:\p{Extended_Pictographic}|\u200d|\ufe0f|\s)+$/u.test(t); } catch (e) { return false; }
   }
+  function dmExt(name) {
+    var m = /\.([a-z0-9]{1,6})$/i.exec(String(name || ''));
+    return m ? m[1].toLowerCase() : '';
+  }
+  /** 文件类型的图标：文档 / 图片 / 视频 / 音频 / 压缩包 / 表格，都用同一条线描 */
+  function dmFileIcon(ext) {
+    var head = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">';
+    if (['png', 'jpg', 'jpeg', 'gif', 'webp', 'bmp', 'heic'].indexOf(ext) >= 0) {
+      return head + '<rect x="3.5" y="5" width="17" height="14" rx="2.2"/><circle cx="9" cy="10.5" r="1.6"/><path d="M5.5 17l4.2-4.2 2.6 2.6 2.4-2.4L20 17"/></svg>';
+    }
+    if (['mp4', 'mov', 'mkv', 'avi', 'webm', 'm4v'].indexOf(ext) >= 0) {
+      return head + '<rect x="3.5" y="5.5" width="17" height="13" rx="2.2"/><path d="M10.4 9.2l4.6 2.8-4.6 2.8z" fill="currentColor" stroke="none"/></svg>';
+    }
+    if (['mp3', 'wav', 'm4a', 'flac', 'ogg', 'aac'].indexOf(ext) >= 0) {
+      return head + '<path d="M9 17.5V7l8-1.6v10.4"/><circle cx="6.8" cy="17.6" r="2.4"/><circle cx="14.8" cy="15.8" r="2.4"/></svg>';
+    }
+    if (['zip', 'rar', '7z', 'tar', 'gz'].indexOf(ext) >= 0) {
+      return head + '<path d="M12 3.5l7 3.2v10.6l-7 3.2-7-3.2V6.7z"/><path d="M12 3.5v17"/></svg>';
+    }
+    if (['xls', 'xlsx', 'csv'].indexOf(ext) >= 0) {
+      return head + '<rect x="3.5" y="4.5" width="17" height="15" rx="2"/><path d="M3.5 9.5h17M3.5 14.5h17M9.5 4.5v15M15 4.5v15"/></svg>';
+    }
+    if (['ppt', 'pptx', 'key'].indexOf(ext) >= 0) {
+      return head + '<rect x="3.5" y="4" width="17" height="12.5" rx="2"/><path d="M12 16.5V21M8 21h8"/></svg>';
+    }
+    return head + '<path d="M13.5 3.5H7a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V9z"/><path d="M13.5 3.5V9H19"/><path d="M8.8 13h6.4M8.8 16.4h6.4"/></svg>';
+  }
   function dmBubble(m) {
     var kind = m.kind || 'text';
     if (kind === 'location') {
       var lat = Number(m.lat) || 0, lng = Number(m.lng) || 0;
-      var label = m.place || m.content || '我的位置';
-      return '<div class="dm-bub is-loc"><a href="https://www.openstreetmap.org/?mlat=' + lat +
-        '&mlon=' + lng + '#map=16/' + lat + '/' + lng + '" target="_blank" rel="noopener noreferrer">📍 ' +
-        esc(label) + '</a></div>';
+      var place = m.place || m.content || '我的位置';
+      var mapUrl = 'https://www.openstreetmap.org/?mlat=' + lat + '&mlon=' + lng + '#map=16/' + lat + '/' + lng;
+      return '<a class="dm-card is-loc" href="' + mapUrl + '" target="_blank" rel="noopener noreferrer">' +
+        '<span class="dm-card-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">' +
+          '<path d="M12 21s7-6.1 7-11a7 7 0 1 0-14 0c0 4.9 7 11 7 11z"/><circle cx="12" cy="10" r="2.6"/></svg></span>' +
+        '<span class="dm-card-main"><b>' + esc(place) + '</b><i>点开看地图</i></span>' +
+      '</a>';
     }
-    if (kind === 'image' || kind === 'file') {
-      var name = m.fileName || (kind === 'image' ? '图片' : '文件');
-      return '<div class="dm-bub is-file"><button type="button" class="dm-file-btn" data-file="' + esc(m.fileId || '') +
-        '" data-kind="' + esc(kind) + '" data-name="' + esc(name) + '">' +
-        (kind === 'image' ? '🖼 ' : '📎 ') + esc(name) +
-        (m.fileSize ? ' · ' + fmtSize(m.fileSize) : '') +
-        '<i>点开</i></button></div>';
+    if (kind === 'image') {
+      return '<div class="dm-bub is-img"><img class="dm-img is-loading" data-file="' + esc(m.fileId || '') +
+        '" alt="' + esc(m.fileName || '图片') + '"></div>';
+    }
+    if (kind === 'file') {
+      var name = m.fileName || '文件';
+      return '<button type="button" class="dm-card is-file" data-file="' + esc(m.fileId || '') +
+        '" data-kind="file" data-name="' + esc(name) + '">' +
+        '<span class="dm-card-ic">' + dmFileIcon(dmExt(name)) + '</span>' +
+        '<span class="dm-card-main"><b>' + esc(name) + '</b><i>' +
+          (m.fileSize ? fmtSize(m.fileSize) + ' · ' : '') + '点击下载</i></span>' +
+      '</button>';
     }
     var text = esc(m.content).replace(/\n/g, '<br>');
     return '<div class="dm-bub' + (dmEmojiOnly(m.content) ? ' is-emoji' : '') + '">' + text + '</div>';
@@ -464,27 +499,56 @@
     dmLog.scrollTop = dmLog.scrollHeight;
     dmLoadImages();
   }
-  /** 图片消息直接拉成缩略图，不让人先点一下才知道是图 */
+  /** 图片消息直接显示缩略图，点开进灯箱看大图（不再新开标签页，手机上也不被拦） */
   function dmLoadImages() {
-    var btns = Array.prototype.slice.call(dmLog.querySelectorAll('.dm-file-btn[data-kind="image"]')).slice(0, 8);
-    btns.forEach(function (btn) { dmLoadImage(btn); });
+    Array.prototype.slice.call(dmLog.querySelectorAll('img.dm-img[data-file]')).forEach(function (img) {
+      dmLoadImage(img);
+    });
   }
-  function dmLoadImage(btn) {
-    var id = btn.getAttribute('data-file');
-    if (!id) return;
-    btn.classList.add('is-loading');
+  function dmLoadImage(img) {
+    if (!img || img.getAttribute('data-busy')) return;
+    var id = img.getAttribute('data-file');
+    if (!id) {
+      img.classList.remove('is-loading');
+      img.alt = '图片没有存下来';
+      return;
+    }
+    img.setAttribute('data-busy', '1');
+    img.classList.add('is-loading');
     fetchDmFile(id).then(function (blob) {
       var url = URL.createObjectURL(blob);
-      var img = document.createElement('img');
-      img.className = 'dm-img';
       img.src = url;
-      img.alt = btn.getAttribute('data-name') || '图片';
-      img.addEventListener('click', function () { window.open(url, '_blank'); });
+      img.classList.remove('is-loading');
       img.title = '点开看大图';
-      var holder = btn.parentNode;
-      if (holder && holder.classList) holder.classList.add('is-img');
-      if (holder) holder.replaceChild(img, btn);
-    }).catch(function () { btn.classList.remove('is-loading'); });
+      img.addEventListener('click', function (e) {
+        e.preventDefault();
+        dmLightbox(url);
+      });
+    }).catch(function () {
+      img.classList.remove('is-loading');
+      img.setAttribute('data-busy', '');
+      var holder = img.parentNode;
+      if (!holder) return;
+      holder.innerHTML = '<button type="button" class="dm-card is-fail" data-file="' + id + '">' +
+        '<span class="dm-card-ic">' + dmFileIcon('png') + '</span>' +
+        '<span class="dm-card-main"><b>图片没加载出来</b><i>点一下重试</i></span></button>';
+    });
+  }
+  /** 灯箱：全屏黑底看图，再点一下关掉 */
+  function dmLightbox(url) {
+    var box = document.createElement('div');
+    box.className = 'dm-lightbox';
+    var pic = document.createElement('img');
+    pic.src = url;
+    var tip = document.createElement('span');
+    tip.className = 'dm-lightbox-tip';
+    tip.textContent = '点一下关闭';
+    box.appendChild(pic);
+    box.appendChild(tip);
+    box.addEventListener('click', function () {
+      box.remove();
+    });
+    document.body.appendChild(box);
   }
   function b64ToBlob(b64, mime) {
     var clean64 = String(b64 || '').replace(/\s/g, '');
@@ -744,34 +808,46 @@
     if (f) sendFile(f);
   });
   dmLog.addEventListener('click', function (e) {
-    var btn = e.target.closest ? e.target.closest('.dm-file-btn') : null;
+    var t = e.target;
+    if (!t || !t.closest) return;
+    // 图片没加载出来时点一下重试
+    var fail = t.closest('.dm-card.is-fail');
+    if (fail) {
+      var fid2 = fail.getAttribute('data-file');
+      var wrap = fail.parentNode;
+      var img2 = document.createElement('img');
+      img2.className = 'dm-img is-loading';
+      img2.setAttribute('data-file', fid2 || '');
+      img2.alt = '图片';
+      if (wrap) {
+        wrap.innerHTML = '';
+        wrap.appendChild(img2);
+        dmLoadImage(img2);
+      }
+      return;
+    }
+    var btn = t.closest('.dm-file-btn, .dm-card.is-file');
     if (!btn) return;
     var id = btn.getAttribute('data-file');
     var kind = btn.getAttribute('data-kind');
     var name = btn.getAttribute('data-name') || 'file';
     if (!id) { dmTip('这条附件没存下来'); return; }
     var old = btn.innerHTML;
-    btn.disabled = true; btn.innerHTML = '读取中…';
+    btn.disabled = true;
+    btn.innerHTML = '<span class="dm-card-main"><b>读取中…</b><i>稍等一下</i></span>';
     fetchDmFile(id).then(function (blob) {
-      if (kind === 'image') {
-        var url = URL.createObjectURL(blob);
-        var img = document.createElement('img');
-        img.className = 'dm-img';
-        img.src = url;
-        img.alt = name;
-        btn.parentNode.replaceChild(img, btn);
-        return;
-      }
       var a = document.createElement('a');
       a.href = URL.createObjectURL(blob);
       a.download = name;
       document.body.appendChild(a);
       a.click();
-      setTimeout(function () { a.remove(); }, 1000);
-      btn.disabled = false; btn.innerHTML = old;
+      setTimeout(function () { a.remove(); }, 1500);
+      btn.disabled = false;
+      btn.innerHTML = old;
     }).catch(function () {
-      btn.disabled = false; btn.innerHTML = old;
-      dmTip('读取附件失败');
+      btn.disabled = false;
+      btn.innerHTML = old;
+      dmTip('读取附件失败，稍后重试');
     });
   });
 
