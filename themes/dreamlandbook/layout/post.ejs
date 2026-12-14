@@ -284,8 +284,17 @@
         } catch (e) {}
         var providers = [
           function () {
-            return fetchJson('https://ip.useragentinfo.com/json').then(function (j) {
-              return { ip: j.ip || '', city: j.city || '', region: j.province || '', country: j.country || '', geoSource: 'useragentinfo' };
+            return fetchJson('https://myip.ipip.net/json').then(function (j) {
+              var d = (j && j.data) || {};
+              var loc = d.location || [];
+              return { ip: d.ip || '', country: loc[0] || '', region: loc[1] || '', city: loc[2] || '', geoSource: 'ipip' };
+            });
+          },
+          function () {
+            return fetchJson('https://api.vore.top/api/IPdata').then(function (j) {
+              var d = j.ipdata || {};
+              var info = j.ipinfo || {};
+              return { ip: d.ip || info.text || '', city: d.info2 || '', region: d.info1 || '', country: d.info3 || '中国', geoSource: 'vore' };
             });
           },
           function () {
@@ -294,14 +303,9 @@
             });
           },
           function () {
-            return fetchJson('https://api.vore.top/api/IPdata').then(function (j) {
+            return fetchJson('https://ip.useragentinfo.com/json').then(function (j) {
               var d = j.ipdata || {};
-              return { ip: d.ip || '', city: d.info2 || '', region: d.info1 || '', country: d.info3 || '中国', geoSource: 'vore' };
-            });
-          },
-          function () {
-            return fetchJson('https://api.ipify.org?format=json').then(function (j) {
-              return { ip: j.ip || '', city: '', region: '', country: '', geoSource: 'ipify' };
+              return { ip: j.ip || d.ip || '', city: j.city || d.info2 || '', region: j.province || d.info1 || '', country: j.country || d.info3 || '', geoSource: 'useragentinfo' };
             });
           }
         ];
