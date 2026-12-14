@@ -272,13 +272,15 @@
         : '还没有消息';
       el('msg-read').hidden = !d.unread;
       msgList.innerHTML = items.slice(0, 20).map(function (n) {
-        return '<article class="adm-msg' + (n.read ? '' : ' is-new') + '">' +
+        var href = n.page ? esc(n.page) + (n.commentId ? '#c-' + esc(n.commentId) : '') : '#';
+        return '<a class="adm-msg' + (n.read ? '' : ' is-new') + '" data-notice="' + esc(n.id) + '"'
+          + ' href="' + href + '" target="_blank" rel="noopener" title="点开跳到这条评论">' +
           '<div class="adm-msg-head"><b>' + esc(n.fromName) + '</b>' +
             '<span class="adm-mini">' + (n.kind === 'reply' ? '回复了你' : '评论了文章') + '</span>' +
             '<time>' + fmt(n.createdAt) + '</time></div>' +
           '<div class="adm-msg-body">' + esc(n.excerpt) + '</div>' +
-          '<a class="adm-item-page" href="' + esc(n.page) + '" target="_blank" rel="noopener">' + esc(n.page) + '</a>' +
-        '</article>';
+          '<div class="adm-item-page">' + esc(n.page) + '</div>' +
+        '</a>';
       }).join('');
     }).catch(function () {
       msgCount.textContent = '消息读取失败，稍后重试';
@@ -287,6 +289,20 @@
 
   el('msg-read').addEventListener('click', function () {
     post({ action: 'readnotice', token: token }).then(function () { loadMsgs(); });
+  });
+
+  // 点消息：新标签跳到那条评论，同时把这条提醒删掉（提醒只留一次）
+  msgList.addEventListener('click', function (e) {
+    var a = e.target.closest ? e.target.closest('[data-notice]') : null;
+    if (!a) return;
+    var id = a.getAttribute('data-notice');
+    if (!id) return;
+    post({ action: 'readnotice', token: token, id: id }).then(function () {
+      a.classList.remove('is-new');
+      a.style.opacity = '0';
+      a.style.transition = 'opacity .18s';
+      setTimeout(loadMsgs, 200);
+    }).catch(function () {});
   });
 
   // ---------------- 私信 ----------------

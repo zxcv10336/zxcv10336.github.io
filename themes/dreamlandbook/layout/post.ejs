@@ -645,13 +645,25 @@
         listEl.innerHTML = tops.map(function (it) {
           var children = (kids[it.id] || []).sort(function (a, b) { return (a.createdAt || 0) - (b.createdAt || 0); });
           var childHtml = children.map(function (c) {
-            return '<article class="sqc-item sqc-child" data-id="' + esc(c.id) + '">' + bodyOf(c, true) + toolsOf(c) + '</article>';
+            return '<article class="sqc-item sqc-child" id="c-' + esc(c.id) + '" data-id="' + esc(c.id) + '">' + bodyOf(c, true) + toolsOf(c) + '</article>';
           }).join('');
-          return '<article class="sqc-item' + (it.pinned ? ' sqc-pinned' : '') + '" data-id="' + esc(it.id) + '">' +
+          return '<article class="sqc-item' + (it.pinned ? ' sqc-pinned' : '') + '" id="c-' + esc(it.id) + '" data-id="' + esc(it.id) + '">' +
             bodyOf(it, false) + toolsOf(it) + childHtml +
           '</article>';
         }).join('');
+        jumpToHash();
       }
+      // 从后台"消息"点进来时地址带 #c-<评论id>，滚到那条并短暂高亮
+      function jumpToHash() {
+        var m = /^#c-(.+)$/.exec(location.hash || '');
+        if (!m) return;
+        var node = document.getElementById('c-' + m[1]);
+        if (!node) return;
+        try { node.scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch (e) { node.scrollIntoView(); }
+        node.classList.add('is-jump');
+        setTimeout(function () { node.classList.remove('is-jump'); }, 2600);
+      }
+      window.addEventListener('hashchange', jumpToHash);
       // ---------- 读者名片 ----------
       function daysSince(t) {
         if (!t) return 0;
