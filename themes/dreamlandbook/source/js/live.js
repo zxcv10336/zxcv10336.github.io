@@ -1195,7 +1195,8 @@
       if (!list.length) {
         band.innerHTML = '<div class="sqc-empty">'
           + '<p class="sqc-empty-title">这里还空着</p>'
-          + '<p class="sqc-empty-desc">在后台「友链管理」里贴一个网址，站点信息会自动补全并出现在这里。</p>'
+          + '<p class="sqc-empty-desc">在后台或 App 的「友链管理」里贴一个网址，标题、简介和图标会自动补全。</p>'
+          + APPLY
           + '</div>'
         return
       }

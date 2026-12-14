@@ -1391,6 +1391,7 @@ html.dark .adm-pill-danger { color: #e08a7c; border-color: rgba(224,138,124,.6);
 }
 .sqc-empty-title { margin: 0 0 .5rem; font-size: .96rem; font-weight: 600; color: #4a4038; }
 .sqc-empty-desc { margin: 0; font-size: .78rem; line-height: 1.7; color: rgba(95, 86, 78, .8); }
+.sqc-empty .sqc-lcard { margin: .9rem auto 0; max-width: 18rem; }
 .sqc-empty-desc code { font-size: .74rem; padding: .08rem .3rem; border-radius: 5px; background: rgba(120, 96, 72, .1); }
 
 /* 手机端：友链改成可横滑吸附的卡片，标签自动换行铺满，点着更稳 */
