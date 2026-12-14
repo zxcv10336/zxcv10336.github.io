@@ -17,19 +17,45 @@ how to add a tag page:
 <% if(is_tag()){ %>
     <%- partial('_partial/archive', { pagination: config.tag, index: true, title: page.tag }) %>
 <% } else { %>
-    <section class="sqc-wall-wrap">
-        <header class="sqc-wall-head">
-            <h1 id="article-title" class="heti--serif sqc-wall-title"><%= _p('tags.title') %></h1>
-            <p class="sqc-wall-desc">一共 <%= site.tags.length %> 个标签，点一下就能翻到对应的文章</p>
-        </header>
-        <div class="sqc-wall" id="sqc-tagwall">
-            <% site.tags.sort('length', -1).forEach(function (tag, i) { %>
-            <a class="sqc-tcard" href="<%- url_for(tag.path) %>" style="--i:<%= i %>">
-                <span class="sqc-thash">#</span>
-                <span class="sqc-tname"><%- tag.name %></span>
-                <span class="sqc-tcount"><%= tag.length %></span>
-            </a>
-            <% }) %>
+    <section class="sqc-band-wrap">
+    <header class="sqc-wall-head">
+        <h1 id="article-title" class="heti--serif sqc-wall-title"><%= _p('tags.title') %></h1>
+        <p class="sqc-wall-desc">一共 <%= site.tags.length %> 个标签，点一下就能翻到对应的文章</p>
+    </header>
+
+    <%
+    var allTags = site.tags.sort('length', -1).toArray();
+    var rowCount = Math.max(1, Math.min(5, Math.ceil(allTags.length / 6)));
+    var perRow = Math.max(1, Math.ceil(allTags.length / rowCount));
+    %>
+
+    <% if (!allTags.length) { %>
+    <p class="sqc-band-empty">还没有标签。</p>
+    <% } else { %>
+    <div class="sqc-band" id="sqc-tagband">
+        <% for (var r = 0; r < rowCount; r++) {
+             var chunk = allTags.slice(r * perRow, (r + 1) * perRow);
+             if (!chunk.length) continue;
+             var reps = Math.max(1, Math.ceil(14 / chunk.length));
+             var dur = Math.max(20, Math.round(chunk.length * reps * 1.8));
+        %>
+        <div class="sqc-band-row">
+            <div class="sqc-band-in" style="--dur:<%= dur %>s; --dir:<%= r % 2 === 0 ? 'normal' : 'reverse' %>">
+                <% [0, 1].forEach(function (copy) { %>
+                <div class="sqc-band-set"<%- copy ? ' aria-hidden="true"' : '' %>>
+                    <% for (var k = 0; k < reps; k++) { chunk.forEach(function (tag) { %>
+                    <a class="sqc-tcard" href="<%- url_for(tag.path) %>">
+                        <span class="sqc-thash">#</span>
+                        <span class="sqc-tname"><%- tag.name %></span>
+                        <span class="sqc-tcount"><%= tag.length %></span>
+                    </a>
+                    <% }); } %>
+                </div>
+                <% }) %>
+            </div>
         </div>
-    </section>
+        <% } %>
+    </div>
+    <% } %>
+</section>
 <% } %>

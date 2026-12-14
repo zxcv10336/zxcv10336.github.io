@@ -1,33 +1,46 @@
-<section class="sqc-wall-wrap">
+<section class="sqc-band-wrap">
     <header class="sqc-wall-head">
         <h1 class="heti--serif sqc-wall-title"><%= _p('links.title') %></h1>
         <p class="sqc-wall-desc"><%= _p('links.desc') %></p>
     </header>
 
-    <div class="sqc-wall" id="sqc-wall">
-        <% (site.data.friends || []).forEach(function (item, i) { %>
-        <a class="sqc-fcard" href="<%- item.link %>" target="_blank" rel="noopener noreferrer"
-           style="--i:<%= i %>" title="<%- item.desc || item.name %>">
-            <img class="sqc-fav" src="<%- item.avatar || '/img/avatar.png' %>" alt="<%- item.name %>" loading="lazy">
-            <span class="sqc-fname"><%- item.name %></span>
-        </a>
-        <% }) %>
-    </div>
-</section>
-
-<script>
-(function () {
-    var wall = document.getElementById('sqc-wall');
-    if (!wall) return;
-    var cards = Array.prototype.slice.call(wall.children);
-    // 打乱顺序，让卡片像一面随手贴上去的墙
-    for (var i = cards.length - 1; i > 0; i--) {
+    <%
+    var friends = (site.data.friends || []).slice();
+    for (var i = friends.length - 1; i > 0; i--) {
         var j = Math.floor(Math.random() * (i + 1));
-        var t = cards[i]; cards[i] = cards[j]; cards[j] = t;
+        var tmp = friends[i]; friends[i] = friends[j]; friends[j] = tmp;
     }
-    cards.forEach(function (c, i) {
-        c.style.setProperty('--i', i);
-        wall.appendChild(c);
-    });
-})();
-</script>
+    var rowCount = Math.max(1, Math.min(4, Math.ceil(friends.length / 5)));
+    var perRow = Math.max(1, Math.ceil(friends.length / rowCount));
+    %>
+
+    <% if (!friends.length) { %>
+    <p class="sqc-band-empty">还没有添加友链，在 <code>source/_data/friends.yml</code> 里加就行。</p>
+    <% } else { %>
+    <div class="sqc-band" id="sqc-friendband">
+        <% for (var r = 0; r < rowCount; r++) {
+             var chunk = friends.slice(r * perRow, (r + 1) * perRow);
+             if (!chunk.length) continue;
+             var reps = Math.max(1, Math.ceil(14 / chunk.length));
+             var dur = Math.max(20, Math.round(chunk.length * reps * 1.8));
+        %>
+        <div class="sqc-band-row">
+            <div class="sqc-band-in" style="--dur:<%= dur %>s; --dir:<%= r % 2 === 0 ? 'normal' : 'reverse' %>">
+                <% [0, 1].forEach(function (copy) { %>
+                <div class="sqc-band-set"<%- copy ? ' aria-hidden="true"' : '' %>>
+                    <% for (var k = 0; k < reps; k++) { chunk.forEach(function (item) { %>
+                    <a class="sqc-fcard" href="<%- item.link %>" target="_blank" rel="noopener noreferrer"
+                       title="<%- item.desc || item.name %>">
+                        <img class="sqc-fav" src="<%- item.avatar || '/img/avatar.png' %>" alt="<%- item.name %>" loading="lazy">
+                        <span class="sqc-fname"><%- item.name %></span>
+                    </a>
+                    <% }); } %>
+                </div>
+                <% }) %>
+            </div>
+        </div>
+        <% } %>
+    </div>
+    <p class="sqc-band-tip">鼠标移上去会停住，想慢慢看就悬停一下；手机上可以直接上下滑动。</p>
+    <% } %>
+</section>
