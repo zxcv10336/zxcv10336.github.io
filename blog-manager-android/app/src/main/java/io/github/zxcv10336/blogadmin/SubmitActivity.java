@@ -1,0 +1,290 @@
+package io.github.zxcv10336.blogadmin;
+
+import android.os.Bundle;
+import android.text.InputType;
+import android.view.Gravity;
+import android.view.View;
+import android.widget.EditText;
+import android.widget.LinearLayout;
+import android.widget.TextView;
+import android.widget.Toast;
+
+import com.google.android.material.appbar.MaterialToolbar;
+import com.google.android.material.dialog.MaterialAlertDialogBuilder;
+
+import java.util.List;
+
+import io.github.zxcv10336.blogadmin.ui.BaseActivity;
+import io.github.zxcv10336.blogadmin.ui.PostsFragment;
+
+/** 投稿：读者用博客账号把稿子送进站内投稿箱，博主审核后才发布，全程不需要 GitHub。 */
+public class SubmitActivity extends BaseActivity {
+
+    private EditText titleInput;
+    private EditText introInput;
+    private EditText contentInput;
+    private TextView send;
+    private TextView status;
+    private LinearLayout list;
+
+    @Override
+    protected void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+        setContentView(R.layout.activity_submit);
+
+        MaterialToolbar toolbar = findViewById(R.id.toolbar);
+        padTop(toolbar);
+        padBottom(findViewById(R.id.scroll));
+        toolbar.setNavigationOnClickListener(v -> finish());
+
+        Account.init(this);
+        if (!Account.loggedIn()) {
+            Toast.makeText(this, "先到「我的」用博客账号登录", Toast.LENGTH_SHORT).show();
+            finish();
+            return;
+        }
+
+        titleInput = findViewById(R.id.sub_title);
+        introInput = findViewById(R.id.sub_intro);
+        contentInput = findViewById(R.id.sub_content);
+        send = findViewById(R.id.sub_send);
+        status = findViewById(R.id.sub_status);
+        list = findViewById(R.id.sub_list);
+
+        send.setOnClickListener(v -> submit());
+        // 子类审稿台会覆写 load()，字段在它自己的 onCreate 里才就绪，这里不能抢先调用
+        if (getClass() == SubmitActivity.class) load();
+    }
+
+    private void submit() {
+        String title = titleInput.getText().toString().trim();
+        String intro = introInput.getText().toString().trim();
+        String content = contentInput.getText().toString().trim();
+        if (title.isEmpty()) {
+            status.setText("标题不能为空。");
+            return;
+        }
+        if (content.length() < 20) {
+            status.setText("正文至少写 20 个字。");
+            return;
+        }
+        send.setEnabled(false);
+        status.setText("正在提交…");
+        Comments.submitSend(title, content, intro, new Comments.DoneCb() {
+            @Override public void ok() {
+                send.setEnabled(true);
+                titleInput.setText("");
+                introInput.setText("");
+                contentInput.setText("");
+                status.setText("已投进投稿箱，等博主审核。");
+                load();
+            }
+
+            @Override public void fail(String message) {
+                send.setEnabled(true);
+                status.setText(hintOf(message));
+            }
+        });
+    }
+
+    private String hintOf(String code) {
+        if ("too_many_pending".equals(code)) return "你还有 5 篇待审的稿子，等博主处理完再投。";
+        if ("too_short".equals(code)) return "正文太短了，至少 20 个字。";
+        if ("missing_title".equals(code)) return "标题不能为空。";
+        if ("session_expired".equals(code) || "no_token".equals(code)) return "登录状态失效，请重新登录。";
+        return "提交失败：" + code;
+    }
+
+    protected void load() {
+        status.setText("读取中…");
+        Comments.submitList(new Comments.SubmitListCb() {
+            @Override public void ok(List<Comments.Submit> items) {
+                status.setText(items.isEmpty() ? "" : "共 " + items.size() + " 篇投稿");
+                render(items);
+            }
+
+            @Override public void fail(String message) {
+                status.setText("读取失败：" + message);
+            }
+        });
+    }
+
+    protected void render(List<Comments.Submit> items) {
+        list.removeAllViews();
+        if (items.isEmpty()) {
+            TextView empty = new TextView(this);
+            empty.setText("还没有投过稿。");
+            empty.setTextSize(11.5f);
+            empty.setTextColor(Skin.inkSoft(this));
+            empty.setPadding(0, dp(8), 0, 0);
+            list.addView(empty);
+            return;
+        }
+        for (Comments.Submit s : items) {
+            list.addView(row(s));
+        }
+    }
+
+    private View row(final Comments.Submit s) {
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setBackgroundResource(R.drawable.bg_dialog);
+        int pad = dp(14);
+        box.setPadding(pad, pad, pad, pad);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        lp.topMargin = dp(10);
+        box.setLayoutParams(lp);
+
+        LinearLayout head = new LinearLayout(this);
+        head.setOrientation(LinearLayout.HORIZONTAL);
+        head.setGravity(Gravity.CENTER_VERTICAL);
+
+        TextView t = new TextView(this);
+        t.setText(s.title);
+        t.setTextSize(13.5f);
+        t.setTextColor(Skin.ink(this));
+        t.setTypeface(t.getTypeface(), android.graphics.Typeface.BOLD);
+        head.addView(t, new LinearLayout.LayoutParams(0,
+                LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+
+        TextView state = new TextView(this);
+        state.setText(stateText(s));
+        state.setTextSize(10f);
+        state.setTextColor(stateColor(s));
+        state.setBackgroundResource(R.drawable.bg_chip_line);
+        state.setPadding(dp(8), dp(2), dp(8), dp(2));
+        head.addView(state);
+        box.addView(head);
+
+        TextView meta = new TextView(this);
+        meta.setText(U.DATE.format(new java.util.Date(s.createdAt)) + "  ·  " + count(s.content) + " 字");
+        meta.setTextSize(10f);
+        meta.setTextColor(Skin.inkSoft(this));
+        meta.setPadding(0, dp(4), 0, 0);
+        box.addView(meta);
+
+        if ("rejected".equals(s.status) && !s.reason.isEmpty()) {
+            TextView why = new TextView(this);
+            why.setText("退回理由：" + s.reason);
+            why.setTextSize(10.5f);
+            why.setTextColor(Skin.brand(this));
+            why.setPadding(0, dp(4), 0, 0);
+            box.addView(why);
+        }
+
+        box.setOnClickListener(v -> showDetail(s, false));
+        return box;
+    }
+
+    protected String stateText(Comments.Submit s) {
+        if ("published".equals(s.status)) return "已上线";
+        if ("rejected".equals(s.status)) return "已退回";
+        return "待审核";
+    }
+
+    protected int stateColor(Comments.Submit s) {
+        if ("published".equals(s.status)) return Skin.ok(this);
+        if ("rejected".equals(s.status)) return Skin.brand(this);
+        return Skin.warn(this);
+    }
+
+    protected int count(String s) {
+        return s == null ? 0 : s.replaceAll("\\s", "").length();
+    }
+
+    protected void showDetail(Comments.Submit s, boolean review) {
+        TextView bodyView = new TextView(this);
+        bodyView.setText(s.content);
+        bodyView.setTextSize(13f);
+        bodyView.setTextColor(Skin.ink(this));
+        bodyView.setLineSpacing(dp(4), 1f);
+        bodyView.setTextIsSelectable(true);
+        int pad = dp(18);
+        bodyView.setPadding(pad, dp(6), pad, pad);
+        android.widget.ScrollView scroll = new android.widget.ScrollView(this);
+        scroll.addView(bodyView);
+
+        MaterialAlertDialogBuilder b = new MaterialAlertDialogBuilder(this)
+                .setTitle(s.title)
+                .setView(scroll)
+                .setNegativeButton("关闭", null);
+        if (review) {
+            b.setNeutralButton("退回", (d, w) -> askReject(s));
+            b.setPositiveButton("发布上线", (d, w) -> confirmPublish(s));
+        }
+        b.show();
+    }
+
+    protected void askReject(Comments.Submit s) {
+        final EditText input = new EditText(this);
+        input.setHint("退回理由，会显示给作者");
+        input.setInputType(InputType.TYPE_CLASS_TEXT);
+        int pad = dp(18);
+        input.setPadding(pad, dp(8), pad, 0);
+        new MaterialAlertDialogBuilder(this)
+                .setTitle("退回《" + s.title + "》")
+                .setView(input)
+                .setNegativeButton("取消", null)
+                .setPositiveButton("退回", (d, w) -> review(s, false, input.getText().toString().trim()))
+                .show();
+    }
+
+    protected void confirmPublish(Comments.Submit s) {
+        new MaterialAlertDialogBuilder(this)
+                .setTitle("发布《" + s.title + "》？")
+                .setMessage("会用你的 GitHub 令牌把它提交到仓库并自动部署。")
+                .setNegativeButton("再想想", null)
+                .setPositiveButton("发布", (d, w) -> publish(s))
+                .show();
+    }
+
+    /** 把投稿写成 source/_posts/tougao/&lt;slug&gt;.md，再回写审核状态。 */
+    protected void publish(final Comments.Submit s) {
+        Toast.makeText(this, "正在提交到仓库…", Toast.LENGTH_SHORT).show();
+        new Thread(() -> {
+            try {
+                String date = U.now();
+                String slug = Slug.valid(Slug.make(s.title));
+                if (slug.isEmpty()) slug = Slug.make(s.title);
+                String path = "source/_posts/tougao/" + slug + ".md";
+                Doc d = new Doc();
+                java.util.List<String> tags = new java.util.ArrayList<>();
+                d.ordered(s.title, date, "blog/" + slug + "/", tags, s.intro);
+                d.body = s.content;
+                new Api(Prefs.get(this)).putText(path, d.render(),
+                        "投稿上线：" + s.title + (s.name.isEmpty() ? "" : "（" + s.name + "）"), null);
+                final String page = "/blog/" + slug + "/";
+                Comments.submitReview(s.id, true, "", page, new Comments.DoneCb() {
+                    @Override public void ok() { }
+                    @Override public void fail(String message) { }
+                });
+                U.ui(() -> {
+                    PostsFragment.markDirty();
+                    Toast.makeText(this, "已发布，正在自动部署", Toast.LENGTH_SHORT).show();
+                    startActivity(new android.content.Intent(this, DeployActivity.class));
+                    finish();
+                });
+            } catch (Exception e) {
+                U.ui(() -> Toast.makeText(this, "发布失败：" + e.getMessage(), Toast.LENGTH_LONG).show());
+            }
+        }, "submit-publish").start();
+    }
+
+    protected void review(final Comments.Submit s, boolean approve, String reason) {
+        Comments.submitReview(s.id, approve, reason, "", new Comments.DoneCb() {
+            @Override public void ok() {
+                Toast.makeText(SubmitActivity.this, approve ? "已发布" : "已退回", Toast.LENGTH_SHORT).show();
+                load();
+            }
+
+            @Override public void fail(String message) {
+                Toast.makeText(SubmitActivity.this, "操作失败：" + message, Toast.LENGTH_SHORT).show();
+            }
+        });
+    }
+
+    protected int dp(int v) {
+        return Math.round(getResources().getDisplayMetrics().density * v);
+    }
+}
