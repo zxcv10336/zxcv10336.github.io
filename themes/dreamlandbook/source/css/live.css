@@ -977,6 +977,20 @@ html.dark .adm-user { background: rgba(255,255,255,.04); border-color: rgba(255,
 html.dark .adm-user-main b { color: #e08a7c; }
 .adm-user-mail { font-size: .7rem; color: rgba(130,120,112,.95); }
 .adm-user-meta { font-size: .7rem; color: rgba(130,120,112,.95); line-height: 1.6; word-break: break-word; }
+/* 匿名用户分区：注册账号之外的另一类读者 */
+.adm-anon-head {
+  display: flex; align-items: baseline; flex-wrap: wrap; gap: .3rem .5rem;
+  margin: 1.4rem 0 .55rem; padding-top: .9rem;
+  border-top: 1px dashed rgba(168,64,47,.18);
+}
+.adm-anon-head b { font-size: .84rem; letter-spacing: .02em; color: #8c2f24; }
+html.dark .adm-anon-head b { color: #e08a7c; }
+.adm-anon-head .adm-mini { margin: 0; }
+.adm-user-anon { background: rgba(168,64,47,.03); border-style: dashed; }
+html.dark .adm-user-anon { background: rgba(255,255,255,.02); border-color: rgba(255,255,255,.14); }
+.adm-user-anon .adm-user-main b { color: rgba(70,60,54,.95); font-weight: 600; }
+html.dark .adm-user-anon .adm-user-main b { color: rgba(235,225,215,.9); }
+.adm-pill-quiet { border-color: rgba(140,130,120,.4); color: rgba(120,110,102,.95); }
 
 /* 个人信息 */
 .adm-profile { margin-top: 1.2rem; padding-top: 1rem; border-top: 1px dashed rgba(168,64,47,.18); }

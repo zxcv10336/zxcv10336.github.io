@@ -996,8 +996,34 @@
       var cities = (d.topCities || []).map(function (c) { return c.key + ' ' + c.count; }).join(' · ');
       el('adm-mini').textContent = (d.pinned ? '置顶 ' + d.pinned + ' 条 · ' : '')
         + (d.pages ? '涉及 ' + d.pages + ' 篇文章' : '')
+        + (d.anonPeople ? ' · 匿名 ' + d.anonPeople + ' 位' : '')
         + (cities ? ' · 来源 ' + cities : '');
     }).catch(function () {});
+  }
+
+  // 匿名用户：没注册账号、只在评论里留下昵称的那批人
+  function anonBlock(anons) {
+    if (!anons.length) return '';
+    var cards = anons.map(function (a) {
+      var bits = [];
+      if (a.comments) bits.push('评论 ' + a.comments + ' 条');
+      if (a.lastAt) bits.push('最后 ' + fmt(a.lastAt));
+      if (a.city) bits.push(esc(a.city));
+      if (a.ip) bits.push(esc(a.ip));
+      if (a.email) bits.push(esc(a.email));
+      if (a.blocked) bits.push('已在黑名单');
+      return '<div class="adm-user adm-user-anon">' +
+        '<div class="adm-user-head">' +
+          '<span class="sqc-av adm-user-av">' + esc((a.name || '匿').slice(0, 1)) + '</span>' +
+          '<div class="adm-user-main"><b>' + esc(a.name || '匿名') + '</b>' +
+            '<span class="adm-pill adm-pill-quiet">匿名</span></div>' +
+        '</div>' +
+        '<div class="adm-user-meta">' + (bits.join(' <i>·</i> ') || '暂无记录') + '</div>' +
+      '</div>';
+    }).join('');
+    return '<div class="adm-anon-head"><b>匿名用户</b>'
+      + '<span class="adm-mini">共 ' + anons.length + ' 位 · 没有账号，只在评论里留了昵称</span></div>'
+      + '<div class="adm-users adm-anon-list">' + cards + '</div>';
   }
 
   function loadUsers() {
@@ -1006,7 +1032,9 @@
     post({ action: 'users', token: token }).then(function (res) {
       if (!res || !res.ok) throw new Error((res && res.error) || 'failed');
       var rows = res.data || [];
-      el('adm-user-status').textContent = rows.length ? '共 ' + rows.length + ' 个' : '还没有注册账号';
+      var anons = res.anon || [];
+      el('adm-user-status').textContent = (rows.length ? '共 ' + rows.length + ' 个' : '还没有注册账号')
+        + (anons.length ? ' · 匿名 ' + anons.length + ' 位' : '');
       box.innerHTML = rows.map(function (u) {
         var isAdmin = u.role === 'admin';
         var regGeo = [u.regCountry, u.regRegion, u.regCity].filter(Boolean).join(' · ');
@@ -1045,7 +1073,7 @@
             (!isAdmin && u.uid ? '<button type="button" class="sqc-ghost sqc-ghost-danger" data-del-user="' + esc(u.uid) + '" data-name="' + esc(u.name) + '">删除账号</button>' : '') +
           '</div>' +
         '</div>';
-      }).join('');
+      }).join('') + anonBlock(anons);
     }).catch(function (e) {
       el('adm-user-status').textContent = '读取失败：' + e.message;
     });
