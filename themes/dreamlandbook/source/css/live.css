@@ -1111,7 +1111,36 @@ html.dark .nav-item:hover { background: rgba(255,255,255,.09); }
 }
 .dm-row.is-mine .dm-bub { background: #a8402f; border-color: #a8402f; color: #fdf6ee; }
 .dm-row time { font-size: .62rem; color: rgba(130,120,112,.75); }
-.dm-input { display: flex; gap: .5rem; align-items: flex-end; padding: .55rem .7rem .7rem; border-top: 1px solid rgba(128,128,128,.14); }
+.dm-input { display: flex; flex-direction: column; gap: .45rem; padding: .5rem .7rem .7rem; border-top: 1px solid rgba(128,128,128,.14); }
+.dm-editor { display: flex; gap: .5rem; align-items: flex-end; }
+.dm-tools { display: flex; align-items: center; gap: .35rem; flex-wrap: wrap; }
+.dm-tool {
+  display: inline-flex; align-items: center; gap: .28rem; padding: .28rem .55rem;
+  border-radius: 999px; border: 1px solid rgba(158, 59, 46, .2);
+  background: rgba(158, 59, 46, .05); color: #8c2f24;
+  font-size: .72rem; line-height: 1; cursor: pointer;
+  transition: background .16s ease, border-color .16s ease;
+}
+.dm-tool svg { width: 14px; height: 14px; flex: none; }
+.dm-tool:hover { background: rgba(158, 59, 46, .13); border-color: rgba(158, 59, 46, .34); }
+.dm-tool-status { font-size: .68rem; color: rgba(130, 120, 112, .85); }
+.dm-emoji {
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(2.1rem, 1fr)); gap: .1rem;
+  max-height: 8.6rem; overflow-y: auto; padding: .35rem;
+  border: 1px solid rgba(158, 59, 46, .14); border-radius: 12px; background: #fffdf9;
+}
+.dm-emoji button { font-size: 1.15rem; line-height: 1; padding: .28rem 0; border: 0; background: none; border-radius: 8px; cursor: pointer; }
+.dm-emoji button:hover { background: rgba(158, 59, 46, .1); }
+.dm-bub.is-emoji { font-size: 1.75rem; line-height: 1.2; padding: .1rem .15rem; background: none !important; border-color: transparent !important; }
+.dm-bub.is-loc a { color: inherit; text-decoration: underline; text-decoration-color: rgba(255, 255, 255, .45); }
+.dm-row:not(.is-mine) .dm-bub.is-loc a { text-decoration-color: rgba(158, 59, 46, .35); }
+.dm-bub.is-file { padding: .28rem .34rem; }
+.dm-file-btn {
+  display: inline-flex; align-items: center; gap: .3rem; flex-wrap: wrap;
+  border: 0; background: none; color: inherit; font: inherit; cursor: pointer; padding: .1rem .2rem;
+}
+.dm-file-btn i { font-style: normal; font-size: .66rem; opacity: .7; }
+.dm-img { display: block; max-width: min(15rem, 62vw); border-radius: .5rem; }
 .dm-text { flex: 1; resize: vertical; min-height: 2.4rem; }
 .dm-empty { margin: .8rem auto; font-size: .74rem; color: rgba(130,120,112,.9); text-align: center; }
 html.dark .dm-side, html.dark .dm-main { background: rgba(255,255,255,.04); border-color: rgba(255,255,255,.1); }
@@ -1119,6 +1148,10 @@ html.dark .dm-conv-main b { color: #ece7e1; }
 html.dark .dm-bub { background: rgba(255,255,255,.07); border-color: rgba(255,255,255,.1); color: rgba(235,230,224,.92); }
 html.dark .dm-row.is-mine .dm-bub { background: #a8402f; border-color: #a8402f; color: #fdf6ee; }
 html.dark .dm-head, html.dark .dm-input { border-color: rgba(255,255,255,.1); }
+html.dark .dm-tool { background: rgba(224, 138, 124, .1); border-color: rgba(224, 138, 124, .22); color: #e8b0a3; }
+html.dark .dm-tool:hover { background: rgba(224, 138, 124, .2); }
+html.dark .dm-emoji { background: rgba(255,255,255,.05); border-color: rgba(255,255,255,.1); }
+html.dark .dm-emoji button:hover { background: rgba(255,255,255,.1); }
 @media (max-width: 720px) {
   .dm-wrap { flex-direction: column; }
   .dm-side { width: 100%; }
