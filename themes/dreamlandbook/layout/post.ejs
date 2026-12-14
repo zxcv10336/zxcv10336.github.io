@@ -554,7 +554,10 @@
         }
 
         function bodyOf(it, isChild) {
-          var head = '<div class="sqc-meta"><span class="sqc-name">' + esc(it.name) + '</span>' +
+          var av = '<span class="sqc-av sqc-who" data-uid="' + esc(it.uid || '') + '" data-name="' + esc(it.name) + '"' +
+            (it.avatar ? ' style="background-image:url(&quot;' + esc(it.avatar).replace(/"/g, '%22') + '&quot;)"' : '') + '>' +
+            (it.avatar ? '' : esc((it.name || '?').slice(0, 1))) + '</span>';
+          var head = '<div class="sqc-meta">' + av + '<span class="sqc-name sqc-who" data-uid="' + esc(it.uid || '') + '" data-name="' + esc(it.name) + '">' + esc(it.name) + '</span>' +
             (it.pinned ? '<span class="sqc-badge">置顶</span>' : '') +
             (USER && it.uid && it.uid === USER.uid ? '<span class="sqc-me">我</span>' : '') +
             (isChild && it.replyToName ? '<span class="sqc-to">回复 @' + esc(it.replyToName) + '</span>' : '') +
@@ -576,6 +579,86 @@
           '</article>';
         }).join('');
       }
+      // ---------- 读者名片 ----------
+      function daysSince(t) {
+        if (!t) return 0;
+        return Math.max(1, Math.floor((Date.now() - t) / 86400000) + 1);
+      }
+      function openCard(uid, name) {
+        var wrap = document.createElement('div');
+        wrap.className = 'ysy-modal';
+        wrap.innerHTML = '<div class="ysy-modal-mask" data-close></div>' +
+          '<div class="ysy-modal-panel sqc-card" role="dialog" aria-modal="true">' +
+            '<div class="uc-top"><span class="uc-av"></span>' +
+              '<div class="uc-id"><b class="uc-name"></b><span class="uc-meta"></span></div>' +
+            '</div>' +
+            '<p class="uc-bio"></p>' +
+            '<div class="uc-acts">' +
+              '<button type="button" class="sqc-ghost sqc-ghost-strong" data-dm>私信</button>' +
+              '<button type="button" class="sqc-ghost" data-close>关闭</button>' +
+            '</div>' +
+          '</div>';
+        var av = wrap.querySelector('.uc-av');
+        var nameEl = wrap.querySelector('.uc-name');
+        var meta = wrap.querySelector('.uc-meta');
+        var bio = wrap.querySelector('.uc-bio');
+        var dmBtn = wrap.querySelector('[data-dm]');
+        nameEl.textContent = name || '读者';
+        av.textContent = (name || '?').slice(0, 1);
+        meta.textContent = '读取中…';
+        bio.textContent = '';
+        dmBtn.hidden = true;
+        function close() { if (wrap.parentNode) wrap.parentNode.removeChild(wrap); }
+        wrap.querySelectorAll('[data-close]').forEach(function (n) { n.addEventListener('click', close); });
+        document.body.appendChild(wrap);
+
+        function fill(d) {
+          var nm = (d && d.name) || name || '读者';
+          nameEl.textContent = nm;
+          var a = d && d.avatar;
+          if (a) {
+            av.style.backgroundImage = 'url("' + a.replace(/"/g, '%22') + '")';
+            av.textContent = '';
+          } else {
+            av.style.backgroundImage = '';
+            av.textContent = nm.slice(0, 1);
+          }
+          if (!d) {
+            meta.textContent = '游客留言 · 未注册账号';
+            bio.textContent = '';
+            return;
+          }
+          var bits = ['加入第 ' + daysSince(d.createdAt) + ' 天'];
+          if (d.createdAt) bits.push(fmt(d.createdAt).slice(0, 10) + ' 注册');
+          if (d.comments) bits.push('评论 ' + d.comments + ' 条');
+          if (d.role === 'admin') bits.unshift('博主');
+          meta.textContent = bits.join(' · ');
+          bio.textContent = d.bio || '还没有写自我介绍。';
+          var mine = USER && (USER.uid === d.uid || USER.name === d.name);
+          if (!mine) {
+            dmBtn.hidden = false;
+            dmBtn.onclick = function () {
+              if (!TOKEN) {
+                close();
+                document.getElementById('sqc-login-btn').click();
+                return;
+              }
+              close();
+              location.href = '/admin/#dm=' + encodeURIComponent(d.uid) + '&n=' + encodeURIComponent(nm);
+            };
+          }
+        }
+
+        if (!uid) { fill(null); return; }
+        fetch(API, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ action: 'card', uid: uid })
+        }).then(function (r) { return r.json(); })
+          .then(function (res) { fill(res && res.ok ? res.data : null); })
+          .catch(function () { fill(null); });
+      }
+
       function load() {
         fetch(API, {
           method: 'POST',
@@ -594,6 +677,11 @@
       var replyWho = document.getElementById('sqc-replywho');
 
       listEl.addEventListener('click', function (e) {
+        var who = e.target.closest ? e.target.closest('.sqc-who') : null;
+        if (who) {
+          openCard(who.getAttribute('data-uid') || '', who.getAttribute('data-name') || '');
+          return;
+        }
         var b = e.target.closest ? e.target.closest('.sqc-tool') : null;
         if (!b) return;
         var act = b.getAttribute('data-act');

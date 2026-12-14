@@ -1125,3 +1125,51 @@ html.dark .dm-head, html.dark .dm-input { border-color: rgba(255,255,255,.1); }
   .dm-convs { max-height: 12rem; }
   .dm-log { min-height: 11rem; max-height: 18rem; }
 }
+
+/* 评论区头像 + 读者名片 */
+.sqc-av {
+  width: 1.55rem; height: 1.55rem; border-radius: 50%; flex: none;
+  display: inline-flex; align-items: center; justify-content: center;
+  background-color: rgba(168,64,47,.13); background-size: cover; background-position: center;
+  color: #8c2f24; font-size: .7rem; font-weight: 700; line-height: 1;
+  margin-right: .1rem; align-self: center;
+}
+.sqc-who { cursor: pointer; }
+.sqc-name.sqc-who:hover { text-decoration: underline dotted; text-underline-offset: 3px; }
+html.dark .sqc-av { background-color: rgba(224,138,124,.16); color: #e8b3a8; }
+
+.sqc-card { max-width: 21rem; }
+.uc-top { display: flex; align-items: center; gap: .75rem; }
+.uc-av {
+  width: 3rem; height: 3rem; border-radius: 50%; flex: none;
+  display: inline-flex; align-items: center; justify-content: center;
+  background-color: rgba(168,64,47,.13); background-size: cover; background-position: center;
+  color: #8c2f24; font-size: 1.15rem; font-weight: 700;
+}
+.uc-id { min-width: 0; display: flex; flex-direction: column; gap: .15rem; }
+.uc-name { font-size: 1rem; color: #6d2a20; }
+.uc-meta { font-size: .7rem; color: rgba(130,120,112,.95); line-height: 1.5; }
+.uc-bio {
+  margin: .8rem 0 0; padding: .6rem .7rem; border-radius: .5rem;
+  background: rgba(168,64,47,.05); border: 1px solid rgba(168,64,47,.12);
+  font-size: .78rem; line-height: 1.7; color: rgba(70,66,62,.95);
+  white-space: pre-wrap; word-break: break-word; max-height: 8rem; overflow-y: auto;
+}
+html.dark .uc-name { color: #e8b3a8; }
+html.dark .uc-bio { background: rgba(255,255,255,.04); border-color: rgba(255,255,255,.1); color: rgba(226,222,218,.9); }
+html.dark .uc-av { background-color: rgba(224,138,124,.16); color: #e8b3a8; }
+
+/* 后台：注册用户折叠区 */
+.adm-fold-head {
+  display: flex; align-items: center; gap: .55rem; width: 100%;
+  padding: .2rem 0; border: 0; background: transparent; color: inherit;
+  cursor: pointer; text-align: left;
+}
+.adm-fold-head .adm-title-sm { margin: 0; }
+.adm-fold-head .adm-mini { margin-left: auto; }
+.adm-fold-ic { font-size: 1.1rem; color: rgba(130,120,112,.9); transition: transform .18s; }
+.adm-fold.is-open .adm-fold-ic { transform: rotate(180deg); }
+.adm-fold-head:hover .adm-title-sm { color: #a8402f; }
+.uc-acts { display: flex; gap: .5rem; margin-top: .9rem; }
+.uc-acts button { flex: 1; padding: .46rem 0; font-size: .8rem; border-radius: .6rem; }
+.sqc-card { padding-bottom: 1.05rem; }

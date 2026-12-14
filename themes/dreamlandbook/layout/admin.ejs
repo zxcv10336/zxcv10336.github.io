@@ -111,12 +111,13 @@
       <p class="adm-status" id="adm-status">正在读取评论…</p>
       <div class="adm-list" id="adm-list"></div>
 
-      <div class="adm-sub-block">
-        <div class="adm-sub-head">
-          <h3 class="adm-title-sm">账号</h3>
+      <div class="adm-sub-block adm-fold" id="adm-users-block">
+        <button type="button" class="adm-fold-head" id="adm-users-toggle" aria-expanded="false">
+          <h3 class="adm-title-sm">注册用户</h3>
           <span class="adm-mini" id="adm-user-status"></span>
-        </div>
-        <div class="adm-users" id="adm-users"></div>
+          <i class="ri-arrow-down-s-line adm-fold-ic" id="adm-users-ic"></i>
+        </button>
+        <div class="adm-users" id="adm-users" hidden></div>
       </div>
     </div>
   </section>
@@ -355,6 +356,33 @@
     if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') sendDm();
   });
 
+  // 注册用户默认收起，点一下才展开
+  (function initFold() {
+    var btn = el('adm-users-toggle'), body = el('adm-users'), block = el('adm-users-block');
+    var saved = '';
+    try { saved = localStorage.getItem('sqc_users_open') || ''; } catch (e) {}
+    function apply(open) {
+      body.hidden = !open;
+      btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+      block.classList.toggle('is-open', open);
+      try { localStorage.setItem('sqc_users_open', open ? '1' : ''); } catch (e) {}
+    }
+    apply(saved === '1');
+    btn.addEventListener('click', function () { apply(body.hidden); });
+  })();
+
+  // 评论区点「私信」跳过来：#dm=<uid>&n=<昵称>
+  var dmHashDone = false;
+  function openFromHash() {
+    if (dmHashDone || !token) return;
+    var m = /dm=([^&]+)/.exec(location.hash || '');
+    if (!m) return;
+    dmHashDone = true;
+    var nm = /[&#]n=([^&]+)/.exec(location.hash);
+    openDm(decodeURIComponent(m[1]), nm ? decodeURIComponent(nm[1]) : '');
+    setTimeout(function () { dmBox.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 120);
+  }
+
   function syncNavLabel() {
     var lab = document.getElementById('nav-account-label');
     if (!lab) return;
@@ -470,6 +498,7 @@
       loadMsgs();
       loadDm();
       loadDmPeers();
+      setTimeout(openFromHash, 260);
       if (isAdmin()) loadAll();
     } else {
       whoText.textContent = '未登录';
