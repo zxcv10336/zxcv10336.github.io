@@ -1201,3 +1201,10 @@ html.dark .sqc-idchip { color: #e08a7c; border-color: rgba(224,138,124,.4); }
 html.dark .sqc-idchip.on { background: #b8533f; border-color: #b8533f; color: #fff; }
 html.dark .sqc-anon { color: rgba(226,222,218,.7); border-color: rgba(255,255,255,.2); }
 html.dark .sqc-viewtag { color: #d7a765; border-color: rgba(215,167,101,.45); }
+
+/* 拉黑 / 删号：危险操作用朱红，和普通按钮区分开 */
+.sqc-ghost-danger { color: #9e3b2e; border-color: rgba(158,59,46,.45); }
+.sqc-ghost-danger:hover { background: rgba(158,59,46,.1); }
+.adm-pill-danger { border-color: rgba(158,59,46,.7); color: #9e3b2e; }
+html.dark .sqc-ghost-danger { color: #e08a7c; border-color: rgba(224,138,124,.45); }
+html.dark .adm-pill-danger { color: #e08a7c; border-color: rgba(224,138,124,.6); }

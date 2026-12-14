@@ -691,6 +691,7 @@
             '<span class="sqc-av adm-user-av"' + avStyle + '>' + avText + '</span>' +
             '<div class="adm-user-main"><b>' + esc(u.name) + '</b>' +
               (isAdmin ? '<span class="adm-pill">博主</span>' : '') +
+              (u.blocked ? '<span class="adm-pill adm-pill-danger">已拉黑</span>' : '') +
               '<span class="adm-user-mail">' + esc(u.email) + '</span></div>' +
           '</div>' +
           '<div class="adm-user-meta">' + regLine + '</div>' +
@@ -701,6 +702,9 @@
             '<button type="button" class="sqc-ghost" data-uid="' + esc(u.uid) + '" data-email="' + esc(u.email) + '" data-role="' + (isAdmin ? 'admin' : 'user') + '">' +
               (isAdmin ? '取消博主' : '设为博主') + '</button>' +
             (!isAdmin && u.uid ? '<button type="button" class="sqc-ghost" data-dm="' + esc(u.uid) + '" data-dmname="' + esc(u.name) + '">私信</button>' : '') +
+            (!isAdmin && u.uid ? '<button type="button" class="sqc-ghost' + (u.blocked ? '' : ' sqc-ghost-danger') + '" data-block="' + (u.blocked ? '0' : '1') + '" data-uid="' + esc(u.uid) + '">' +
+              (u.blocked ? '解除拉黑' : '拉黑') + '</button>' : '') +
+            (!isAdmin && u.uid ? '<button type="button" class="sqc-ghost sqc-ghost-danger" data-del-user="' + esc(u.uid) + '" data-name="' + esc(u.name) + '">删除账号</button>' : '') +
           '</div>' +
         '</div>';
       }).join('');
@@ -817,6 +821,38 @@
     if (dmBtn) {
       openDm(dmBtn.getAttribute('data-dm'), dmBtn.getAttribute('data-dmname'));
       dmBox.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      return;
+    }
+    var blk = e.target.closest ? e.target.closest('button[data-block]') : null;
+    if (blk) {
+      var buid = blk.getAttribute('data-uid');
+      var on = blk.getAttribute('data-block') === '1';
+      if (!buid) return;
+      var doBlock = function (reason) {
+        blk.disabled = true;
+        adminAct({ action: 'block', token: token, uid: buid, on: on, reason: reason || '' },
+          on ? '正在拉黑' : '正在解除')
+          .then(loadUsers)
+          .catch(function () { blk.disabled = false; });
+      };
+      if (on) {
+        askConfirm('拉黑这个账号？', '拉黑后他会被踢下线，无法登录、评论、私信和投稿。',
+          '拉黑', function () { doBlock(''); });
+      } else {
+        doBlock('');
+      }
+      return;
+    }
+    var delU = e.target.closest ? e.target.closest('button[data-del-user]') : null;
+    if (delU) {
+      var duid = delU.getAttribute('data-del-user');
+      askConfirm('彻底删除账号？', (delU.getAttribute('data-name') || '') + ' 的账号、评论、私信、投稿会一起清掉，不能恢复。',
+        '删除账号', function () {
+          delU.disabled = true;
+          adminAct({ action: 'userdel', token: token, uid: duid }, '正在删除')
+            .then(loadUsers)
+            .catch(function () { delU.disabled = false; });
+        }, true);
       return;
     }
     var b = e.target.closest ? e.target.closest('button[data-email]') : null;
