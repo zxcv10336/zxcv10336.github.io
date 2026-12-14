@@ -12,13 +12,13 @@
                 <%- page.title %>
             </div>
             <div class="flex-1"></div>
-            <div class="flex items-center gap-3">
+            <div class="nav-wrap">
                 <% for (var i of theme.nav){ %>
-                    <a class="no-a-hover flex items-center text-sm py-1.5 px-1.5 md:px-2 rounded hover:bg-opacity-20 hover:bg-gray-300 dark:hover:bg-opacity-20 dark:hover:bg-zinc-600" href="<%- url_for(i.url) %>"<% if (i.url === '/admin') { %> id="nav-account"<% } %>>
+                    <a class="nav-item no-a-hover" href="<%- url_for(i.url) %>" title="<%= i.title %>"<% if (i.url === '/admin') { %> id="nav-account"<% } %>>
                         <% if (i.icon) { %>
-                        <i class="<%= i.icon %> md:mr-2 text-base md:text-sm"></i>
+                        <i class="nav-i <%= i.icon %>"></i>
                         <% } %>
-                        <span class="hidden md:inline"<% if (i.url === '/admin') { %> id="nav-account-label"<% } %>><%= i.title %></span>
+                        <span class="nav-t"<% if (i.url === '/admin') { %> id="nav-account-label"<% } %>><%= i.title %></span>
                     </a>
                 <% } %>
             </div>

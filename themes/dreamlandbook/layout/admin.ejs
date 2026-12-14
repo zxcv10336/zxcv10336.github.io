@@ -66,6 +66,32 @@
       <button type="button" class="sqc-ghost" id="msg-read" hidden>全部标为已读</button>
     </div>
 
+    <div class="adm-dm" id="adm-dm" hidden>
+      <div class="adm-sec-head">
+        <h3 class="adm-title-sm">私信</h3>
+        <span class="adm-mini" id="dm-status"></span>
+      </div>
+      <div class="dm-new" id="dm-new" hidden>
+        <select class="sqc-input dm-select" id="dm-pick">
+          <option value="">选择要私信的读者…</option>
+        </select>
+        <button type="button" class="sqc-ghost" id="dm-start">开始对话</button>
+      </div>
+      <div class="dm-wrap">
+        <aside class="dm-side">
+          <div class="dm-convs" id="dm-convs"></div>
+        </aside>
+        <section class="dm-main">
+          <div class="dm-head" id="dm-head">选择一个会话</div>
+          <div class="dm-log" id="dm-log"></div>
+          <div class="dm-input">
+            <textarea class="sqc-input dm-text" id="dm-text" rows="2" maxlength="1000" placeholder="写点什么…" disabled></textarea>
+            <button type="button" class="sqc-submit" id="dm-send" disabled>发送</button>
+          </div>
+        </section>
+      </div>
+    </div>
+
     <div class="adm-panel" id="adm-panel" hidden>
       <div class="adm-stats">
         <div class="adm-stat"><b id="adm-total">—</b><span>评论总数</span></div>
@@ -121,6 +147,9 @@
   var pendingAvatar = null;
   var msgBox = el('adm-msgs'), msgList = el('msg-list'), msgCount = el('msg-count');
   var listEl = el('adm-list'), statusEl = el('adm-status'), filterEl = el('adm-filter');
+  var dmBox = el('adm-dm'), dmConvs = el('dm-convs'), dmHead = el('dm-head'), dmLog = el('dm-log');
+  var dmText = el('dm-text'), dmSend = el('dm-send'), dmPick = el('dm-pick'), dmStatus = el('dm-status');
+  var dmPeer = null, dmTimer = null, dmConvsData = [];
 
   function esc(s) {
     return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
@@ -210,6 +239,120 @@
 
   el('msg-read').addEventListener('click', function () {
     post({ action: 'readnotice', token: token }).then(function () { loadMsgs(); });
+  });
+
+  // ---------------- 私信 ----------------
+  function dmFmt(t) {
+    var d = new Date(t || Date.now()), now = new Date();
+    var sameDay = d.toDateString() === now.toDateString();
+    function p(n) { return n < 10 ? '0' + n : '' + n; }
+    if (sameDay) return p(d.getHours()) + ':' + p(d.getMinutes());
+    return (d.getMonth() + 1) + '/' + d.getDate();
+  }
+  function dmAvatar(url, name) {
+    if (url) return '<span class="dm-av" style="background-image:url(&quot;' + esc(url).replace(/"/g, '%22') + '&quot;)"></span>';
+    return '<span class="dm-av">' + esc((name || '?').slice(0, 1)) + '</span>';
+  }
+  function renderDmConvs() {
+    if (!dmConvsData.length) {
+      dmConvs.innerHTML = '<p class="dm-empty">还没有私信。' + (isAdmin() ? '在上面选一位读者开始。' : '') + '</p>';
+      return;
+    }
+    dmConvs.innerHTML = dmConvsData.map(function (c) {
+      return '<button type="button" class="dm-conv' + (dmPeer === c.uid ? ' is-on' : '') + '" data-uid="' + esc(c.uid) + '" data-name="' + esc(c.name) + '">' +
+        dmAvatar(c.avatar, c.name) +
+        '<span class="dm-conv-main"><b>' + esc(c.name || '读者') + '</b>' +
+          '<span class="dm-conv-last">' + (c.mine ? '我：' : '') + esc(c.last) + '</span></span>' +
+        '<span class="dm-conv-side"><time>' + dmFmt(c.at) + '</time>' +
+          (c.unread ? '<em class="dm-dot">' + c.unread + '</em>' : '') + '</span>' +
+      '</button>';
+    }).join('');
+  }
+  function loadDm() {
+    if (!token) { dmBox.hidden = true; return; }
+    dmBox.hidden = false;
+    el('dm-new').hidden = !isAdmin();
+    post({ action: 'dmthreads', token: token }).then(function (res) {
+      if (!res || !res.ok) throw new Error((res && res.error) || 'failed');
+      var d = res.data || {};
+      dmConvsData = d.items || [];
+      dmStatus.textContent = dmConvsData.length
+        ? '共 ' + dmConvsData.length + ' 个会话' + (d.unread ? ' · 未读 ' + d.unread + ' 条' : '')
+        : '还没有私信';
+      renderDmConvs();
+    }).catch(function () { dmStatus.textContent = '私信读取失败，稍后重试'; });
+  }
+  function loadDmPeers() {
+    if (!isAdmin()) return;
+    post({ action: 'dmpeers', token: token }).then(function (res) {
+      if (!res || !res.ok) return;
+      var rows = res.data || [];
+      var cur = dmPick.value;
+      dmPick.innerHTML = '<option value="">选择要私信的读者…</option>' + rows.map(function (u) {
+        return '<option value="' + esc(u.uid) + '" data-name="' + esc(u.name) + '">' + esc(u.name) + (u.role === 'admin' ? '（博主）' : '') + '</option>';
+      }).join('');
+      dmPick.value = cur;
+    }).catch(function () {});
+  }
+  function paintDmLog(items) {
+    if (!items.length) {
+      dmLog.innerHTML = '<p class="dm-empty">还没有消息，先说点什么。</p>';
+      return;
+    }
+    dmLog.innerHTML = items.map(function (m) {
+      return '<div class="dm-row' + (m.mine ? ' is-mine' : '') + '">' +
+        '<div class="dm-bub">' + esc(m.content).replace(/\n/g, '<br>') + '</div>' +
+        '<time>' + fmt(m.createdAt) + '</time>' +
+      '</div>';
+    }).join('');
+    dmLog.scrollTop = dmLog.scrollHeight;
+  }
+  function openDm(uid, name) {
+    if (!token) return;
+    dmPeer = uid;
+    dmHead.innerHTML = '<b>' + esc(name || '读者') + '</b>';
+    dmText.disabled = false; dmSend.disabled = false;
+    dmLog.innerHTML = '<p class="dm-empty">读取中…</p>';
+    renderDmConvs();
+    post({ action: 'dmthread', token: token, withUid: uid }).then(function (res) {
+      if (!res || !res.ok) throw new Error((res && res.error) || 'failed');
+      var d = res.data || {};
+      if (d.peer && d.peer.name) dmHead.innerHTML = '<b>' + esc(d.peer.name) + '</b>';
+      paintDmLog(d.items || []);
+      loadDm();
+    }).catch(function () { dmLog.innerHTML = '<p class="dm-empty">读取失败，稍后重试。</p>'; });
+  }
+  function sendDm() {
+    var text = (dmText.value || '').trim();
+    if (!dmPeer) { dmStatus.textContent = '先选一个会话'; return; }
+    if (!text) return;
+    dmSend.disabled = true;
+    post({ action: 'dmsend', token: token, toUid: dmPeer, content: text }).then(function (res) {
+      if (!res || !res.ok) throw new Error((res && res.error) || 'failed');
+      dmText.value = '';
+      return post({ action: 'dmthread', token: token, withUid: dmPeer }).then(function (r2) {
+        if (r2 && r2.ok) paintDmLog((r2.data || {}).items || []);
+        loadDm();
+      });
+    }).catch(function (e) {
+      dmStatus.textContent = '发送失败：' + (e.message === 'no_user' ? '找不到这位读者' : e.message);
+    }).then(function () { dmSend.disabled = false; });
+  }
+
+  dmConvs.addEventListener('click', function (e) {
+    var b = e.target.closest ? e.target.closest('.dm-conv') : null;
+    if (!b) return;
+    openDm(b.getAttribute('data-uid'), b.getAttribute('data-name'));
+  });
+  el('dm-start').addEventListener('click', function () {
+    var opt = dmPick.options[dmPick.selectedIndex];
+    if (!dmPick.value) { dmStatus.textContent = '先选一位读者'; return; }
+    openDm(dmPick.value, opt ? opt.getAttribute('data-name') : '');
+    setTimeout(function () { dmText.focus(); }, 60);
+  });
+  dmSend.addEventListener('click', sendDm);
+  dmText.addEventListener('keydown', function (e) {
+    if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') sendDm();
   });
 
   function syncNavLabel() {
@@ -325,6 +468,8 @@
       syncNavLabel();
       paintProfile();
       loadMsgs();
+      loadDm();
+      loadDmPeers();
       if (isAdmin()) loadAll();
     } else {
       whoText.textContent = '未登录';
@@ -336,6 +481,8 @@
       profile.hidden = true;
       panel.hidden = true;
       msgBox.hidden = true;
+      dmBox.hidden = true;
+      dmPeer = null;
       el('adm-title').textContent = '登录';
       syncNavLabel();
     }
@@ -495,8 +642,11 @@
           '<div class="adm-user-meta">' + lastLine + '</div>' +
           '<div class="adm-user-meta">评论 ' + (u.comments || 0) + ' 条'
             + (u.uid ? ' · ID ' + esc(String(u.uid).slice(0, 8)) : '') + '</div>' +
-          '<button type="button" class="sqc-ghost" data-uid="' + esc(u.uid) + '" data-email="' + esc(u.email) + '" data-role="' + (isAdmin ? 'admin' : 'user') + '">' +
-            (isAdmin ? '取消博主' : '设为博主') + '</button>' +
+          '<div class="adm-user-tools">' +
+            '<button type="button" class="sqc-ghost" data-uid="' + esc(u.uid) + '" data-email="' + esc(u.email) + '" data-role="' + (isAdmin ? 'admin' : 'user') + '">' +
+              (isAdmin ? '取消博主' : '设为博主') + '</button>' +
+            (isAdmin ? '<button type="button" class="sqc-ghost" data-dm="' + esc(u.uid) + '" data-dmname="' + esc(u.name) + '">私信</button>' : '') +
+          '</div>' +
         '</div>';
       }).join('');
     }).catch(function (e) {
@@ -595,6 +745,12 @@
   });
 
   el('adm-users').addEventListener('click', function (e) {
+    var dmBtn = e.target.closest ? e.target.closest('button[data-dm]') : null;
+    if (dmBtn) {
+      openDm(dmBtn.getAttribute('data-dm'), dmBtn.getAttribute('data-dmname'));
+      dmBox.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      return;
+    }
     var b = e.target.closest ? e.target.closest('button[data-email]') : null;
     if (!b) return;
     var email = b.getAttribute('data-email');
