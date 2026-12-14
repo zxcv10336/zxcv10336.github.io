@@ -1060,7 +1060,7 @@ html.dark .nav-item:hover { background: rgba(255,255,255,.09); }
 }
 
 /* 私信 */
-.adm-dm { margin-top: 1.4rem; border-top: 1px dashed rgba(168,64,47,.18); padding-top: 1rem; }
+.adm-dm { margin-top: 1.4rem; border-top: 1px dashed rgba(168,64,47,.18); padding-top: 1rem; scroll-margin-top: 4.2rem; }
 .dm-new { display: flex; gap: .5rem; align-items: center; margin: .5rem 0 .7rem; }
 .dm-select { flex: 1; min-width: 0; }
 .dm-wrap { display: flex; gap: .7rem; align-items: stretch; }
