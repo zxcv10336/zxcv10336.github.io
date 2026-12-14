@@ -192,21 +192,21 @@
             </span>
         </div>
 
-        <form id="sqc-form" class="sqc-form" autocomplete="off">
+        <form id="sqc-form" class="sqc-form" autocomplete="off" novalidate>
             <div class="sqc-idas" id="sqc-idas" hidden>
                 <span class="sqc-idas-label">评论身份</span>
                 <button type="button" class="sqc-idchip on" data-idmode="self">以 <b id="sqc-idname">我</b> 身份</button>
                 <button type="button" class="sqc-idchip" data-idmode="anon">匿名</button>
             </div>
             <div class="sqc-row" id="sqc-guest-fields">
-                <input id="sqc-name" class="sqc-input" type="text" maxlength="20" placeholder="昵称（只填昵称就能评论）" required>
+                <input id="sqc-name" class="sqc-input" type="text" maxlength="20" placeholder="昵称（只填昵称就能评论）">
                 <button type="button" class="sqc-ghost sqc-mailbtn" id="sqc-mail-toggle">加邮箱（可选）</button>
             </div>
             <div class="sqc-row" id="sqc-mailrow" hidden>
                 <input id="sqc-email" class="sqc-input" type="email" maxlength="80" placeholder="邮箱（可选，只用于回复提醒，不会公开）">
             </div>
             <div class="sqc-replybar" id="sqc-replybar" hidden>正在回复 <b id="sqc-replywho"></b><button type="button" class="sqc-reply-x" id="sqc-reply-cancel" aria-label="取消回复">×</button></div>
-            <textarea id="sqc-content" class="sqc-textarea" maxlength="1000" placeholder="说点什么…" required></textarea>
+            <textarea id="sqc-content" class="sqc-textarea" maxlength="1000" placeholder="说点什么…"></textarea>
             <input id="sqc-hp" class="sqc-hp" type="text" tabindex="-1" autocomplete="off" aria-hidden="true">
             <div class="sqc-foot">
                 <span id="sqc-msg" class="sqc-msg"></span>
@@ -381,7 +381,7 @@
             try { nameInput.value = localStorage.getItem('sqc_nick') || ''; } catch (e) {}
           }
           nameInput.placeholder = '匿名昵称（别人看到的是这个名字）';
-          nameInput.setAttribute('required', '');
+          nameInput.removeAttribute('required');
         } else {
           whoEl.textContent = '未登录 · 填个昵称就能匿名评论';
           loginBtn.hidden = false; regBtn.hidden = false;
@@ -389,7 +389,7 @@
           idas.hidden = true;
           guestFields.hidden = false;
           nameInput.placeholder = '昵称（只填昵称就能评论）';
-          nameInput.setAttribute('required', '');
+          nameInput.removeAttribute('required');
           if (!nameInput.value) {
             try { nameInput.value = localStorage.getItem('sqc_nick') || ''; } catch (e) {}
           }
