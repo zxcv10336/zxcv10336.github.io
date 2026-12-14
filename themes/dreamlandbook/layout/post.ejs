@@ -181,8 +181,17 @@
         <h3 class="pc-title" id="sqc-title"><i class="ri-chat-3-line"></i>评论 <span id="sqc-count" class="sqc-count"></span><span id="sqc-admin-tag" class="sqc-admin-tag" hidden>博主模式</span></h3>
         <div id="sqc-list" class="sqc-list"><div class="sqc-tip">正在加载评论…</div></div>
 
+        <div class="sqc-authbar">
+            <span class="sqc-authwho" id="sqc-authwho">未登录 · 可直接匿名评论</span>
+            <span class="sqc-authacts">
+                <button type="button" class="sqc-ghost" id="sqc-login-btn">登录</button>
+                <button type="button" class="sqc-ghost sqc-ghost-strong" id="sqc-reg-btn">注册</button>
+                <button type="button" class="sqc-ghost" id="sqc-logout-btn" hidden>退出</button>
+            </span>
+        </div>
+
         <form id="sqc-form" class="sqc-form" autocomplete="off">
-            <div class="sqc-row">
+            <div class="sqc-row" id="sqc-guest-fields">
                 <input id="sqc-name" class="sqc-input" type="text" maxlength="20" placeholder="昵称" required>
                 <input id="sqc-email" class="sqc-input" type="email" maxlength="80" placeholder="邮箱（仅用于识别，不会公开）" required>
             </div>
@@ -193,6 +202,28 @@
                 <button id="sqc-submit" class="sqc-submit" type="submit">发表评论</button>
             </div>
         </form>
+
+        <div class="sqc-auth" id="sqc-auth" hidden>
+            <div class="sqc-auth-mask" data-close></div>
+            <div class="sqc-auth-panel" role="dialog" aria-modal="true" aria-labelledby="sqc-auth-title">
+                <div class="sqc-auth-head">
+                    <span id="sqc-auth-title">登录</span>
+                    <button type="button" class="sqc-auth-x" data-close aria-label="关闭">×</button>
+                </div>
+                <div class="sqc-auth-tabs">
+                    <button type="button" class="sqc-auth-tab on" data-tab="login">登录</button>
+                    <button type="button" class="sqc-auth-tab" data-tab="reg">注册</button>
+                </div>
+                <form id="sqc-auth-form" autocomplete="off">
+                    <input id="sqc-a-name" class="sqc-input" type="text" maxlength="20" placeholder="昵称（2–20 字，评论时显示）" hidden>
+                    <input id="sqc-a-account" class="sqc-input" type="text" maxlength="80" placeholder="邮箱或昵称">
+                    <input id="sqc-a-pass" class="sqc-input" type="password" maxlength="64" placeholder="密码（至少 6 位）">
+                    <div class="sqc-auth-msg" id="sqc-auth-msg"></div>
+                    <button id="sqc-auth-submit" class="sqc-submit" type="submit">登录</button>
+                </form>
+                <p class="sqc-auth-note">账号只用来在评论区认人：不发任何邮件，邮箱不公开显示。不登录也能匿名评论。</p>
+            </div>
+        </div>
     </section>
     <script src="/js/cloudbase.full.js"></script>
     <script>
@@ -210,6 +241,156 @@
       var TOKEN = '';
       try { TOKEN = localStorage.getItem(TOKEN_KEY) || ''; } catch (e) { TOKEN = ''; }
 
+      // ---------- 账号状态 ----------
+      var USER_KEY = 'sqc_user_token';
+      var USER_TOKEN = '';
+      var USER = null;
+      try { USER_TOKEN = localStorage.getItem(USER_KEY) || ''; } catch (e) { USER_TOKEN = ''; }
+      var authEl = document.getElementById('sqc-auth');
+      var authForm = document.getElementById('sqc-auth-form');
+      var authName = document.getElementById('sqc-a-name');
+      var authAccount = document.getElementById('sqc-a-account');
+      var authPass = document.getElementById('sqc-a-pass');
+      var authMsg = document.getElementById('sqc-auth-msg');
+      var authSubmit = document.getElementById('sqc-auth-submit');
+      var authTitle = document.getElementById('sqc-auth-title');
+      var authMode = 'login';
+      var whoEl = document.getElementById('sqc-authwho');
+      var loginBtn = document.getElementById('sqc-login-btn');
+      var regBtn = document.getElementById('sqc-reg-btn');
+      var logoutBtn = document.getElementById('sqc-logout-btn');
+      var guestFields = document.getElementById('sqc-guest-fields');
+
+      function post(payload) {
+        return fetch(API, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        }).then(function (r) { return r.json(); });
+      }
+
+      function syncUserUi() {
+        if (USER) {
+          whoEl.innerHTML = '已登录 · <b>' + esc(USER.name) + '</b>';
+          loginBtn.hidden = true; regBtn.hidden = true; logoutBtn.hidden = false;
+          guestFields.hidden = true;
+          document.getElementById('sqc-name').removeAttribute('required');
+          document.getElementById('sqc-email').removeAttribute('required');
+        } else {
+          whoEl.textContent = '未登录 · 可直接匿名评论';
+          loginBtn.hidden = false; regBtn.hidden = false; logoutBtn.hidden = true;
+          guestFields.hidden = false;
+          document.getElementById('sqc-name').setAttribute('required', '');
+          document.getElementById('sqc-email').setAttribute('required', '');
+        }
+      }
+
+      function setUser(token, user) {
+        USER_TOKEN = token || '';
+        USER = user || null;
+        try {
+          if (USER_TOKEN) localStorage.setItem(USER_KEY, USER_TOKEN);
+          else localStorage.removeItem(USER_KEY);
+        } catch (e) {}
+        syncUserUi();
+        render(lastItems);
+      }
+
+      var lastItems = [];
+
+      function restoreUser() {
+        if (!USER_TOKEN) { syncUserUi(); return; }
+        post({ action: 'me', token: USER_TOKEN }).then(function (res) {
+          if (res && res.ok && res.data && res.data.user) {
+            USER = res.data.user; USER_TOKEN = USER_TOKEN;
+          } else {
+            USER = null; USER_TOKEN = '';
+            try { localStorage.removeItem(USER_KEY); } catch (e) {}
+          }
+          syncUserUi(); render(lastItems);
+        }).catch(function () { syncUserUi(); });
+      }
+
+      function openAuth(mode) {
+        authMode = mode || 'login';
+        document.querySelectorAll('.sqc-auth-tab').forEach(function (t) {
+          t.classList.toggle('on', t.getAttribute('data-tab') === authMode);
+        });
+        var isReg = authMode === 'reg';
+        authTitle.textContent = isReg ? '注册账号' : '登录';
+        authSubmit.textContent = isReg ? '注册并登录' : '登录';
+        authName.hidden = !isReg;
+        if (isReg) {
+          authAccount.placeholder = '邮箱';
+          authAccount.type = 'email';
+        } else {
+          authAccount.placeholder = '邮箱或昵称';
+          authAccount.type = 'text';
+        }
+        authPass.value = '';
+        authMsg.textContent = '';
+        authEl.hidden = false;
+        setTimeout(function () { (isReg ? authName : authAccount).focus(); }, 30);
+      }
+
+      function closeAuth() { authEl.hidden = true; }
+
+      [loginBtn, regBtn].forEach(function (b) {
+        b.addEventListener('click', function () { openAuth(b === regBtn ? 'reg' : 'login'); });
+      });
+      logoutBtn.addEventListener('click', function () {
+        var t = USER_TOKEN;
+        setUser('', null);
+        post({ action: 'logout', token: t }).catch(function () {});
+      });
+
+      authEl.addEventListener('click', function (e) {
+        if (e.target.hasAttribute && e.target.hasAttribute('data-close')) closeAuth();
+        var tab = e.target.closest ? e.target.closest('.sqc-auth-tab') : null;
+        if (tab) openAuth(tab.getAttribute('data-tab'));
+      });
+
+      authForm.addEventListener('submit', function (e) {
+        e.preventDefault();
+        var payload;
+        if (authMode === 'reg') {
+          payload = {
+            action: 'register',
+            name: authName.value.trim(),
+            email: authAccount.value.trim(),
+            password: authPass.value
+          };
+        } else {
+          payload = {
+            action: 'login',
+            account: authAccount.value.trim(),
+            password: authPass.value
+          };
+        }
+        authSubmit.disabled = true;
+        authMsg.textContent = '';
+        post(payload).then(function (res) {
+          if (res && res.ok && res.data && res.data.token) {
+            setUser(res.data.token, res.data.user);
+            closeAuth();
+            msg.textContent = '已登录，评论会显示为 ' + res.data.user.name + '。';
+            return;
+          }
+          var code = (res && res.error) || '';
+          authMsg.textContent = ({
+            email_taken: '这个邮箱已经注册过了，直接登录吧。',
+            name_taken: '这个昵称已被占用，换一个。',
+            bad_credentials: '邮箱/昵称或密码不对。',
+            bad_password: '密码至少 6 位。',
+            bad_name: '昵称至少 2 个字。',
+            bad_email: '邮箱格式看起来不对。',
+            taken: '昵称或邮箱已被占用。'
+          })[code] || '操作失败，请稍后再试。';
+        }).catch(function () {
+          authMsg.textContent = '网络异常，请稍后再试。';
+        }).then(function () { authSubmit.disabled = false; });
+      });
+
       function syncAdminUi() {
         adminTag.hidden = !TOKEN;
       }
@@ -225,6 +406,7 @@
         return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()) + ' ' + p(d.getHours()) + ':' + p(d.getMinutes());
       }
       function render(items) {
+        lastItems = items || [];
         countEl.textContent = items.length ? '(' + items.length + ')' : '';
         if (!items.length) {
           listEl.innerHTML = '<div class="sqc-tip">还没有评论，来坐第一排。</div>';
@@ -246,6 +428,7 @@
           return '<article class="sqc-item' + (it.pinned ? ' sqc-pinned' : '') + '">' +
             '<div class="sqc-meta"><span class="sqc-name">' + esc(it.name) + '</span>' +
             (it.pinned ? '<span class="sqc-badge">置顶</span>' : '') +
+            (USER && it.uid && it.uid === USER.uid ? '<span class="sqc-me">我</span>' : '') +
             '<time>' + fmt(it.createdAt) + '</time></div>' +
             '<div class="sqc-body">' + esc(it.content).replace(/\n/g, '<br>') + '</div>' +
             tools +
@@ -271,14 +454,21 @@
         var email = document.getElementById('sqc-email').value.trim();
         var content = document.getElementById('sqc-content').value.trim();
         var hp = document.getElementById('sqc-hp').value;
-        if (!name || !email || !content) { msg.textContent = '昵称、邮箱和内容都要填。'; return; }
+        if (!USER && (!name || !email)) { msg.textContent = '昵称、邮箱和内容都要填（也可以先登录）。'; return; }
+        if (!content) { msg.textContent = '评论内容不能为空。'; return; }
         btn.disabled = true; btn.textContent = '发送中…'; msg.textContent = '';
+        var payload = USER
+          ? { action: 'add', page: page, content: content, token: USER_TOKEN, hp: hp }
+          : { action: 'add', page: page, name: name, email: email, content: content, hp: hp };
         fetch(API, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ action: 'add', page: page, name: name, email: email, content: content, hp: hp })
+          body: JSON.stringify(payload)
         }).then(function (r) { return r.json(); }).then(function (res) {
-          if (!res || !res.ok) throw new Error((res && res.error) || 'send_failed');
+          if (!res || !res.ok) {
+            if (res && res.error === 'session_expired') { setUser('', null); msg.textContent = '登录已过期，请重新登录。'; return; }
+            throw new Error((res && res.error) || 'send_failed');
+          }
           document.getElementById('sqc-content').value = '';
           msg.textContent = '已发表。';
           load();
@@ -344,6 +534,8 @@
       ['mouseup', 'mouseleave', 'touchend', 'touchcancel'].forEach(function (n) { titleEl.addEventListener(n, pressEnd); });
 
       syncAdminUi();
+      syncUserUi();
+      restoreUser();
       load();
     })();
     </script>
