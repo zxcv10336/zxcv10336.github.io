@@ -103,6 +103,10 @@ html.dark .home-hero-dl { background: #c25540; border-color: #c25540; }
 html.dark .home-hero-dl:hover { background: #d06350; }
 html.dark .home-hero-dl-tag { color: #a8402f; }
 
+.home-hero-dl-alt { margin: .55rem 0 0; font-size: .7rem; color: #9a9a9a; }
+.home-hero-dl-alt a { color: #a8402f; text-decoration: none; border-bottom: 1px dashed rgba(168,64,47,.45); }
+.home-hero-dl-alt a:hover { color: #8f3628; }
+
 .home-grid {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -421,6 +425,10 @@ html.dark .side-card { background: rgba(255, 255, 255, .03); }
 html.dark .home-hero-dl { background: #c25540; border-color: #c25540; }
 html.dark .home-hero-dl:hover { background: #d06350; }
 html.dark .home-hero-dl-tag { color: #a8402f; }
+
+.home-hero-dl-alt { margin: .55rem 0 0; font-size: .7rem; color: #9a9a9a; }
+.home-hero-dl-alt a { color: #a8402f; text-decoration: none; border-bottom: 1px dashed rgba(168,64,47,.45); }
+.home-hero-dl-alt a:hover { color: #8f3628; }
 
 .home-grid {
     grid-template-columns: minmax(0, 1fr) 19rem;

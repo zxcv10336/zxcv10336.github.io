@@ -257,4 +257,7 @@ html.dark .intro-socials a:hover i { color: #fff; }
 html.dark .intro-dl { background: #c25540; border-color: #c25540; }
 html.dark .intro-dl:hover { background: #d06350; }
 html.dark .intro-dl em { color: #a8402f; }
-.intro-dl + .intro-hint { margin-top: 1.9rem; }
+.intro-dl-alt { margin: .6rem 0 0; font-size: .7rem; color: #9a9a9a; }
+.intro-dl-alt a { color: #a8402f; text-decoration: none; border-bottom: 1px dashed rgba(168,64,47,.45); }
+.intro-dl-alt a:hover { color: #8f3628; }
+.intro-dl + .intro-dl-alt + .intro-hint { margin-top: 1.6rem; }
