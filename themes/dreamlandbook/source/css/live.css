@@ -526,6 +526,84 @@ html.dark .copy-fallback-panel { background: #1c1c20; }
 
 .giscus-wrap { min-height: 8rem; }
 
+/* ================= 评论（匿名） ================= */
+.sqc-count { font-weight: 400; color: rgba(128,128,128,.8); font-size: .8rem; }
+
+.sqc-list { display: flex; flex-direction: column; gap: .85rem; margin-bottom: 1.25rem; }
+
+.sqc-tip {
+  padding: 1.1rem 0;
+  font-size: .85rem;
+  color: rgba(120,120,120,.9);
+}
+
+.sqc-item {
+  padding: .85rem 1rem;
+  border: 1px solid rgba(128,128,128,.16);
+  border-radius: .6rem;
+  background: rgba(255,255,255,.55);
+}
+
+html.dark .sqc-item { background: rgba(255,255,255,.04); border-color: rgba(255,255,255,.1); }
+
+.sqc-meta {
+  display: flex;
+  align-items: baseline;
+  gap: .6rem;
+  margin-bottom: .35rem;
+}
+
+.sqc-name { font-weight: 600; font-size: .88rem; color: #8c2f24; }
+html.dark .sqc-name { color: #e08a7c; }
+
+.sqc-meta time { font-size: .72rem; color: rgba(130,130,130,.9); }
+
+.sqc-body { font-size: .92rem; line-height: 1.75; color: #333; word-break: break-word; }
+html.dark .sqc-body { color: #ddd; }
+
+.sqc-form { display: flex; flex-direction: column; gap: .7rem; }
+
+.sqc-row { display: flex; gap: .7rem; }
+@media (max-width: 640px) { .sqc-row { flex-direction: column; } }
+
+.sqc-input, .sqc-textarea {
+  width: 100%;
+  box-sizing: border-box;
+  padding: .6rem .75rem;
+  border: 1px solid rgba(128,128,128,.25);
+  border-radius: .45rem;
+  background: rgba(255,255,255,.7);
+  color: #333;
+  font-size: .88rem;
+  outline: none;
+  transition: border-color .2s;
+}
+html.dark .sqc-input, html.dark .sqc-textarea { background: rgba(255,255,255,.05); color: #eee; border-color: rgba(255,255,255,.14); }
+.sqc-input:focus, .sqc-textarea:focus { border-color: #a8402f; }
+
+.sqc-textarea { min-height: 6.5rem; resize: vertical; line-height: 1.7; }
+
+.sqc-hp { position: absolute; left: -9999px; width: 1px; height: 1px; opacity: 0; }
+
+.sqc-foot { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
+
+.sqc-msg { font-size: .8rem; color: #8c2f24; }
+html.dark .sqc-msg { color: #e08a7c; }
+
+.sqc-submit {
+  padding: .55rem 1.15rem;
+  border: none;
+  border-radius: .45rem;
+  background: #9e3b2e;
+  color: #fff;
+  font-size: .85rem;
+  cursor: pointer;
+  transition: opacity .2s, transform .1s;
+}
+.sqc-submit:hover { opacity: .9; }
+.sqc-submit:active { transform: translateY(1px); }
+.sqc-submit:disabled { opacity: .6; cursor: default; }
+
 /* ================= 通用弹层 ================= */
 .ysy-modal {
   position: fixed;

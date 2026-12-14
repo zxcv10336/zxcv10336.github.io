@@ -176,28 +176,97 @@
     <% } %>
 
     <!-- 评论 -->
+    <!-- 评论（CloudBase 匿名评论：昵称 + 邮箱，无需登录） -->
     <section class="post-comments" id="post-comments">
-        <h3 class="pc-title"><i class="ri-chat-3-line"></i>评论</h3>
-        <div id="giscus-wrap" class="giscus-wrap">
-        <script src="https://giscus.app/client.js"
-                data-repo="zxcv10336/zxcv10336.github.io"
-                data-repo-id="R_kgDOWP8gtA"
-                data-category="General"
-                data-category-id="DIC_kwDOWP8gtM4DNTOd"
-                data-mapping="specific"
-                data-term="<%= page.title %>"
-                data-strict="1"
-                data-reactions-enabled="1"
-                data-emit-metadata="0"
-                data-input-position="top"
-                data-theme="preferred_color_scheme"
-                data-lang="zh-CN"
-                data-loading="lazy"
-                crossorigin="anonymous"
-                async>
-        </script>
-        </div>
+        <h3 class="pc-title"><i class="ri-chat-3-line"></i>评论 <span id="sqc-count" class="sqc-count"></span></h3>
+        <div id="sqc-list" class="sqc-list"><div class="sqc-tip">正在加载评论…</div></div>
+
+        <form id="sqc-form" class="sqc-form" autocomplete="off">
+            <div class="sqc-row">
+                <input id="sqc-name" class="sqc-input" type="text" maxlength="20" placeholder="昵称" required>
+                <input id="sqc-email" class="sqc-input" type="email" maxlength="80" placeholder="邮箱（仅用于识别，不会公开）" required>
+            </div>
+            <textarea id="sqc-content" class="sqc-textarea" maxlength="1000" placeholder="说点什么…" required></textarea>
+            <input id="sqc-hp" class="sqc-hp" type="text" tabindex="-1" autocomplete="off" aria-hidden="true">
+            <div class="sqc-foot">
+                <span id="sqc-msg" class="sqc-msg"></span>
+                <button id="sqc-submit" class="sqc-submit" type="submit">发表评论</button>
+            </div>
+        </form>
     </section>
+    <script>
+    (function () {
+      var API = 'https://blog-comments-d2gksh59ma1ca2251-1302066905.ap-shanghai.app.tcloudbase.com/comments';
+      var page = location.pathname.replace(/\/?$/, '/');
+      var listEl = document.getElementById('sqc-list');
+      var countEl = document.getElementById('sqc-count');
+      var form = document.getElementById('sqc-form');
+      var msg = document.getElementById('sqc-msg');
+      var btn = document.getElementById('sqc-submit');
+
+      function esc(s) {
+        return String(s || '').replace(/[&<>"']/g, function (c) {
+          return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+        });
+      }
+      function fmt(t) {
+        var d = new Date(t || Date.now());
+        function p(n) { return n < 10 ? '0' + n : '' + n; }
+        return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()) + ' ' + p(d.getHours()) + ':' + p(d.getMinutes());
+      }
+      function render(items) {
+        countEl.textContent = items.length ? '(' + items.length + ')' : '';
+        if (!items.length) {
+          listEl.innerHTML = '<div class="sqc-tip">还没有评论，来坐第一排。</div>';
+          return;
+        }
+        listEl.innerHTML = items.map(function (it) {
+          return '<article class="sqc-item">' +
+            '<div class="sqc-meta"><span class="sqc-name">' + esc(it.name) + '</span><time>' + fmt(it.createdAt) + '</time></div>' +
+            '<div class="sqc-body">' + esc(it.content).replace(/\n/g, '<br>') + '</div>' +
+          '</article>';
+        }).join('');
+      }
+      function load() {
+        fetch(API, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ action: 'list', page: page })
+        }).then(function (r) { return r.json(); }).then(function (res) {
+          if (!res || !res.ok) throw new Error((res && res.error) || 'load_failed');
+          render(res.data || []);
+        }).catch(function () {
+          listEl.innerHTML = '<div class="sqc-tip">评论加载失败，请刷新重试。</div>';
+        });
+      }
+
+      form.addEventListener('submit', function (e) {
+        e.preventDefault();
+        var name = document.getElementById('sqc-name').value.trim();
+        var email = document.getElementById('sqc-email').value.trim();
+        var content = document.getElementById('sqc-content').value.trim();
+        var hp = document.getElementById('sqc-hp').value;
+        if (!name || !email || !content) { msg.textContent = '昵称、邮箱和内容都要填。'; return; }
+        btn.disabled = true; btn.textContent = '发送中…'; msg.textContent = '';
+        fetch(API, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ action: 'add', page: page, name: name, email: email, content: content, hp: hp })
+        }).then(function (r) { return r.json(); }).then(function (res) {
+          if (!res || !res.ok) throw new Error((res && res.error) || 'send_failed');
+          document.getElementById('sqc-content').value = '';
+          msg.textContent = '已发表。';
+          load();
+        }).catch(function () {
+          msg.textContent = '发送失败，请稍后再试。';
+        }).then(function () {
+          btn.disabled = false; btn.textContent = '发表评论';
+        });
+      });
+
+      load();
+    })();
+    </script>
 </section>
 <!-- js inspect -->
 <%- partial('_plugins/code_unfold') %>
