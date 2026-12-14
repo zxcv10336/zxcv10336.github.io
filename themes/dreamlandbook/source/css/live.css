@@ -1449,3 +1449,202 @@ html.dark .sqc-empty-title { color: #e6e1db; }
 
 /* 浏览量 */
 .sqc-pv { font-weight: 600; font-variant-numeric: tabular-nums; }
+
+/* ================= 后台 v2：纸墨朱红的分块控制台 ================= */
+.adm-wrap { max-width: 66rem; padding: 1.6rem 1.15rem 3.5rem; }
+
+.adm-hero {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 1.2rem;
+  flex-wrap: wrap;
+  padding: 0 .2rem 1rem;
+  border-bottom: 1px solid rgba(158, 59, 46, .14);
+  margin-bottom: 1.1rem;
+}
+.adm-eyebrow {
+  margin: 0 0 .35rem;
+  font-size: .6rem;
+  letter-spacing: .26em;
+  color: rgba(150, 138, 128, .95);
+}
+.adm-hero .adm-title {
+  margin: 0;
+  font-size: 1.85rem;
+  line-height: 1.2;
+  letter-spacing: .06em;
+  font-family: "LXGW WenKai", "Noto Serif SC", Georgia, serif;
+  color: #6d2a20;
+}
+.adm-hero .adm-sub {
+  margin: .45rem 0 0;
+  font-size: .78rem;
+  color: rgba(120, 110, 100, .95);
+}
+.adm-hero-side {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: .55rem;
+}
+.adm-hero .adm-who {
+  font-size: .78rem;
+  letter-spacing: .02em;
+}
+.adm-hero .adm-actions { margin: 0; justify-content: flex-end; }
+
+.adm-card {
+  padding: 0;
+  background: none;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+.adm-card + .adm-card { margin-top: 0; }
+
+.adm-block {
+  padding: 1.05rem 1.15rem 1.15rem;
+  margin-top: 1rem;
+  background: rgba(255, 253, 250, .72);
+  border: 1px solid rgba(158, 59, 46, .14);
+  border-radius: 16px;
+  box-shadow: 0 1px 0 rgba(255, 255, 255, .6) inset, 0 6px 18px rgba(120, 84, 60, .05);
+}
+.adm-block:first-of-type { margin-top: 0; }
+.adm-block[hidden] { display: none; }
+
+.adm-block-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: .8rem;
+  flex-wrap: wrap;
+  padding-bottom: .65rem;
+  margin-bottom: .9rem;
+  border-bottom: 1px dashed rgba(158, 59, 46, .18);
+}
+.adm-block-head .adm-mini { margin: 0; }
+
+.adm-title-sm {
+  display: inline-flex;
+  align-items: center;
+  gap: .4rem;
+  margin: 0;
+  font-size: .98rem;
+  letter-spacing: .04em;
+  color: #7d3226;
+}
+.adm-title-sm i {
+  font-size: 1rem;
+  color: rgba(158, 59, 46, .62);
+}
+
+/* 个人信息：左头像、右表单 */
+.prf-grid {
+  display: grid;
+  grid-template-columns: 168px minmax(0, 1fr);
+  gap: 1.4rem;
+  align-items: start;
+}
+.prf-aside {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: .55rem;
+}
+.prf-aside .prf-avatar {
+  width: 88px;
+  height: 88px;
+  border-radius: 50%;
+  border: 1px solid rgba(158, 59, 46, .2);
+  background-size: cover;
+  background-position: center;
+}
+.prf-aside .prf-meta {
+  margin: .1rem 0 0;
+  font-size: .68rem;
+  line-height: 1.7;
+  color: rgba(130, 120, 112, .95);
+}
+.prf-form {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: .7rem .85rem;
+  max-width: none;
+  margin-top: 0;
+}
+.prf-form .prf-label:last-child { grid-column: 1 / -1; }
+.prf-form .prf-bio { min-height: 4.8rem; }
+.prf-main .adm-form-foot { margin-top: .8rem; }
+
+/* 统计块 */
+.adm-stats { gap: .55rem; }
+.adm-stat {
+  padding: .75rem .85rem;
+  border-radius: 12px;
+  background: rgba(158, 59, 46, .045);
+  border: 1px solid rgba(158, 59, 46, .1);
+}
+.adm-stat b {
+  display: block;
+  font-size: 1.42rem;
+  line-height: 1.2;
+  font-family: "LXGW WenKai", "Noto Serif SC", Georgia, serif;
+  color: #9e3b2e;
+  font-variant-numeric: tabular-nums;
+}
+.adm-stat span { font-size: .68rem; letter-spacing: .02em; }
+
+/* 表单控件统一成纸感 */
+.adm-block .sqc-input {
+  background: rgba(255, 255, 255, .78);
+  border: 1px solid rgba(158, 59, 46, .16);
+  border-radius: 10px;
+}
+.adm-block .sqc-input:focus {
+  border-color: rgba(158, 59, 46, .45);
+  box-shadow: 0 0 0 3px rgba(158, 59, 46, .09);
+  outline: none;
+}
+.adm-block .sqc-ghost { border-radius: 999px; }
+.adm-block .sqc-submit { border-radius: 999px; padding: .42rem 1.25rem; }
+.adm-form { max-width: 24rem; gap: .6rem; }
+.adm-toolbar { margin: .2rem 0 .6rem; }
+.adm-toolbar .sqc-input { flex: 1 1 14rem; }
+.adm-item { background: rgba(255, 255, 255, .78); border-radius: 12px; }
+
+/* 折叠块与内容区留白 */
+.adm-sub-block { margin-top: 1.15rem; padding-top: .9rem; }
+.adm-fold { border-top: 1px dashed rgba(158, 59, 46, .16); }
+.adm-users { gap: .5rem; }
+.adm-user { border-radius: 12px; }
+
+/* 深色 */
+html.dark .adm-card { background: none; border: 0; }
+html.dark .adm-hero { border-bottom-color: rgba(224, 138, 124, .16); }
+html.dark .adm-hero .adm-title { color: #e8b3a8; }
+html.dark .adm-block {
+  background: rgba(255, 255, 255, .035);
+  border-color: rgba(224, 138, 124, .16);
+  box-shadow: none;
+}
+html.dark .adm-block-head { border-bottom-color: rgba(224, 138, 124, .16); }
+html.dark .adm-title-sm { color: #e8b3a8; }
+html.dark .adm-stat { background: rgba(255, 255, 255, .04); border-color: rgba(255, 255, 255, .08); }
+html.dark .adm-stat b { color: #e08a7c; }
+html.dark .adm-block .sqc-input { background: rgba(255, 255, 255, .05); border-color: rgba(255, 255, 255, .12); }
+html.dark .adm-item { background: rgba(255, 255, 255, .045); }
+
+@media (max-width: 720px) {
+  .adm-wrap { padding: 1.1rem .85rem 2.6rem; }
+  .adm-hero { align-items: flex-start; flex-direction: column; }
+  .adm-hero-side { width: 100%; align-items: flex-start; }
+  .adm-hero .adm-actions { justify-content: flex-start; }
+  .prf-grid { grid-template-columns: minmax(0, 1fr); gap: .9rem; }
+  .prf-aside { flex-direction: row; align-items: center; flex-wrap: wrap; }
+  .prf-aside .prf-avatar { width: 64px; height: 64px; }
+  .prf-aside .prf-meta { width: 100%; }
+  .prf-form { grid-template-columns: minmax(0, 1fr); }
+  .adm-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}

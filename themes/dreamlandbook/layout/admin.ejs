@@ -1,21 +1,25 @@
 <main id="content-inner" class="adm-wrap">
-  <section class="adm-card">
-    <div class="adm-head">
-      <div>
-        <h1 class="adm-title" id="adm-title">后台</h1>
-      </div>
+  <header class="adm-hero">
+    <div class="adm-hero-main">
+      <p class="adm-eyebrow">SITE CONSOLE</p>
+      <h1 class="adm-title" id="adm-title">后台</h1>
+      <p class="adm-sub" id="adm-sub">评论、消息、友链和站点数据，都收在这一页。</p>
+    </div>
+    <div class="adm-hero-side">
       <div class="adm-who" id="adm-who">
         <span id="adm-who-text">未登录</span>
         <span class="adm-pill" id="adm-role" hidden>博主</span>
       </div>
+      <div class="adm-actions" id="adm-actions">
+        <button type="button" class="sqc-ghost" id="adm-login">登录</button>
+        <button type="button" class="sqc-ghost sqc-ghost-strong" id="adm-register">注册</button>
+        <button type="button" class="sqc-ghost" id="adm-pass" hidden>改密码</button>
+        <button type="button" class="sqc-ghost" id="adm-logout" hidden>退出</button>
+      </div>
     </div>
+  </header>
 
-    <div class="adm-actions" id="adm-actions">
-      <button type="button" class="sqc-ghost" id="adm-login">登录</button>
-      <button type="button" class="sqc-ghost sqc-ghost-strong" id="adm-register">注册</button>
-      <button type="button" class="sqc-ghost" id="adm-pass" hidden>改密码</button>
-      <button type="button" class="sqc-ghost" id="adm-logout" hidden>退出</button>
-    </div>
+  <section class="adm-card">
 
     <form class="adm-form" id="adm-form" hidden>
       <input class="sqc-input" id="adm-f-name" type="text" maxlength="20" placeholder="昵称（注册用，2–20 字）" hidden>
@@ -29,46 +33,51 @@
       </div>
     </form>
 
-    <div class="adm-profile" id="adm-profile" hidden>
-      <h2 class="adm-title-sm">个人信息</h2>
-      <div class="prf-head">
-        <div class="prf-avatar" id="prf-avatar"></div>
-        <div class="prf-pick">
+    <div class="adm-profile adm-block" id="adm-profile" hidden>
+      <div class="adm-block-head">
+        <h2 class="adm-title-sm"><i class="ri-user-3-line"></i>个人信息</h2>
+        <span class="adm-mini">头像、昵称和简介会同步到站点与评论区</span>
+      </div>
+      <div class="prf-grid">
+        <div class="prf-aside">
+          <div class="prf-avatar" id="prf-avatar"></div>
           <button type="button" class="sqc-ghost" id="prf-pick">更换头像</button>
           <input type="file" id="prf-file" accept="image/*" hidden>
+          <p class="prf-meta" id="prf-meta"></p>
+        </div>
+        <div class="prf-main">
+          <div class="prf-form">
+            <label class="prf-label">昵称
+              <input class="sqc-input" id="prf-name" type="text" maxlength="20" placeholder="2–20 个字">
+            </label>
+            <label class="prf-label">邮箱
+              <input class="sqc-input" id="prf-mail" type="text" disabled>
+            </label>
+            <label class="prf-label">自我介绍
+              <textarea class="sqc-input prf-bio" id="prf-bio" rows="3" maxlength="200" placeholder="写点关于自己的话，最多 200 字"></textarea>
+            </label>
+          </div>
+          <div class="adm-msg" id="prf-msg"></div>
+          <div class="adm-form-foot">
+            <button type="button" class="sqc-submit" id="prf-save">保存</button>
+            <span class="prf-count" id="prf-count">0 / 200</span>
+          </div>
         </div>
       </div>
-      <div class="prf-form">
-        <label class="prf-label">昵称
-          <input class="sqc-input" id="prf-name" type="text" maxlength="20" placeholder="2–20 个字">
-        </label>
-        <label class="prf-label">邮箱
-          <input class="sqc-input" id="prf-mail" type="text" disabled>
-        </label>
-        <label class="prf-label">自我介绍
-          <textarea class="sqc-input prf-bio" id="prf-bio" rows="3" maxlength="200" placeholder="写点关于自己的话，最多 200 字"></textarea>
-        </label>
-      </div>
-      <div class="adm-msg" id="prf-msg"></div>
-      <div class="adm-form-foot">
-        <button type="button" class="sqc-submit" id="prf-save">保存</button>
-        <span class="prf-count" id="prf-count">0 / 200</span>
-      </div>
-      <p class="prf-meta" id="prf-meta"></p>
     </div>
 
-    <div class="adm-msgs" id="adm-msgs" hidden>
+    <div class="adm-msgs adm-block" id="adm-msgs" hidden>
       <div class="adm-sub-head">
-        <h3 class="adm-title-sm">消息</h3>
+        <h3 class="adm-title-sm"><i class="ri-notification-3-line"></i>消息</h3>
         <span class="adm-mini" id="msg-count"></span>
       </div>
       <div class="adm-msg-list" id="msg-list"></div>
       <button type="button" class="sqc-ghost" id="msg-read" hidden>全部标为已读</button>
     </div>
 
-    <div class="adm-dm" id="adm-dm" hidden>
+    <div class="adm-dm adm-block" id="adm-dm" hidden>
       <div class="adm-sec-head">
-        <h3 class="adm-title-sm">私信</h3>
+        <h3 class="adm-title-sm"><i class="ri-chat-3-line"></i>私信</h3>
         <span class="adm-mini" id="dm-status"></span>
       </div>
       <div class="dm-new" id="dm-new" hidden>
@@ -116,7 +125,11 @@
       </div>
     </div>
 
-    <div class="adm-panel" id="adm-panel" hidden>
+    <div class="adm-panel adm-block" id="adm-panel" hidden>
+      <div class="adm-block-head">
+        <h2 class="adm-title-sm"><i class="ri-chat-check-line"></i>评论管理</h2>
+        <span class="adm-mini">按文章、昵称或内容筛选，置顶与删除都在这里</span>
+      </div>
       <div class="adm-stats">
         <div class="adm-stat"><b id="adm-total">—</b><span>评论总数</span></div>
         <div class="adm-stat"><b id="adm-today">—</b><span>今日新增</span></div>
