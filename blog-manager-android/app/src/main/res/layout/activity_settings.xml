@@ -14,7 +14,7 @@
         android:minHeight="52dp"
         android:background="?attr/cPaper"
         app:navigationIcon="@drawable/ic_back"
-        app:title="设置"
+        app:title="部署与登录"
         app:titleCentered="true" />
 
     <androidx.core.widget.NestedScrollView
@@ -33,7 +33,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginStart="16dp"
-                android:layout_marginTop="6dp"
+                android:layout_marginTop="10dp"
                 android:layout_marginEnd="16dp"
                 app:cardBackgroundColor="?attr/cSurface"
                 app:cardCornerRadius="20dp"
@@ -50,55 +50,6 @@
                     android:paddingEnd="16dp"
                     android:paddingBottom="6dp">
 
-                    <TextView
-                        style="@style/SectionLabel"
-                        android:layout_marginTop="10dp"
-                        android:text="博客管理" />
-
-                    <LinearLayout
-                        android:id="@+id/go_theme"
-                        android:layout_width="match_parent"
-                        android:layout_height="56dp"
-                        android:background="?attr/selectableItemBackground"
-                        android:clickable="true"
-                        android:focusable="true"
-                        android:gravity="center_vertical"
-                        android:orientation="horizontal">
-
-                        <ImageView
-                            android:layout_width="20dp"
-                            android:layout_height="20dp"
-                            android:src="@drawable/ic_theme" />
-
-                        <LinearLayout
-                            android:layout_width="0dp"
-                            android:layout_height="wrap_content"
-                            android:layout_marginStart="14dp"
-                            android:layout_weight="1"
-                            android:orientation="vertical">
-
-                            <TextView
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content"
-                                android:text="主题"
-                                android:textColor="?attr/cInk"
-                                android:textSize="15sp" />
-
-                        </LinearLayout>
-
-                        <TextView
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:text="›"
-                            android:textColor="?attr/cInkSoft"
-                            android:textSize="22sp" />
-                    </LinearLayout>
-
-                    <View
-                        android:layout_width="match_parent"
-                        android:layout_height="1dp"
-                        android:background="?attr/cLine" />
-
                     <LinearLayout
                         android:id="@+id/go_deploy"
                         android:layout_width="match_parent"
@@ -114,107 +65,14 @@
                             android:layout_height="20dp"
                             android:src="@drawable/ic_send" />
 
-                        <LinearLayout
-                            android:layout_width="0dp"
-                            android:layout_height="wrap_content"
-                            android:layout_marginStart="14dp"
-                            android:layout_weight="1"
-                            android:orientation="vertical">
-
-                            <TextView
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content"
-                                android:text="部署与登录"
-                                android:textColor="?attr/cInk"
-                                android:textSize="15sp" />
-
-                        </LinearLayout>
-
                         <TextView
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:text="›"
-                            android:textColor="?attr/cInkSoft"
-                            android:textSize="22sp" />
-                    </LinearLayout>
-                    <View
-                        android:layout_width="match_parent"
-                        android:layout_height="1dp"
-                        android:background="?attr/cLine" />
-
-                    <LinearLayout
-                        android:id="@+id/go_update"
-                        android:layout_width="match_parent"
-                        android:layout_height="56dp"
-                        android:background="?attr/selectableItemBackground"
-                        android:clickable="true"
-                        android:focusable="true"
-                        android:gravity="center_vertical"
-                        android:orientation="horizontal">
-
-                        <ImageView
-                            android:layout_width="20dp"
-                            android:layout_height="20dp"
-                            android:src="@drawable/ic_refresh" />
-
-                        <LinearLayout
                             android:layout_width="0dp"
                             android:layout_height="wrap_content"
                             android:layout_marginStart="14dp"
                             android:layout_weight="1"
-                            android:orientation="vertical">
-
-                            <TextView
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content"
-                                android:text="检查更新"
-                                android:textColor="?attr/cInk"
-                                android:textSize="15sp" />
-
-                        </LinearLayout>
-
-                        <TextView
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:text="›"
-                            android:textColor="?attr/cInkSoft"
-                            android:textSize="22sp" />
-                    </LinearLayout>
-                    <View
-                        android:layout_width="match_parent"
-                        android:layout_height="1dp"
-                        android:background="?attr/cLine" />
-
-                    <LinearLayout
-                        android:id="@+id/go_repo"
-                        android:layout_width="match_parent"
-                        android:layout_height="56dp"
-                        android:background="?attr/selectableItemBackground"
-                        android:clickable="true"
-                        android:focusable="true"
-                        android:gravity="center_vertical"
-                        android:orientation="horizontal">
-
-                        <ImageView
-                            android:layout_width="20dp"
-                            android:layout_height="20dp"
-                            android:src="@drawable/ic_book" />
-
-                        <LinearLayout
-                            android:layout_width="0dp"
-                            android:layout_height="wrap_content"
-                            android:layout_marginStart="14dp"
-                            android:layout_weight="1"
-                            android:orientation="vertical">
-
-                            <TextView
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content"
-                                android:text="开源仓库"
-                                android:textColor="?attr/cInk"
-                                android:textSize="15sp" />
-
-                        </LinearLayout>
+                            android:text="部署与登录"
+                            android:textColor="?attr/cInk"
+                            android:textSize="15sp" />
 
                         <TextView
                             android:layout_width="wrap_content"
@@ -244,21 +102,14 @@
                             android:layout_height="20dp"
                             android:src="@drawable/ic_search" />
 
-                        <LinearLayout
+                        <TextView
                             android:layout_width="0dp"
                             android:layout_height="wrap_content"
                             android:layout_marginStart="14dp"
                             android:layout_weight="1"
-                            android:orientation="vertical">
-
-                            <TextView
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content"
-                                android:text="网络诊断"
-                                android:textColor="?attr/cInk"
-                                android:textSize="15sp" />
-
-                        </LinearLayout>
+                            android:text="网络诊断"
+                            android:textColor="?attr/cInk"
+                            android:textSize="15sp" />
 
                         <TextView
                             android:layout_width="wrap_content"
@@ -269,8 +120,6 @@
                     </LinearLayout>
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
-
-
 
             <TextView
                 android:id="@+id/version_text"

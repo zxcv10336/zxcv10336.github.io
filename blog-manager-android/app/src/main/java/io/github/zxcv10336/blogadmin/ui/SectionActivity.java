@@ -100,7 +100,15 @@ public class SectionActivity extends BaseActivity {
             addRow(card, "字号调节", "整站文字放大缩小", v ->
                     startActivity(new Intent(this, FontActivity.class)), !Account.isAdmin());
             addRow(card, "检查更新", "当前版本 v" + BuildConfig.VERSION_NAME,
-                    v -> checkUpdate(), false);
+                    v -> checkUpdate(), true);
+            addRow(card, "开源仓库", "源码与版本记录都在 GitHub 上", v -> {
+                try {
+                    startActivity(new Intent(Intent.ACTION_VIEW,
+                            android.net.Uri.parse(UpdateManager.REPO_URL)));
+                } catch (Exception e) {
+                    Toast.makeText(this, UpdateManager.REPO_URL, Toast.LENGTH_LONG).show();
+                }
+            }, false);
             return;
         }
 

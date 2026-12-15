@@ -1,7 +1,6 @@
 package io.github.zxcv10336.blogadmin.ui;
 
 import android.content.Intent;
-import android.net.Uri;
 import android.os.Bundle;
 import android.widget.TextView;
 import android.widget.Toast;
@@ -12,9 +11,6 @@ import io.github.zxcv10336.blogadmin.BuildConfig;
 import io.github.zxcv10336.blogadmin.DeployActivity;
 import io.github.zxcv10336.blogadmin.Prefs;
 import io.github.zxcv10336.blogadmin.R;
-import io.github.zxcv10336.blogadmin.ThemeActivity;
-import io.github.zxcv10336.blogadmin.UpdateDialog;
-import io.github.zxcv10336.blogadmin.UpdateManager;
 import io.github.zxcv10336.blogadmin.NetDiag;
 
 public class SettingsActivity extends BaseActivity {
@@ -34,11 +30,8 @@ public class SettingsActivity extends BaseActivity {
         TextView version = findViewById(R.id.version_text);
         version.setText("博客管理器 v" + BuildConfig.VERSION_NAME + " · 开源版");
 
-        findViewById(R.id.go_theme).setOnClickListener(v ->
-                startActivity(new Intent(this, ThemeActivity.class)));
         findViewById(R.id.go_deploy).setOnClickListener(v ->
                 startActivity(new Intent(this, DeployActivity.class)));
-        findViewById(R.id.go_update).setOnClickListener(v -> checkUpdate());
         findViewById(R.id.go_diag).setOnClickListener(v -> {
             Toast.makeText(this, "正在诊断网络…", Toast.LENGTH_SHORT).show();
             NetDiag.run(this, report -> new com.google.android.material.dialog.MaterialAlertDialogBuilder(this)
@@ -46,29 +39,6 @@ public class SettingsActivity extends BaseActivity {
                     .setMessage(report)
                     .setPositiveButton("好", null)
                     .show());
-        });
-        findViewById(R.id.go_repo).setOnClickListener(v -> {
-            try {
-                startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(UpdateManager.REPO_URL)));
-            } catch (Exception e) {
-                Toast.makeText(this, UpdateManager.REPO_URL, Toast.LENGTH_LONG).show();
-            }
-        });
-    }
-
-    private void checkUpdate() {
-        Toast.makeText(this, "正在检查更新…", Toast.LENGTH_SHORT).show();
-        UpdateManager.check(this, new UpdateManager.CheckCallback() {
-            @Override public void onUpdate(UpdateManager.Info info) {
-                UpdateDialog.show(SettingsActivity.this, info);
-            }
-            @Override public void onLatest() {
-                Toast.makeText(SettingsActivity.this,
-                        "已是最新版本 v" + BuildConfig.VERSION_NAME, Toast.LENGTH_SHORT).show();
-            }
-            @Override public void onError(String message) {
-                Toast.makeText(SettingsActivity.this, message, Toast.LENGTH_LONG).show();
-            }
         });
     }
 
