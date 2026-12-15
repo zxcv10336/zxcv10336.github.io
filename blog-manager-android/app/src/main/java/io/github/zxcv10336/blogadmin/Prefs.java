@@ -50,6 +50,13 @@ public final class Prefs {
     public String themeName() { return sp.getString("theme_name", ""); }
 
     /** 形如 http://127.0.0.1:7890 或 socks5://127.0.0.1:10808，空串表示直连。 */
+    /** 上次跑通的更新下载线路，下次直接先试它，省掉一轮测速。 */
+    public String updateSource() { return sp.getString("update_src", ""); }
+
+    public void saveUpdateSource(String id) {
+        sp.edit().putString("update_src", id == null ? "" : id).apply();
+    }
+
     public String proxy() { return sp.getString("proxy", "").trim(); }
 
     public void saveProxy(String proxy) { sp.edit().putString("proxy", proxy == null ? "" : proxy.trim()).apply(); }
