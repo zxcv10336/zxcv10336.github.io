@@ -15,7 +15,6 @@ import com.google.android.material.floatingactionbutton.ExtendedFloatingActionBu
 import io.github.zxcv10336.blogadmin.ui.BaseActivity;
 import io.github.zxcv10336.blogadmin.ui.DmFragment;
 import io.github.zxcv10336.blogadmin.ui.MeFragment;
-import io.github.zxcv10336.blogadmin.ui.SettingsActivity;
 import io.github.zxcv10336.blogadmin.ui.PostsFragment;
 
 /**
@@ -169,8 +168,9 @@ public class MainActivity extends BaseActivity {
         BgPoll.schedule(this);
         if (!Prefs.get(this).configured() && !prompted) {
             prompted = true;
-            Intent i = new Intent(this, SettingsActivity.class);
-            i.putExtra("first_run", true);
+            Intent i = new Intent(this, io.github.zxcv10336.blogadmin.ui.SectionActivity.class);
+            i.putExtra(io.github.zxcv10336.blogadmin.ui.SectionActivity.EXTRA,
+                    io.github.zxcv10336.blogadmin.ui.SectionActivity.SITE);
             startActivity(i);
         }
     }

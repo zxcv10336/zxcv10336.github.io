@@ -21,6 +21,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLong;
+import java.util.concurrent.atomic.AtomicReference;
 
 import okhttp3.OkHttpClient;
 import okhttp3.Request;
@@ -252,9 +253,10 @@ public final class UpdateManager {
             Source first = null;
             for (Source s : all) if (s.id.equals(cached)) first = s;
 
+            AtomicReference<String> reason = new AtomicReference<>("");
             if (first != null && (!first.checkSize || fits(probeClient, first.url, total))) {
                 File f = target(app, info.version);
-                if (f != null && fetch(http, first.url, f, total, progress)) {
+                if (f != null && fetch(http, first.url, f, total, progress, reason)) {
                     Prefs.get(app).saveUpdateSource(first.id);
                     finish(app, f, total, progress, done, first.id);
                     return;
@@ -312,14 +314,17 @@ public final class UpdateManager {
             for (Source src : ranked) {
                 File f = target(app, info.version);
                 if (f == null) continue;
-                if (fetch(http, src.url, f, total, progress)) {
+                if (fetch(http, src.url, f, total, progress, reason)) {
                     Prefs.get(app).saveUpdateSource(src.id);
                     finish(app, f, total, progress, done, src.id);
                     return;
                 }
                 f.delete();
             }
-            MAIN.post(() -> done.onError("线路都不通，过一会儿再试"));
+            String hint = reason.get();
+            if (hint == null || hint.isEmpty()) hint = "所有线路都没能下完，过一会儿重试";
+            final String msg = hint;
+            MAIN.post(() -> done.onError(msg));
         }, "update-download").start();
     }
 
@@ -405,7 +410,8 @@ public final class UpdateManager {
         return pr;
     }
 
-    private static boolean fetch(OkHttpClient http, String url, File out, long total, Progress progress) {
+    private static boolean fetch(OkHttpClient http, String url, File out, long total,
+                                 Progress progress, AtomicReference<String> reason) {
         try {
             if (out.exists() && !out.delete()) return false;
             if (chunkDownload(http, url, out, total, progress)
@@ -416,9 +422,19 @@ public final class UpdateManager {
             singleDownload(http, url, out, progress);
             return looksLikeApk(out) && (total <= 0 || out.length() == total);
         } catch (Exception e) {
+            reason.set(tidy(e));
             if (out.exists()) out.delete();
             return false;
         }
+    }
+
+    /** 把人看得懂的原因留下来，别把 DNS 报错原文直接甩到界面上。 */
+    private static String tidy(Exception e) {
+        if (e instanceof java.net.UnknownHostException) return "域名解析失败，当前网络连不上这条线路";
+        if (e instanceof java.net.SocketTimeoutException) return "线路超时";
+        if (e instanceof javax.net.ssl.SSLException) return "线路加密握手失败";
+        String m = e.getMessage();
+        return m == null || m.isEmpty() ? e.getClass().getSimpleName() : m;
     }
 
     /**

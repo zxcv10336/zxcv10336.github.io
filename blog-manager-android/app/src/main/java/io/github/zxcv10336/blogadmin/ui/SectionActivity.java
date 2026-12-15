@@ -21,6 +21,8 @@ import io.github.zxcv10336.blogadmin.R;
 import io.github.zxcv10336.blogadmin.Skin;
 import io.github.zxcv10336.blogadmin.StyleActivity;
 import io.github.zxcv10336.blogadmin.SubmissionsActivity;
+import io.github.zxcv10336.blogadmin.DeployActivity;
+import io.github.zxcv10336.blogadmin.NetDiag;
 import io.github.zxcv10336.blogadmin.UpdateDialog;
 import io.github.zxcv10336.blogadmin.UpdateManager;
 import io.github.zxcv10336.blogadmin.UsersActivity;
@@ -90,7 +92,13 @@ public class SectionActivity extends BaseActivity {
             addRow(card, "友链", "", v ->
                     startActivity(new Intent(this, FriendsActivity.class)), true);
             addRow(card, "部署与登录", "", v ->
-                    startActivity(new Intent(this, SettingsActivity.class)), false);
+                    startActivity(new Intent(this, DeployActivity.class)), true);
+            addRow(card, "网络诊断", "", v -> NetDiag.run(this, report ->
+                    new com.google.android.material.dialog.MaterialAlertDialogBuilder(this)
+                            .setTitle("网络诊断")
+                            .setMessage(report)
+                            .setPositiveButton("好", null)
+                            .show()), false);
             return;
         }
 
