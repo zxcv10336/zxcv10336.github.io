@@ -65,29 +65,6 @@
             </LinearLayout>
         </LinearLayout>
 
-        <!-- 分类胶囊：跟昵称同一行，右侧留白被它填掉；只在文章页出现 -->
-        <HorizontalScrollView
-            android:id="@+id/chips_scroll"
-            android:layout_width="0dp"
-            android:layout_height="34dp"
-            android:layout_marginStart="8dp"
-            android:layout_marginEnd="4dp"
-            android:layout_weight="1"
-            android:clipToPadding="false"
-            android:fadingEdge="horizontal"
-            android:scrollbars="none"
-            android:visibility="gone">
-
-            <com.google.android.material.chip.ChipGroup
-                android:id="@+id/chips"
-                android:layout_width="wrap_content"
-                android:layout_height="match_parent"
-                android:gravity="center_vertical"
-                app:chipSpacingHorizontal="6dp"
-                app:selectionRequired="true"
-                app:singleLine="true"
-                app:singleSelection="true" />
-        </HorizontalScrollView>
 
         <TextView
             android:id="@+id/header_login"
@@ -113,6 +90,29 @@
             android:src="@drawable/ic_search"
             android:tint="?attr/cInkSoft" />
     </LinearLayout>
+
+    <!-- 分类胶囊：独占一行，五个分类一眼看全；只在文章页出现 -->
+    <HorizontalScrollView
+        android:id="@+id/chips_scroll"
+        android:layout_width="match_parent"
+        android:layout_height="36dp"
+        android:layout_marginStart="18dp"
+        android:layout_marginEnd="12dp"
+        android:clipToPadding="false"
+        android:fadingEdge="horizontal"
+        android:scrollbars="none"
+        android:visibility="gone">
+
+        <com.google.android.material.chip.ChipGroup
+            android:id="@+id/chips"
+            android:layout_width="wrap_content"
+            android:layout_height="match_parent"
+            android:gravity="center_vertical"
+            app:chipSpacingHorizontal="6dp"
+            app:selectionRequired="true"
+            app:singleLine="true"
+            app:singleSelection="true" />
+    </HorizontalScrollView>
 
     <!-- 内容与底栏叠在同一层，底栏半透明，能看见下面滚过的内容 -->
     <FrameLayout

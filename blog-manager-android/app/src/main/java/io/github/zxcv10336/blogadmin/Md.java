@@ -62,6 +62,8 @@ public final class Md {
             "^<a\\b[^>]*?href\\s*=\\s*[\"']([^\"']+)[\"'][^>]*>([^<]*)</a>$",
             Pattern.CASE_INSENSITIVE);
     private static final Pattern LIST = Pattern.compile("^\\s*([-*+]|\\d+[.)])\\s+(.*)$");
+    /** 图片夹在文字里的情况：![](...) 后面还跟着尺寸、存原图之类。 */
+    private static final Pattern IMAGE_ANY = Pattern.compile("!\\[([^\\]]*)]\\(([^)\\s]+)\\)");
 
     private static OkHttpClient http;
 
@@ -118,6 +120,24 @@ public final class Md {
             if (img.matches()) {
                 flushPara(ctx, box, para, siteBase);
                 addImage(ctx, box, resolve(img.group(2), siteBase));
+                continue;
+            }
+
+            // 图片后面还挂着「1152 × 2047 · 存原图」时，图片照样画出来，剩下的当说明文字
+            Matcher inlineImg = IMAGE_ANY.matcher(trim);
+            if (inlineImg.find()) {
+                flushPara(ctx, box, para, siteBase);
+                int last = 0;
+                do {
+                    String before = trim.substring(last, inlineImg.start());
+                    before = before.replaceAll("^[\\s·|\\-]+", "").replaceAll("[\\s·|\\-]+$", "");
+                    if (!before.isEmpty()) addText(ctx, box, before, siteBase);
+                    addImage(ctx, box, resolve(inlineImg.group(2), siteBase));
+                    last = inlineImg.end();
+                } while (inlineImg.find());
+                String after = trim.substring(last);
+                after = after.replaceAll("^[\\s·|\\-]+", "").replaceAll("[\\s·|\\-]+$", "");
+                if (!after.isEmpty()) addText(ctx, box, after, siteBase);
                 continue;
             }
 
@@ -526,6 +546,7 @@ public final class Md {
         bg.setCornerRadius(dp(ctx, 10));
         iv.setBackground(bg);
         iv.setMinimumHeight(dp(ctx, 80));
+        iv.setOnClickListener(v -> showImage(ctx, url));
         add(box, iv, 18);
 
         new Thread(() -> {
@@ -536,6 +557,48 @@ public final class Md {
                 iv.setBackground(null);
             });
         }, "md-image").start();
+    }
+
+    private static final String[] IMG_EXT =
+            {".jpg", ".jpeg", ".png", ".webp", ".gif", ".bmp", ".heic"};
+
+    private static boolean isImageUrl(String url) {
+        if (url == null) return false;
+        String u = url.toLowerCase(Locale.ROOT);
+        int q = u.indexOf('?');
+        if (q > 0) u = u.substring(0, q);
+        for (String e : IMG_EXT) if (u.endsWith(e)) return true;
+        return false;
+    }
+
+    /** 点开看大图：黑底、铺满、点一下关掉。 */
+    private static void showImage(Context ctx, String url) {
+        final android.app.Dialog d = new android.app.Dialog(ctx,
+                android.R.style.Theme_Black_NoTitleBar_Fullscreen);
+        LinearLayout wrap = new LinearLayout(ctx);
+        wrap.setOrientation(LinearLayout.VERTICAL);
+        wrap.setBackgroundColor(0xFF000000);
+        wrap.setGravity(Gravity.CENTER);
+        ImageView iv = new ImageView(ctx);
+        iv.setAdjustViewBounds(true);
+        iv.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        wrap.addView(iv, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        wrap.setOnClickListener(v -> d.dismiss());
+        d.setContentView(wrap);
+        d.show();
+        new Thread(() -> {
+            Bitmap bm = fetch(url, 1800);
+            if (bm != null) U.ui(() -> iv.setImageBitmap(bm));
+        }, "md-photo").start();
+    }
+
+    /** 普通一段字，跟着图片走的那种。 */
+    private static void addText(Context ctx, LinearLayout box, String text, String base) {
+        TextView tv = body(ctx);
+        tv.setText(inline(ctx, text, base));
+        tv.setMovementMethod(LinkMovementMethod.getInstance());
+        add(box, tv, 8);
     }
 
     private static void add(LinearLayout box, View v, int topDp) {
@@ -623,6 +686,10 @@ public final class Md {
                 DownloadKit.start(ctx, url, DownloadKit.nameOf(url, "附件"));
                 U.toast(ctx, "已开始下载，可在「我的 → 下载管理」里看");
             }
+            return;
+        }
+        if (isImageUrl(url)) {
+            showImage(ctx, url);
             return;
         }
         if (openInApp(ctx, url)) return;
