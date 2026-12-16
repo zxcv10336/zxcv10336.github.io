@@ -48,6 +48,13 @@ public final class Prefs {
     public void setPlanExpire(long ms) { sp.edit().putLong("plan_expire", ms).apply(); }
 
     /** 站点上那份云服务用量 JSON 的本地缓存，读不到网络时拿它兜底。 */
+    /** 下载管理里的记录（JSON 数组字符串）。 */
+    public String downloads() { return sp.getString("dl_list", "[]"); }
+
+    public void saveDownloads(String json) {
+        sp.edit().putString("dl_list", json == null ? "[]" : json).apply();
+    }
+
     public String cloudJson() { return sp.getString("cloud_json", ""); }
     public void saveCloudJson(String raw) {
         sp.edit().putString("cloud_json", raw == null ? "" : raw).apply();

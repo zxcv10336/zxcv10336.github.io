@@ -18,6 +18,7 @@ import androidx.fragment.app.Fragment;
 import io.github.zxcv10336.blogadmin.Account;
 import io.github.zxcv10336.blogadmin.BuildConfig;
 import io.github.zxcv10336.blogadmin.CommentsAdminActivity;
+import io.github.zxcv10336.blogadmin.DownloadsActivity;
 import io.github.zxcv10336.blogadmin.FriendsActivity;
 import io.github.zxcv10336.blogadmin.LoginActivity;
 import io.github.zxcv10336.blogadmin.MainActivity;
@@ -166,7 +167,8 @@ public class MeFragment extends Fragment {
             addRow("站点设置", "", v ->
                     openSection(SectionActivity.SITE), true);
             addRow("软件设置", "", v ->
-                    openSection(SectionActivity.APP), false);
+                    openSection(SectionActivity.APP), true);
+            addRow("下载管理", "", v -> openDownloads(), false);
             return;
         }
 
@@ -180,7 +182,8 @@ public class MeFragment extends Fragment {
                     startActivity(new Intent(requireContext(), SubmitActivity.class)), false);
             addSection("外观");
             addRow("软件设置", "", v ->
-                    openSection(SectionActivity.APP), false);
+                    openSection(SectionActivity.APP), true);
+            addRow("下载管理", "", v -> openDownloads(), false);
             return;
         }
 
@@ -189,7 +192,12 @@ public class MeFragment extends Fragment {
                 startActivity(new Intent(requireContext(), MyCommentsActivity.class)), false);
         addSection("外观");
         addRow("软件设置", "", v ->
-                openSection(SectionActivity.APP), false);
+                openSection(SectionActivity.APP), true);
+        addRow("下载管理", "", v -> openDownloads(), false);
+    }
+
+    private void openDownloads() {
+        startActivity(new Intent(requireContext(), DownloadsActivity.class));
     }
 
     private void openSection(String section) {

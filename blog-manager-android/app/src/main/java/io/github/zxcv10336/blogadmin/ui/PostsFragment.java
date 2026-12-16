@@ -24,6 +24,7 @@ import android.widget.EditText;
 
 import java.util.ArrayList;
 import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
@@ -311,9 +312,16 @@ public class PostsFragment extends Fragment implements MainActivity.Refreshable 
 
     private void buildChips() {
         if (chips == null) return;
-        HashSet<String> names = new HashSet<>();
+        // 分类名从两处来：书架目录（作者端有）和文章自己的分类（读者端也能拿到）
+        LinkedHashSet<String> names = new LinkedHashSet<>();
         for (String title : books.values()) {
-            if (title != null && !title.isEmpty()) names.add(title);
+            if (title != null && !title.trim().isEmpty()) names.add(title.trim());
+        }
+        for (Post p : all) {
+            String t = p.bookTitle == null ? "" : p.bookTitle.trim();
+            if (t.isEmpty() || "未分类".equals(t)) continue;
+            if (t.equals(p.bookDir)) continue;   // 兜底成目录名的不算分类
+            names.add(t);
         }
         int want = names.size() + 1;
         if (chips.getChildCount() == want) return;

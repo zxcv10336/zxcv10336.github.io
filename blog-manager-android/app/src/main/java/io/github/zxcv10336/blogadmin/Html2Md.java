@@ -73,6 +73,24 @@ public final class Html2Md {
         s = s.replaceAll("(?i)</p>", "\n\n");
         s = s.replaceAll("(?i)<hr[^>]*>", "\n\n---\n\n");
         s = s.replaceAll("(?i)</?(p|div|section|article|span|ul|ol|figure|figcaption|table|thead|tbody|tr|td|th)[^>]*>", "");
+        // 视频 / 音频：先把源摘出来占位，别被后面的「去标签」吃掉
+        java.util.List<String> medias = new java.util.ArrayList<>();
+        java.util.regex.Matcher vm = java.util.regex.Pattern.compile(
+                "<(video|audio)\\b[^>]*?(?:\\bsrc\\s*=\\s*[\"']([^\"']+)[\"']"
+                        + "|<source[^>]*?\\bsrc\\s*=\\s*[\"']([^\"']+)[\"'])",
+                java.util.regex.Pattern.CASE_INSENSITIVE).matcher(s);
+        StringBuffer vb = new StringBuffer();
+        while (vm.find()) {
+            String kind = vm.group(1) == null ? "video" : vm.group(1).toLowerCase(java.util.Locale.ROOT);
+            String src = vm.group(2) != null ? vm.group(2) : vm.group(3);
+            if (src == null) continue;
+            if (siteBase != null && !siteBase.isEmpty() && src.startsWith("/")) src = siteBase + src;
+            medias.add("<" + kind + " src=\"" + src + "\"></" + kind + ">");
+            vm.appendReplacement(vb, "\u0000MED" + (medias.size() - 1) + "\u0000");
+        }
+        vm.appendTail(vb);
+        s = vb.toString();
+
         // 其余标签一律去掉
         s = s.replaceAll("<[^>]+>", "");
         s = decode(s);
@@ -86,6 +104,10 @@ public final class Html2Md {
         // 代码块回填
         for (int i = 0; i < codes.size(); i++) {
             s = s.replace("\u0000CODE" + i + "\u0000", "\n```\n" + codes.get(i) + "\n```\n");
+        }
+        // 音视频占位还原
+        for (int i = 0; i < medias.size(); i++) {
+            s = s.replace("\u0000MED" + i + "\u0000", "\n\n" + medias.get(i) + "\n\n");
         }
 
         // 收拾空行

@@ -5,8 +5,11 @@ import android.content.Intent;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.graphics.Typeface;
+import android.media.MediaPlayer;
 import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
+import android.os.Handler;
+import android.os.Looper;
 import android.text.SpannableStringBuilder;
 import android.text.Spanned;
 import android.text.TextPaint;
@@ -20,13 +23,20 @@ import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
+import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
+import android.widget.MediaController;
+import android.widget.SeekBar;
 import android.widget.TextView;
+import android.widget.VideoView;
 
 import androidx.core.content.ContextCompat;
 
+import java.io.File;
 import java.io.InputStream;
+import java.net.URL;
+import java.util.Locale;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.concurrent.TimeUnit;
@@ -43,7 +53,14 @@ public final class Md {
 
     private static final Pattern HEADING = Pattern.compile("^(#{1,4})\\s+(.*)$");
     private static final Pattern IMAGE = Pattern.compile("^!\\[([^\\]]*)]\\(([^)]+)\\)\\s*$");
-    private static final Pattern MEDIA = Pattern.compile("<(audio|video|iframe)[^>]*src=\"([^\"]+)\"[^>]*>");
+    private static final Pattern MEDIA = Pattern.compile(
+            "<(video|audio|iframe)\\b[^>]*?\\bsrc\\s*=\\s*[\"']([^\"']+)[\"']",
+            Pattern.CASE_INSENSITIVE);
+    /** 一整段只有一个链接、且指向文件时，画成附件卡片。 */
+    private static final Pattern ATTACH = Pattern.compile("^\\[([^\\]]{1,80})]\\((\\S+)\\)$");
+    private static final Pattern ATTACH_HTML = Pattern.compile(
+            "^<a\\b[^>]*?href\\s*=\\s*[\"']([^\"']+)[\"'][^>]*>([^<]*)</a>$",
+            Pattern.CASE_INSENSITIVE);
     private static final Pattern LIST = Pattern.compile("^\\s*([-*+]|\\d+[.)])\\s+(.*)$");
 
     private static OkHttpClient http;
@@ -104,10 +121,29 @@ public final class Md {
                 continue;
             }
 
+            Matcher attach = ATTACH.matcher(trim);
+            if (attach.matches() && DownloadKit.isFile(attach.group(2))) {
+                flushPara(ctx, box, para, siteBase);
+                addAttachment(ctx, box, resolve(attach.group(2), siteBase), attach.group(1));
+                continue;
+            }
+            Matcher attachHtml = ATTACH_HTML.matcher(trim);
+            if (attachHtml.matches() && DownloadKit.isFile(attachHtml.group(1))) {
+                flushPara(ctx, box, para, siteBase);
+                String label = attachHtml.group(2).trim();
+                addAttachment(ctx, box, resolve(attachHtml.group(1), siteBase),
+                        label.isEmpty() ? DownloadKit.nameOf(attachHtml.group(1), "附件") : label);
+                continue;
+            }
+
             Matcher media = MEDIA.matcher(trim);
             if (media.find()) {
                 flushPara(ctx, box, para, siteBase);
-                addMedia(ctx, box, media.group(1), resolve(media.group(2), siteBase));
+                String kind = media.group(1).toLowerCase(Locale.ROOT);
+                String url = resolve(media.group(2), siteBase);
+                if ("video".equals(kind)) addVideo(ctx, box, url);
+                else if ("audio".equals(kind)) addAudio(ctx, box, url);
+                else addMedia(ctx, box, kind, url);
                 continue;
             }
 
@@ -226,6 +262,261 @@ public final class Md {
         add(box, tv, 16);
     }
 
+    /** 视频：原生 VideoView，16:9 盘子，点封面就开始播。 */
+    private static void addVideo(Context ctx, LinearLayout box, String url) {
+        FrameLayout frame = new FrameLayout(ctx);
+        GradientDrawable bg = new GradientDrawable();
+        bg.setColor(0xFF000000);
+        bg.setCornerRadius(dp(ctx, 12));
+        frame.setBackground(bg);
+        frame.setClipToOutline(true);
+
+        VideoView vv = new VideoView(ctx);
+        MediaController mc = new MediaController(ctx);
+        mc.setAnchorView(frame);
+        vv.setMediaController(mc);
+        frame.addView(vv, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+
+        TextView play = new TextView(ctx);
+        play.setText("▶");
+        play.setTextSize(TypedValue.COMPLEX_UNIT_SP, 26f);
+        play.setTextColor(0xFFFFFFFF);
+        play.setGravity(Gravity.CENTER);
+        GradientDrawable circle = new GradientDrawable();
+        circle.setShape(GradientDrawable.OVAL);
+        circle.setColor(0x66000000);
+        circle.setStroke(dp(ctx, 1), 0x55FFFFFF);
+        play.setBackground(circle);
+        FrameLayout.LayoutParams plp = new FrameLayout.LayoutParams(dp(ctx, 56), dp(ctx, 56));
+        plp.gravity = Gravity.CENTER;
+        frame.addView(play, plp);
+
+        int width = ctx.getResources().getDisplayMetrics().widthPixels - dp(ctx, 64);
+        int height = Math.max(dp(ctx, 160), Math.round(width * 9f / 16f));
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, height);
+        lp.topMargin = dp(ctx, 16);
+        box.addView(frame, lp);
+
+        vv.setVideoPath(url);
+        vv.setOnPreparedListener(mp -> mp.setLooping(false));
+        vv.setOnCompletionListener(mp -> play.setVisibility(View.VISIBLE));
+        play.setOnClickListener(v -> {
+            play.setVisibility(View.GONE);
+            vv.start();
+        });
+        frame.setOnClickListener(v -> {
+            if (vv.isPlaying()) {
+                vv.pause();
+                play.setVisibility(View.VISIBLE);
+            }
+        });
+        frame.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener() {
+            @Override public void onViewAttachedToWindow(View v) { }
+            @Override public void onViewDetachedFromWindow(View v) {
+                try { vv.stopPlayback(); } catch (Exception ignored) { }
+            }
+        });
+    }
+
+    /** 音频：一颗播放键、一条进度、一串时间，点一下就从头放。 */
+    private static void addAudio(Context ctx, LinearLayout box, String url) {
+        final MediaPlayer[] mp = new MediaPlayer[1];
+        final Handler ui = new Handler(Looper.getMainLooper());
+
+        LinearLayout card = new LinearLayout(ctx);
+        card.setOrientation(LinearLayout.HORIZONTAL);
+        card.setGravity(Gravity.CENTER_VERTICAL);
+        GradientDrawable bg = new GradientDrawable();
+        bg.setColor(color(ctx, R.color.surface_alt));
+        bg.setCornerRadius(dp(ctx, 14));
+        card.setBackground(bg);
+        int p = dp(ctx, 10);
+        card.setPadding(p, p, p, p);
+
+        final TextView btn = new TextView(ctx);
+        btn.setText("▶");
+        btn.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f);
+        btn.setTextColor(color(ctx, R.color.brand));
+        btn.setGravity(Gravity.CENTER);
+        GradientDrawable round = new GradientDrawable();
+        round.setShape(GradientDrawable.OVAL);
+        round.setColor(color(ctx, R.color.surface));
+        btn.setBackground(round);
+        card.addView(btn, new LinearLayout.LayoutParams(dp(ctx, 38), dp(ctx, 38)));
+
+        LinearLayout col = new LinearLayout(ctx);
+        col.setOrientation(LinearLayout.VERTICAL);
+        LinearLayout.LayoutParams colLp = new LinearLayout.LayoutParams(0,
+                ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+        colLp.leftMargin = dp(ctx, 12);
+        card.addView(col, colLp);
+
+        TextView name = new TextView(ctx);
+        name.setText("音频");
+        name.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f);
+        name.setTextColor(color(ctx, R.color.ink));
+        col.addView(name);
+
+        final SeekBar bar = new SeekBar(ctx);
+        bar.setMax(1000);
+        col.addView(bar, new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(ctx, 26)));
+
+        final TextView time = new TextView(ctx);
+        time.setText("00:00");
+        time.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f);
+        time.setTextColor(color(ctx, R.color.ink_faint));
+        col.addView(time);
+
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        lp.topMargin = dp(ctx, 16);
+        box.addView(card, lp);
+
+        final Runnable tick = new Runnable() {
+            @Override public void run() {
+                if (mp[0] == null) return;
+                try {
+                    if (mp[0].isPlaying()) {
+                        int pos = mp[0].getCurrentPosition();
+                        int dur = Math.max(1, mp[0].getDuration());
+                        bar.setProgress(pos * 1000 / dur);
+                        time.setText(clock(pos) + " / " + clock(dur));
+                    }
+                } catch (Exception ignored) {
+                }
+                ui.postDelayed(this, 400);
+            }
+        };
+
+        btn.setOnClickListener(v -> {
+            if (mp[0] == null) {
+                MediaPlayer player = new MediaPlayer();
+                mp[0] = player;
+                try {
+                    player.setDataSource(url);
+                    player.setOnPreparedListener(m -> {
+                        try {
+                            m.start();
+                            btn.setText("❚❚");
+                            time.setText("00:00 / " + clock(m.getDuration()));
+                            ui.post(tick);
+                        } catch (Exception ignored) {
+                        }
+                    });
+                    player.setOnCompletionListener(m -> {
+                        btn.setText("▶");
+                        bar.setProgress(0);
+                        try { m.seekTo(0); } catch (Exception ignored) { }
+                    });
+                    player.setOnErrorListener((m, what, extra) -> {
+                        U.toast(ctx, "这段音频打不开，可以试试下载后本地播放");
+                        btn.setText("▶");
+                        return true;
+                    });
+                    player.prepareAsync();
+                } catch (Exception e) {
+                    U.toast(ctx, "音频加载失败");
+                    mp[0] = null;
+                }
+                return;
+            }
+            try {
+                if (mp[0].isPlaying()) {
+                    mp[0].pause();
+                    btn.setText("▶");
+                } else {
+                    mp[0].start();
+                    btn.setText("❚❚");
+                    ui.post(tick);
+                }
+            } catch (Exception ignored) {
+            }
+        });
+
+        bar.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+            @Override public void onProgressChanged(SeekBar sb, int progress, boolean fromUser) {
+                if (!fromUser || mp[0] == null) return;
+                try {
+                    mp[0].seekTo(mp[0].getDuration() * progress / 1000);
+                } catch (Exception ignored) {
+                }
+            }
+            @Override public void onStartTrackingTouch(SeekBar sb) { }
+            @Override public void onStopTrackingTouch(SeekBar sb) { }
+        });
+
+        card.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener() {
+            @Override public void onViewAttachedToWindow(View v) { }
+            @Override public void onViewDetachedFromWindow(View v) {
+                ui.removeCallbacksAndMessages(null);
+                if (mp[0] != null) {
+                    try { mp[0].release(); } catch (Exception ignored) { }
+                    mp[0] = null;
+                }
+            }
+        });
+    }
+
+    private static String clock(int ms) {
+        int total = Math.max(0, ms) / 1000;
+        return String.format(Locale.CHINA, "%02d:%02d", total / 60, total % 60);
+    }
+
+    /** 附件：一行名字一行说明，点一下进下载，已经下过就直接打开。 */
+    private static void addAttachment(Context ctx, LinearLayout box, String url, String label) {
+        LinearLayout row = new LinearLayout(ctx);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        GradientDrawable bg = new GradientDrawable();
+        bg.setColor(color(ctx, R.color.surface_alt));
+        bg.setCornerRadius(dp(ctx, 14));
+        row.setBackground(bg);
+        int p = dp(ctx, 13);
+        row.setPadding(p, p, p, p);
+
+        TextView icon = new TextView(ctx);
+        icon.setText("⤓");
+        icon.setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f);
+        icon.setTextColor(color(ctx, R.color.brand));
+        icon.setGravity(Gravity.CENTER);
+        row.addView(icon, new LinearLayout.LayoutParams(dp(ctx, 30), dp(ctx, 30)));
+
+        LinearLayout col = new LinearLayout(ctx);
+        col.setOrientation(LinearLayout.VERTICAL);
+        LinearLayout.LayoutParams colLp = new LinearLayout.LayoutParams(0,
+                ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+        colLp.leftMargin = dp(ctx, 10);
+        row.addView(col, colLp);
+
+        TextView name = new TextView(ctx);
+        name.setText(label);
+        name.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f);
+        name.setTextColor(color(ctx, R.color.ink));
+        name.setSingleLine(true);
+        name.setEllipsize(android.text.TextUtils.TruncateAt.MIDDLE);
+        col.addView(name);
+
+        String ext = DownloadKit.extOf(url).toUpperCase(Locale.ROOT);
+        TextView desc = new TextView(ctx);
+        String size = DownloadKit.localSize(ctx, url);
+        desc.setText((ext.isEmpty() ? "附件" : ext) + (size.isEmpty() ? " · 点击下载" : " · 已下载 " + size));
+        desc.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f);
+        desc.setTextColor(color(ctx, R.color.ink_faint));
+        col.addView(desc);
+
+        TextView go = new TextView(ctx);
+        go.setText(size.isEmpty() ? "下载" : "打开");
+        go.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f);
+        go.setTextColor(color(ctx, R.color.brand));
+        row.addView(go);
+
+        row.setOnClickListener(v -> open(ctx, url));
+        add(box, row, 14);
+    }
+
     private static void addImage(Context ctx, LinearLayout box, String url) {
         ImageView iv = new ImageView(ctx);
         iv.setAdjustViewBounds(true);
@@ -321,11 +612,52 @@ public final class Md {
         }
     }
 
+    /** 站内链接在 App 里接着读；附件链接直接进下载；其余交给浏览器。 */
     private static void open(Context ctx, String url) {
+        if (url == null || url.isEmpty()) return;
+        if (DownloadKit.isFile(url)) {
+            File local = DownloadKit.existing(ctx, url);
+            if (local != null) {
+                DownloadKit.open(ctx, local, local.getName());
+            } else {
+                DownloadKit.start(ctx, url, DownloadKit.nameOf(url, "附件"));
+                U.toast(ctx, "已开始下载，可在「我的 → 下载管理」里看");
+            }
+            return;
+        }
+        if (openInApp(ctx, url)) return;
         try {
             Intent i = new Intent(Intent.ACTION_VIEW, Uri.parse(url));
             ctx.startActivity(i);
         } catch (Exception ignored) {
+        }
+    }
+
+    /** 同一站点下的链接不再跳浏览器，直接开阅读页。 */
+    private static boolean openInApp(Context ctx, String url) {
+        try {
+            URL u = new URL(url);
+            String host = u.getHost();
+            if (host == null) return false;
+            String site = Prefs.get(ctx).site();
+            String siteHost = new URL(site).getHost();
+            if (siteHost == null || !siteHost.equalsIgnoreCase(host)) return false;
+
+            String path = u.getPath();
+            if (path == null || path.isEmpty()) path = "/";
+            if (!path.endsWith("/") && DownloadKit.extOf(path).isEmpty()) path = path + "/";
+            if (DownloadKit.isFile(path)) return false;
+            // 首页、分类页、标签页这类静态页没有正文，还是留给浏览器
+            if (path.equals("/") || path.startsWith("/categories") || path.startsWith("/tags")
+                    || path.startsWith("/archives") || path.startsWith("/page")) return false;
+
+            Intent i = new Intent(ctx, ReadActivity.class);
+            i.putExtra("path", path);
+            i.putExtra("title", "");
+            ctx.startActivity(i);
+            return true;
+        } catch (Exception e) {
+            return false;
         }
     }
 

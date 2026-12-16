@@ -95,12 +95,12 @@ public final class SiteFeed {
         XmlPullParser p = Xml.newPullParser();
         p.setInput(new java.io.StringReader(xml));
         int ev = p.getEventType();
-        String title = null, link = null, date = null, html = null;
+        String title = null, link = null, date = null, html = null, category = null;
         while (ev != XmlPullParser.END_DOCUMENT) {
             if (ev == XmlPullParser.START_TAG) {
                 String name = p.getName();
                 if ("entry".equals(name)) {
-                    title = link = date = html = null;
+                    title = link = date = html = category = null;
                 } else if ("title".equals(name)) {
                     title = text(p);
                 } else if ("link".equals(name)) {
@@ -111,9 +111,18 @@ public final class SiteFeed {
                     if (date == null || "published".equals(name)) date = t;
                 } else if ("content".equals(name)) {
                     html = text(p);
+                } else if ("category".equals(name)) {
+                    String term = p.getAttributeValue(null, "term");
+                    if (term != null && !term.isEmpty()) {
+                        if (category == null) category = term;
+                    }
                 }
             } else if (ev == XmlPullParser.END_TAG && "entry".equals(p.getName())) {
-                if (link != null && !link.isEmpty()) out.add(toPost(title, link, date, html));
+                if (link != null && !link.isEmpty()) {
+                    Post one = toPost(title, link, date, html);
+                    if (category != null) one.bookTitle = category;
+                    out.add(one);
+                }
             }
             ev = p.next();
         }
@@ -164,6 +173,7 @@ public final class SiteFeed {
                         .put("date", p.date)
                         .put("desc", p.desc)
                         .put("url", p.url == null ? "" : p.url)
+                        .put("book", p.bookTitle == null ? "" : p.bookTitle)
                         .put("html", p.html == null ? "" : p.html));
             }
             try (FileOutputStream fo = new FileOutputStream(cacheFile(ctx))) {
@@ -194,6 +204,7 @@ public final class SiteFeed {
                 p.desc = o.optString("desc");
                 p.url = o.optString("url");
                 p.html = o.optString("html");
+                p.bookTitle = o.optString("book");
                 out.add(p);
             }
         } catch (Exception ignored) {
