@@ -1363,9 +1363,14 @@
     })
   }
 
-  /* ---------------- 浏览量：全站次数 + 每篇文章阅读数 ---------------- */
+  /* ---------------- 浏览量：全站次数 + 每篇文章阅读数 ----------------
+     走 abacus 这个免费的公共计数器，不依赖自建服务器：
+       GET /hit/<ns>/<key>  计数 +1 并返回 {value}
+       GET /get/<ns>/<key>  只读，未创建过会 404
+     键名直接用页面路径推出来，App 端用同一套规则，两边数才是一份。 */
   function registerViews() {
-    var API = 'https://blog-comments-d2gksh59ma1ca2251-1302066905.ap-shanghai.app.tcloudbase.com/comments'
+    var BASE = 'https://abacus.jasoncameron.dev'
+    var NS = 'zxcv10336'
 
     function norm(p) {
       var s = String(p || '').split('?')[0].split('#')[0]
@@ -1376,57 +1381,59 @@
       return s
     }
 
+    function keyOf(p) {
+      var s = norm(p).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '')
+      if (!s) s = 'home'
+      return s.slice(0, 60)
+    }
+
     function fmt(n) {
       n = Number(n) || 0
       if (n >= 10000) return (n / 10000).toFixed(1).replace(/\.0$/, '') + 'w'
       return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ',')
     }
 
-    function paint(pages, total) {
+    function api(op, key) {
+      return fetch(BASE + '/' + op + '/' + NS + '/' + key, { cache: 'no-store' })
+        .then(function (r) { return r.ok ? r.json() : null })
+        .then(function (d) { return d && typeof d.value === 'number' ? d.value : 0 })
+        .catch(function () { return 0 })
+    }
+
+    function paintTotal(n) {
       document.querySelectorAll('[data-pv-total]').forEach(function (el) {
-        el.textContent = fmt(total)
-      })
-      document.querySelectorAll('[data-pv-post]').forEach(function (el) {
-        var key = norm(el.getAttribute('data-pv-post'))
-        var v = pages[key] || 0
-        var target = el.querySelector('em') || el
-        target.textContent = v > 0 ? fmt(v) : '0'
+        el.textContent = fmt(n)
       })
     }
 
-    fetch(API + '?_t=' + Date.now(), {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ action: 'viewstat' })
-    }).then(function (r) { return r.json() }).then(function (d) {
-      if (!d || !d.ok) return
-      paint((d.data && d.data.pages) || {}, (d.data && d.data.total) || 0)
-    }).catch(function () {})
+    function paintPost(path, n) {
+      document.querySelectorAll('[data-pv-post]').forEach(function (el) {
+        if (norm(el.getAttribute('data-pv-post')) !== path) return
+        var target = el.querySelector('em') || el
+        target.textContent = fmt(n)
+      })
+    }
+
+    // 先把各张卡片上已有的数字铺上去（同一路径只问一次）
+    var seen = {}
+    Array.prototype.forEach.call(document.querySelectorAll('[data-pv-post]'), function (el) {
+      var path = norm(el.getAttribute('data-pv-post'))
+      if (seen[path]) return
+      seen[path] = 1
+      api('get', keyOf(path)).then(function (n) { paintPost(path, n) })
+    })
+    api('get', 'site-total').then(paintTotal)
 
     if (document.body.classList.contains('admin') ||
         /^\/admin(\/|$)/.test(location.pathname)) return
 
     var path = norm(location.pathname)
-    var key = 'ysy:pv:' + path
-    try { if (sessionStorage.getItem(key)) return } catch (e) {}
-    try { sessionStorage.setItem(key, '1') } catch (e) {}
+    var guard = 'ysy:pv3:' + path
+    try { if (sessionStorage.getItem(guard)) return } catch (e) {}
+    try { sessionStorage.setItem(guard, '1') } catch (e) {}
 
-    fetch(API + '?_t=' + Date.now(), {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ action: 'view', path: path })
-    }).then(function (r) { return r.json() }).then(function (d) {
-      if (!d || !d.ok) return
-      var one = (d.data && d.data.count) || 0
-      document.querySelectorAll('[data-pv-post]').forEach(function (el) {
-        if (norm(el.getAttribute('data-pv-post')) !== path) return
-        var target = el.querySelector('em') || el
-        target.textContent = fmt(one)
-      })
-      document.querySelectorAll('[data-pv-total]').forEach(function (el) {
-        el.textContent = fmt((d.data && d.data.total) || 0)
-      })
-    }).catch(function () {})
+    api('hit', keyOf(path)).then(function (n) { paintPost(path, n) })
+    api('hit', 'site-total').then(paintTotal)
   }
 
   /* ---------------- 邮箱：手机走系统邮件 App，电脑走 QQ 邮箱网页 ---------------- */

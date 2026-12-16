@@ -39,6 +39,7 @@ import io.github.zxcv10336.blogadmin.R;
 import io.github.zxcv10336.blogadmin.RepoLoader;
 import io.github.zxcv10336.blogadmin.SiteFeed;
 import io.github.zxcv10336.blogadmin.U;
+import io.github.zxcv10336.blogadmin.Views;
 
 public class PostsFragment extends Fragment implements MainActivity.Refreshable {
 
@@ -272,21 +273,25 @@ public class PostsFragment extends Fragment implements MainActivity.Refreshable 
 
     /** 拉一次浏览量，回填到各篇文章上，列表里就能看到「N 阅读」。 */
     private void loadViews() {
-        Comments.viewStat(new Comments.ViewStatCb() {
-            @Override public void ok(int total, java.util.Map<String, Integer> pages) {
+        final java.util.List<Post> snapshot = new ArrayList<>(all);
+        if (snapshot.isEmpty()) return;
+        new Thread(() -> {
+            final java.util.Map<String, Integer> pages = new java.util.HashMap<>();
+            for (Post p : snapshot) {
+                pages.put(Views.keyOf(Comments.pageOf(p.path, p.permalink)),
+                        Views.get(Comments.pageOf(p.path, p.permalink)));
+            }
+            final int total = Views.getTotal();
+            U.ui(() -> {
                 if (!isAdded()) return;
                 totalViews = total;
                 for (Post p : all) {
-                    Integer v = pages.get(Comments.pageOf(p.path, p.permalink));
+                    Integer v = pages.get(Views.keyOf(Comments.pageOf(p.path, p.permalink)));
                     p.views = v == null ? 0 : v;
                 }
                 applyFilter(search.getText() == null ? "" : search.getText().toString());
-            }
-
-            @Override public void fail(String message) {
-                // 浏览量拉不到不影响看文章，静默算了
-            }
-        });
+            });
+        }, "views-load").start();
     }
 
     private void applyFilter(String q) {

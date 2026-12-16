@@ -31,6 +31,9 @@ import io.github.zxcv10336.blogadmin.ui.BaseActivity;
 /** 已发布文章的阅读页：原生渲染正文，顶部和底部都能进「修改文章」。 */
 public class ReadActivity extends BaseActivity {
 
+    /** meta 行的原始文案，右下角接阅读数用 */
+    private String metaBase = "";
+
     private MaterialToolbar toolbar;
     private TextView meta, titleView, tagsView;
     private LinearLayout body;
@@ -73,8 +76,6 @@ public class ReadActivity extends BaseActivity {
         if (title == null) title = "";
         if (date == null) date = "";
         page = Comments.pageOf(path, null);
-        // App 里读一次也算一次浏览，和网页那边同一个计数
-        Comments.viewAdd(page);
 
         // 站点只读模式读的是静态页面，没有仓库里的 Markdown，改稿入口收起来
         if (path.startsWith("/")) {
@@ -532,6 +533,21 @@ public class ReadActivity extends BaseActivity {
         bind(p.title.isEmpty() ? title : p.title, p.date.isEmpty() ? date : p.date, tags, md);
     }
 
+    /** 这篇的阅读数：第一次打开计一次，回头再看只读不动。 */
+    private void countView() {
+        final String p = path;
+        Views.hitOnce(p, new Views.Cb() {
+            @Override public void ok(int count) {
+                if (isFinishing() || count <= 0) return;
+                meta.setText(metaBase + "   ·   阅读 "
+                        + String.format(java.util.Locale.CHINA, "%,d", count));
+            }
+
+            @Override public void fail(String message) {
+            }
+        });
+    }
+
     private void bind(String t, String dt, List<String> tags, String bodyText) {
         loadedOnce = true;
         title = t;
@@ -544,7 +560,8 @@ public class ReadActivity extends BaseActivity {
         if (!dt.isEmpty()) m.append(dt.length() >= 10 ? dt.substring(0, 10) : dt).append("   ·   ");
         m.append(String.format(java.util.Locale.CHINA, "%,d", chars)).append(" 字   ·   ")
                 .append(minutes).append(" 分钟");
-        meta.setText(m.toString());
+        metaBase = m.toString();
+        meta.setText(metaBase);
 
         if (tags == null || tags.isEmpty()) {
             tagsView.setVisibility(android.view.View.GONE);
@@ -557,6 +574,8 @@ public class ReadActivity extends BaseActivity {
             }
             tagsView.setText(sb.toString());
         }
+
+        countView();
 
         Md.render(this, body, bodyText, App.siteBase());
     }
