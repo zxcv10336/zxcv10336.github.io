@@ -103,6 +103,12 @@ public final class Md {
                 continue;
             }
             if (trim.startsWith("<!--")) continue;
+
+            // 图片外面套了链接（[![](x)](y)）先拆开，只留图片本身
+            if (trim.contains("![")) {
+                trim = trim.replaceAll(
+                        "\\[!\\[([^\\]]*)]\\(([^)\\s]+)\\)]\\([^)]*\\)", "![$1]($2)");
+            }
             if (trim.matches("^(-{3,}|\\*{3,}|_{3,})$")) {
                 flushPara(ctx, box, para, siteBase);
                 addDivider(ctx, box);
@@ -131,13 +137,17 @@ public final class Md {
                 do {
                     String before = trim.substring(last, inlineImg.start());
                     before = before.replaceAll("^[\\s·|\\-]+", "").replaceAll("[\\s·|\\-]+$", "");
-                    if (!before.isEmpty()) addText(ctx, box, before, siteBase);
+                    if (!before.isEmpty() && !before.matches("[\\[\\]()*_·|\\-]+")) {
+                        addText(ctx, box, before, siteBase);
+                    }
                     addImage(ctx, box, resolve(inlineImg.group(2), siteBase));
                     last = inlineImg.end();
                 } while (inlineImg.find());
                 String after = trim.substring(last);
                 after = after.replaceAll("^[\\s·|\\-]+", "").replaceAll("[\\s·|\\-]+$", "");
-                if (!after.isEmpty()) addText(ctx, box, after, siteBase);
+                if (!after.isEmpty() && !after.matches("[\\[\\]()*_·|\\-]+")) {
+                    addText(ctx, box, after, siteBase);
+                }
                 continue;
             }
 
@@ -550,7 +560,7 @@ public final class Md {
         add(box, iv, 18);
 
         new Thread(() -> {
-            Bitmap bm = fetch(url, dp(ctx, 1200));
+            Bitmap bm = fetch(ctx, url, dp(ctx, 1200));
             if (bm != null) U.ui(() -> {
                 iv.setMinimumHeight(0);
                 iv.setImageBitmap(bm);
@@ -588,7 +598,7 @@ public final class Md {
         d.setContentView(wrap);
         d.show();
         new Thread(() -> {
-            Bitmap bm = fetch(url, 1800);
+            Bitmap bm = fetch(ctx, url, 1800);
             if (bm != null) U.ui(() -> iv.setImageBitmap(bm));
         }, "md-photo").start();
     }
@@ -737,7 +747,13 @@ public final class Md {
         return base + url;
     }
 
-    private static Bitmap fetch(String url, int maxWidth) {
+    /** 图片下载：先看本地缓存，没有再连网；下下来存一份，翻回去看第二遍就不用等。 */
+    private static Bitmap fetch(Context ctx, String url, int maxWidth) {
+        if (url == null || url.isEmpty()) return null;
+        File cache = imgCache(ctx, url);
+        Bitmap cached = decodeFile(cache, maxWidth);
+        if (cached != null) return cached;
+
         try {
             if (http == null) {
                 http = new OkHttpClient.Builder()
@@ -746,27 +762,74 @@ public final class Md {
                         .build();
             }
             Request req = new Request.Builder().url(url)
-                    .header("User-Agent", "Yunshangyi-BlogAdmin").build();
-            try (Response r = http.newCall(req).execute()) {
-                if (!r.isSuccessful() || r.body() == null) return null;
-                InputStream in = r.body().byteStream();
-                BitmapFactory.Options bounds = new BitmapFactory.Options();
-                bounds.inJustDecodeBounds = true;
-                BitmapFactory.decodeStream(in, null, bounds);
-                in.close();
-
-                int sample = 1;
-                while (bounds.outWidth / sample > maxWidth) sample *= 2;
-
-                Response r2 = http.newCall(req).execute();
-                if (!r2.isSuccessful() || r2.body() == null) return null;
-                BitmapFactory.Options opts = new BitmapFactory.Options();
-                opts.inSampleSize = sample;
-                return BitmapFactory.decodeStream(r2.body().byteStream(), null, opts);
+                    .header("User-Agent", "Yunshangyi-BlogAdmin")
+                    .header("Accept", "image/*,*/*;q=0.8")
+                    .build();
+            for (int attempt = 0; attempt < 2; attempt++) {
+                try (Response r = http.newCall(req).execute()) {
+                    if (!r.isSuccessful() || r.body() == null) continue;
+                    byte[] data = r.body().bytes();
+                    if (data.length == 0) continue;
+                    Bitmap bm = decodeBytes(data, maxWidth);
+                    if (bm == null) continue;
+                    try {
+                        File dir = cache.getParentFile();
+                        if (dir != null && !dir.exists()) dir.mkdirs();
+                        try (java.io.FileOutputStream out = new java.io.FileOutputStream(cache)) {
+                            out.write(data);
+                        }
+                    } catch (Exception ignored) {
+                    }
+                    return bm;
+                } catch (Exception ignored) {
+                }
             }
+            return null;
         } catch (Exception e) {
             return null;
         }
+    }
+
+    private static File imgCache(Context ctx, String url) {
+        long h = 1125899906842597L;
+        for (int i = 0; i < url.length(); i++) h = 31 * h + url.charAt(i);
+        String name = Long.toHexString(h) + "-" + Integer.toHexString(url.length()) + ".img";
+        return new File(new File(ctx.getCacheDir(), "mdimg"), name);
+    }
+
+    private static Bitmap decodeFile(File f, int maxWidth) {
+        if (f == null || !f.exists() || f.length() == 0) return null;
+        try {
+            BitmapFactory.Options bounds = new BitmapFactory.Options();
+            bounds.inJustDecodeBounds = true;
+            BitmapFactory.decodeFile(f.getAbsolutePath(), bounds);
+            BitmapFactory.Options opts = new BitmapFactory.Options();
+            opts.inSampleSize = sampleOf(bounds, maxWidth);
+            return BitmapFactory.decodeFile(f.getAbsolutePath(), opts);
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    private static Bitmap decodeBytes(byte[] data, int maxWidth) {
+        try {
+            BitmapFactory.Options bounds = new BitmapFactory.Options();
+            bounds.inJustDecodeBounds = true;
+            BitmapFactory.decodeByteArray(data, 0, data.length, bounds);
+            BitmapFactory.Options opts = new BitmapFactory.Options();
+            opts.inSampleSize = sampleOf(bounds, maxWidth);
+            return BitmapFactory.decodeByteArray(data, 0, data.length, opts);
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    private static int sampleOf(BitmapFactory.Options bounds, int maxWidth) {
+        int sample = 1;
+        if (bounds.outWidth > 0 && maxWidth > 0) {
+            while (bounds.outWidth / sample > maxWidth) sample *= 2;
+        }
+        return sample;
     }
 
     private static int color(Context ctx, int id) {

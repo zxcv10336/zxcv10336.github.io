@@ -47,6 +47,8 @@ public final class Html2Md {
 
         // Hexo 标题旁的 headerlink 锚点先去掉，否则会变成重复一遍的空链接
         s = s.replaceAll("(?i)<a[^>]*headerlink[^>]*>.*?</a>", "");
+        // 图片外面裹着链接时（文章里为了「点图存原图」），先把链接壳去掉，只留图片
+        s = s.replaceAll("(?is)<a\\b[^>]*>\\s*(<img\\b[^>]*?>)\\s*</a>", "$1");
         // 图片、链接
         s = s.replaceAll("(?i)<img[^>]*?src=[\"']([^\"']+)[\"'][^>]*>", "![]($1)");
         s = s.replaceAll("(?i)<a[^>]*?href=[\"']([^\"']+)[\"'][^>]*>(.*?)</a>", "[$2]($1)");
