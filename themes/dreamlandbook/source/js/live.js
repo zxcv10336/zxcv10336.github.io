@@ -1157,7 +1157,7 @@
     var grid = document.getElementById('home-friends-grid')
     if (!band && !grid) return
 
-    var API = 'https://blog-comments-d2gksh59ma1ca2251-1302066905.ap-shanghai.app.tcloudbase.com/comments'
+    var API = 'https://tfbnqvhtevkaimsewnbt.supabase.co/functions/v1/comments'
     var ESC = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }
     function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return ESC[c] }) }
     function pickAvatar(f) {
