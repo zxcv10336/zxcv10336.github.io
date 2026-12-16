@@ -131,7 +131,6 @@
                 android:layout_height="54dp"
                 android:background="@drawable/bg_nav_clear"
                 android:baselineAligned="false"
-                android:elevation="7dp"
                 android:orientation="horizontal"
                 android:paddingStart="4dp"
                 android:paddingEnd="4dp"
