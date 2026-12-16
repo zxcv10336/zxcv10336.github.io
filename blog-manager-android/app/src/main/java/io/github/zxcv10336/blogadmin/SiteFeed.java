@@ -160,7 +160,7 @@ public final class SiteFeed {
     }
 
     private static File cacheFile(Context ctx) {
-        return new File(ctx.getCacheDir(), "site-feed.json");
+        return new File(ctx.getCacheDir(), "site-feed-v2.json");
     }
 
     private static void writeCache(Context ctx, List<Post> posts) {
