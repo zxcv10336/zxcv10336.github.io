@@ -154,15 +154,39 @@ public class DeployFragment extends Fragment implements MainActivity.Refreshable
         stopPolling();
     }
 
-    /** 有 Token 且仓库识别出来了，才算 GitHub 真授权好了。 */
+    /**
+     * 有 Token 就算已授权。
+     * 仓库没识别出来只是"还没对上仓库"，不该把用户打回登录页——那张卡会提示补仓库。
+     */
     private boolean ghReady() {
         Prefs p = Prefs.get(requireContext());
-        return !p.token().isEmpty() && !p.owner().isEmpty() && !p.repo().isEmpty();
+        if (p.token().isEmpty()) return false;
+        ensureRepo(p);
+        return true;
+    }
+
+    /** 仓库为空时，先从站点域名推（xxx.github.io），推不出来再留给自动识别。 */
+    private void ensureRepo(Prefs p) {
+        if (!p.owner().isEmpty() && !p.repo().isEmpty()) return;
+        String site = p.site();
+        try {
+            String host = Uri.parse(site).getHost();
+            if (host != null && host.endsWith(".github.io")) {
+                String owner = host.substring(0, host.length() - ".github.io".length());
+                if (owner.contains(".")) owner = owner.substring(owner.lastIndexOf('.') + 1);
+                p.save(owner, owner + ".github.io", p.branch(), null, site, p.api());
+            }
+        } catch (Exception ignored) {
+        }
     }
 
     private void updateAccount() {
         Prefs p = Prefs.get(requireContext());
         boolean gh = ghReady();
+        String savedToken = p.token();
+        if (!savedToken.isEmpty() && (token.getText() == null || token.getText().toString().trim().isEmpty())) {
+            token.setText(savedToken);
+        }
         if (gh) {
             accountText.setText(p.owner() + " / " + p.repo());
             accountSub.setText(p.branch() + "  ·  " + p.site().replace("https://", ""));
@@ -175,8 +199,19 @@ public class DeployFragment extends Fragment implements MainActivity.Refreshable
         profileBlock.setVisibility(View.GONE);
         guestBlock.setVisibility(View.VISIBLE);
         switchBtn.setVisibility(View.GONE);
-        accountText.setText("还没授权 GitHub");
-        accountSub.setText("发布、改稿要授权；只读文章不需要。");
+        if (!p.token().isEmpty()) {
+            String repoNow = (p.owner().isEmpty() || p.repo().isEmpty())
+                    ? "" : p.owner() + " / " + p.repo();
+            accountText.setText("已授权 GitHub");
+            accountSub.setText(repoNow.isEmpty()
+                    ? "还差一次仓库识别 · 点下面「自动配置」就好"
+                    : repoNow + "  ·  仓库信息还在补");
+            status.setTextColor(Skin.inkSoft(requireContext()));
+            status.setText("点了自动配置就会把仓库、分支、工作流对上");
+        } else {
+            accountText.setText("还没授权 GitHub");
+            accountSub.setText("发布、改稿要授权；只读文章不需要。");
+        }
         statusValue.setText("—");
         statusValue.setTextColor(Skin.inkSoft(requireContext()));
         statusDesc.setText("授权后这里显示最近一次部署");
@@ -320,9 +355,8 @@ public class DeployFragment extends Fragment implements MainActivity.Refreshable
         AlertDialog dlg = new MaterialAlertDialogBuilder(requireContext())
                 .setTitle("登录 GitHub")
                 .setView(dv)
-                .setNegativeButton("取消", null)
+                .setNegativeButton("取消", (d, w) -> login.cancel())
                 .create();
-        dlg.setOnDismissListener(d -> login.cancel());
 
         MaterialButton copy = dv.findViewById(R.id.btn_copy_code);
         MaterialButton open = dv.findViewById(R.id.btn_open_github);
@@ -353,8 +387,12 @@ public class DeployFragment extends Fragment implements MainActivity.Refreshable
 
             @Override
             public void onToken(String t) {
+                // 先落盘：哪怕这个页面已经被系统回收，Token 也不会丢
+                Prefs.get(requireContext().getApplicationContext()).saveToken(t);
                 token.setText(t);
                 if (dlg.isShowing()) dlg.dismiss();
+                if (!isAdded()) return;
+                updateAccount();
                 autoConfig();
             }
 
