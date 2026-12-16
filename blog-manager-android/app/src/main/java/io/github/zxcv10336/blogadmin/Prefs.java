@@ -55,6 +55,19 @@ public final class Prefs {
         sp.edit().putString("dl_list", json == null ? "[]" : json).apply();
     }
 
+    /** 评论 / 私信等后端清单（JSON 数组），可以在「后端与仪表盘」里改地址、换在用。 */
+    public String backends() { return sp.getString("backends", "[]"); }
+
+    public void saveBackends(String json) {
+        sp.edit().putString("backends", json == null ? "[]" : json).apply();
+    }
+
+    public String activeBackend() { return sp.getString("backend_active", ""); }
+
+    public void setActiveBackend(String id) {
+        sp.edit().putString("backend_active", id == null ? "" : id).apply();
+    }
+
     public String cloudJson() { return sp.getString("cloud_json", ""); }
     public void saveCloudJson(String raw) {
         sp.edit().putString("cloud_json", raw == null ? "" : raw).apply();

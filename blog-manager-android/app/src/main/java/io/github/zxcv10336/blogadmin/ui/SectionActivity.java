@@ -13,6 +13,7 @@ import com.google.android.material.appbar.MaterialToolbar;
 
 import io.github.zxcv10336.blogadmin.Account;
 import io.github.zxcv10336.blogadmin.BuildConfig;
+import io.github.zxcv10336.blogadmin.BackendsActivity;
 import io.github.zxcv10336.blogadmin.CommentsAdminActivity;
 import io.github.zxcv10336.blogadmin.FontActivity;
 import io.github.zxcv10336.blogadmin.FriendsActivity;
@@ -91,6 +92,8 @@ public class SectionActivity extends BaseActivity {
                     startActivity(new Intent(this, UsersActivity.class)), true);
             addRow(card, "友链", "", v ->
                     startActivity(new Intent(this, FriendsActivity.class)), true);
+            addRow(card, "后端与仪表盘", "评论 / 私信 / 计数，哪套停了一键换", v ->
+                    startActivity(new Intent(this, BackendsActivity.class)), true);
             addRow(card, "部署与登录", "", v ->
                     startActivity(new Intent(this, DeployActivity.class)), true);
             addRow(card, "网络诊断", "", v -> NetDiag.run(this, report ->

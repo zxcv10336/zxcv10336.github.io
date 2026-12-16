@@ -30,8 +30,7 @@ public final class Comments {
 
     /** 没配后端时统一拦在这里，避免请求打到一个空地址。 */
     public static boolean configured() {
-        String a = API == null ? "" : API.trim();
-        return a.startsWith("http://") || a.startsWith("https://");
+        return !Backends.candidates(App.ctx()).isEmpty();
     }
 
     /** 仅编译进自用包；开源包里为空，管理接口直接拒绝。 */
@@ -1241,12 +1240,37 @@ public final class Comments {
         }, "users-grant").start();
     }
 
+    /**
+     * 所有业务请求都从这里出去。按「当前在用 → 备用」的顺序试，
+     * 哪套停服或者连不上就自动换下一套，换成功了就把它记成当前在用的。
+     */
     static JSONObject call(JSONObject body) throws Exception {
-        if (!configured()) {
-            throw new Exception("这个包没有配置评论后端，请在 local.properties 里填 blogadmin.comments.api 后重新编译");
+        java.util.List<Backends.B> list = Backends.candidates(App.ctx());
+        if (list.isEmpty()) {
+            throw new Exception("还没配好后端，进「站点设置 · 后端与仪表盘」填一个地址");
         }
+        Exception last = null;
+        for (Backends.B b : list) {
+            try {
+                JSONObject json = post(b.url, body);
+                if (!b.id.equals(Prefs.get(App.ctx()).activeBackend())
+                        && body.optString("action", "").length() > 0) {
+                    Prefs.get(App.ctx()).setActiveBackend(b.id);
+                }
+                return json;
+            } catch (Exception e) {
+                last = e;
+                if (Backends.isDown(e)) continue;
+                throw e;
+            }
+        }
+        throw last == null ? new Exception("后端都没响应") : last;
+    }
+
+    /** 往某一个地址发一次请求。 */
+    private static JSONObject post(String base, JSONObject body) throws Exception {
         // 网关会缓存同 URL 的 POST 响应，带上时间戳才能拿到最新的评论列表
-        String url = API + "?_t=" + System.currentTimeMillis();
+        String url = base + "?_t=" + System.currentTimeMillis();
         Request req = new Request.Builder()
                 .url(url)
                 .post(RequestBody.create(JSON, body.toString()))
