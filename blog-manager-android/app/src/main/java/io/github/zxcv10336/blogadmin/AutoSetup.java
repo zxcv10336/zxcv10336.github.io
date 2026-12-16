@@ -159,6 +159,13 @@ public final class AutoSetup {
         }
     }
 
+    /** 同步版识别（在后台线程直接调用）：返回 {owner, repo}，识别不出返回 null。 */
+    public static String[] resolve(Prefs p) {
+        String t = p.token();
+        if (t.isEmpty()) return null;
+        return discover(p, t);
+    }
+
     /** 用 Token 认领博客仓库：优先 <login>.github.io，其次开过 Pages 的仓库。 */
     private static String[] discover(Prefs p, String token) {
         try {

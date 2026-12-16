@@ -485,7 +485,26 @@ public class DeployFragment extends Fragment implements MainActivity.Refreshable
         if (showSpinner) swipe.setRefreshing(true);
         new Thread(() -> {
             try {
-                JSONArray runs = new Api(Prefs.get(requireContext())).runs();
+                Prefs pp = Prefs.get(requireContext());
+                // 仓库名没对上（或对错了）就先自己认一次，别把 404 甩给用户
+                if (pp.owner().isEmpty() || pp.repo().isEmpty()) {
+                    String[] f = AutoSetup.resolve(pp);
+                    if (f != null) pp.save(f[0], f[1], pp.branch(), null, pp.site(), pp.api());
+                }
+                JSONArray loaded;
+                try {
+                    loaded = new Api(pp).runs();
+                } catch (Api.ApiException ex) {
+                    if (ex.code != 404) throw ex;
+                    String[] f = AutoSetup.resolve(pp);
+                    if (f == null) {
+                        throw new Exception("读不到仓库 “" + pp.owner() + "/" + pp.repo()
+                                + "”（404）。请到「高级设置」确认仓库名");
+                    }
+                    pp.save(f[0], f[1], pp.branch(), null, pp.site(), pp.api());
+                    loaded = new Api(pp).runs();
+                }
+                final JSONArray runs = loaded;
                 U.ui(() -> {
                     if (!isAdded()) return;
                     swipe.setRefreshing(false);
