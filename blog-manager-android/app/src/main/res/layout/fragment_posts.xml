@@ -59,28 +59,6 @@
         </LinearLayout>
     </LinearLayout>
 
-    <!-- 分类胶囊：固定 36dp 高的轨道，芯片运行时才加进来，不能靠 wrap_content 撑高 -->
-    <HorizontalScrollView
-        android:id="@+id/chips_scroll"
-        android:layout_width="match_parent"
-        android:layout_height="36dp"
-        android:layout_marginTop="2dp"
-        android:clipToPadding="false"
-        android:paddingStart="18dp"
-        android:paddingEnd="18dp"
-        android:scrollbars="none">
-
-        <com.google.android.material.chip.ChipGroup
-            android:id="@+id/chips"
-            android:layout_width="wrap_content"
-            android:layout_height="match_parent"
-            android:gravity="center_vertical"
-            app:chipSpacingHorizontal="8dp"
-            app:selectionRequired="true"
-            app:singleLine="true"
-            app:singleSelection="true" />
-    </HorizontalScrollView>
-
     <FrameLayout
         android:layout_width="match_parent"
         android:layout_height="0dp"

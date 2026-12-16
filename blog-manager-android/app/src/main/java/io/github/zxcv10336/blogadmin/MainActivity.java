@@ -139,6 +139,11 @@ public class MainActivity extends BaseActivity {
     }
 
     private void paintNav() {
+        // 分类胶囊只属于文章页，跟着页签一起显隐
+        View chipsScroll = findViewById(R.id.chips_scroll);
+        if (chipsScroll != null) {
+            chipsScroll.setVisibility(tab == TAB_POSTS ? View.VISIBLE : View.GONE);
+        }
         int on = Skin.brand(this);
         int off = Skin.inkSoft(this);
         // 选中的页签铺一层淡主色胶囊，未选中的透明

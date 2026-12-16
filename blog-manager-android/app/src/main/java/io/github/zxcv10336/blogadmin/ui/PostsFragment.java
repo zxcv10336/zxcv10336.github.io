@@ -129,7 +129,7 @@ public class PostsFragment extends Fragment implements MainActivity.Refreshable 
         swipe = v.findViewById(R.id.swipe);
         empty = v.findViewById(R.id.empty);
         search = v.findViewById(R.id.search);
-        chips = v.findViewById(R.id.chips);
+        chips = requireActivity().findViewById(R.id.chips);
         stats = v.findViewById(R.id.stats);
         chips.setOnCheckedStateChangeListener((group, checkedIds) -> {
             if (checkedIds.isEmpty()) {
