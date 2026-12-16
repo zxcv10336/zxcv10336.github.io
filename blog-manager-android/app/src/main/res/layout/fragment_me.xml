@@ -4,6 +4,7 @@
     android:layout_height="match_parent"
     android:background="?attr/cPaper"
     android:clipToPadding="false"
+    android:paddingBottom="86dp"
     android:scrollbars="none">
 
     <LinearLayout

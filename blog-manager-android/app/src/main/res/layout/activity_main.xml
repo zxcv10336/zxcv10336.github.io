@@ -7,7 +7,7 @@
     android:background="?attr/cPaper"
     android:orientation="vertical">
 
-    <!-- 顶栏：只留一行身份提示 + 刷新，高度压到最小，不再占大块版面 -->
+    <!-- 顶栏：头像 + 昵称 + 身份小灯，右侧只留搜索 -->
     <LinearLayout
         android:id="@+id/header"
         android:layout_width="match_parent"
@@ -15,27 +15,61 @@
         android:gravity="center_vertical"
         android:orientation="horizontal"
         android:paddingStart="20dp"
-        android:paddingTop="14dp"
+        android:paddingTop="12dp"
         android:paddingEnd="14dp"
-        android:paddingBottom="6dp">
+        android:paddingBottom="4dp">
 
-        <TextView
-            android:id="@+id/header_site"
+        <LinearLayout
+            android:id="@+id/header_who"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:layout_weight="1"
-            android:ellipsize="end"
-            android:maxLines="1"
-            android:text="读者端"
-            android:textColor="?attr/cInkSoft"
-            android:textSize="12.5sp"
-            android:textStyle="bold" />
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <TextView
+                android:id="@+id/header_avatar"
+                android:layout_width="36dp"
+                android:layout_height="36dp"
+                android:background="@drawable/bg_avatar"
+                android:gravity="center"
+                android:includeFontPadding="false"
+                android:textColor="?attr/cBrand"
+                android:textSize="14sp"
+                android:textStyle="bold" />
+
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="10dp"
+                android:layout_weight="1"
+                android:orientation="vertical">
+
+                <TextView
+                    android:id="@+id/header_name"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:ellipsize="end"
+                    android:maxLines="1"
+                    android:text="未登录"
+                    android:textColor="?attr/cInk"
+                    android:textSize="13sp"
+                    android:textStyle="bold" />
+
+                <View
+                    android:id="@+id/role_dot"
+                    android:layout_width="14dp"
+                    android:layout_height="14dp"
+                    android:layout_marginTop="2dp"
+                    android:background="@drawable/bg_dot_reader" />
+            </LinearLayout>
+        </LinearLayout>
 
         <TextView
             android:id="@+id/header_login"
             android:layout_width="wrap_content"
             android:layout_height="30dp"
-            android:layout_marginEnd="6dp"
+            android:layout_marginEnd="8dp"
             android:background="@drawable/bg_pill_brand"
             android:gravity="center"
             android:paddingStart="14dp"
@@ -46,16 +80,17 @@
             android:textStyle="bold" />
 
         <ImageButton
-            android:id="@+id/btn_refresh"
+            android:id="@+id/btn_search"
             android:layout_width="38dp"
             android:layout_height="38dp"
             android:background="@drawable/bg_round_icon"
-            android:contentDescription="刷新"
+            android:contentDescription="搜索"
             android:padding="10dp"
-            android:src="@drawable/ic_refresh"
+            android:src="@drawable/ic_search"
             android:tint="?attr/cInkSoft" />
     </LinearLayout>
 
+    <!-- 内容与底栏叠在同一层，底栏半透明，能看见下面滚过的内容 -->
     <FrameLayout
         android:layout_width="match_parent"
         android:layout_height="0dp"
@@ -71,8 +106,8 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_gravity="bottom|end"
-            android:layout_marginEnd="18dp"
-            android:layout_marginBottom="16dp"
+            android:layout_marginEnd="20dp"
+            android:layout_marginBottom="104dp"
             android:text="写文章"
             android:textColor="?attr/cOnBrand"
             app:backgroundTint="?attr/cBrand"
@@ -80,125 +115,128 @@
             app:elevation="8dp"
             app:icon="@drawable/ic_add"
             app:iconTint="?attr/cOnBrand" />
-    </FrameLayout>
-
-    <!-- 悬浮胶囊导航：文章 / 消息 / 我的 -->
-    <LinearLayout
-        android:id="@+id/nav"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:orientation="vertical"
-        android:paddingStart="14dp"
-        android:paddingTop="4dp"
-        android:paddingEnd="14dp"
-        android:paddingBottom="10dp">
 
         <LinearLayout
+            android:id="@+id/nav"
             android:layout_width="match_parent"
-            android:layout_height="64dp"
-            android:background="@drawable/bg_nav"
-            android:baselineAligned="false"
-            android:orientation="horizontal"
-            android:padding="6dp">
+            android:layout_height="wrap_content"
+            android:layout_gravity="bottom"
+            android:orientation="vertical"
+            android:paddingStart="30dp"
+            android:paddingEnd="30dp"
+            android:paddingBottom="14dp">
 
             <LinearLayout
-                android:id="@+id/nav_posts"
-                android:layout_width="0dp"
-                android:layout_height="match_parent"
-                android:layout_weight="1"
-                android:gravity="center"
-                android:orientation="vertical">
-
-                <ImageView
-                    android:id="@+id/iv_posts"
-                    android:layout_width="22dp"
-                    android:layout_height="22dp"
-                    android:contentDescription="文章"
-                    android:src="@drawable/ic_book" />
-
-                <TextView
-                    android:id="@+id/tv_posts"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="3dp"
-                    android:letterSpacing="0.02"
-                    android:text="文章"
-                    android:textSize="11sp" />
-            </LinearLayout>
-
-            <FrameLayout
-                android:layout_width="0dp"
-                android:layout_height="match_parent"
-                android:layout_weight="1">
+                android:layout_width="match_parent"
+                android:layout_height="54dp"
+                android:background="@drawable/bg_nav_clear"
+                android:baselineAligned="false"
+                android:elevation="7dp"
+                android:orientation="horizontal"
+                android:paddingStart="4dp"
+                android:paddingEnd="4dp"
+                android:paddingTop="4dp"
+                android:paddingBottom="4dp">
 
                 <LinearLayout
-                    android:id="@+id/nav_dm"
-                    android:layout_width="match_parent"
+                    android:id="@+id/nav_posts"
+                    android:layout_width="0dp"
                     android:layout_height="match_parent"
+                    android:layout_weight="1"
                     android:gravity="center"
                     android:orientation="vertical">
 
                     <ImageView
-                        android:id="@+id/iv_dm"
-                        android:layout_width="22dp"
-                        android:layout_height="22dp"
-                        android:contentDescription="消息"
-                        android:src="@drawable/ic_bell" />
+                        android:id="@+id/iv_posts"
+                        android:layout_width="19dp"
+                        android:layout_height="19dp"
+                        android:contentDescription="文章"
+                        android:src="@drawable/ic_book" />
 
                     <TextView
-                        android:id="@+id/tv_dm"
+                        android:id="@+id/tv_posts"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:layout_marginTop="3dp"
+                        android:layout_marginTop="2dp"
                         android:letterSpacing="0.02"
-                        android:text="消息"
-                        android:textSize="11sp" />
+                        android:text="文章"
+                        android:textSize="10.5sp" />
                 </LinearLayout>
 
-                <TextView
-                    android:id="@+id/nav_dm_badge"
-                    android:layout_width="wrap_content"
-                    android:layout_height="17dp"
-                    android:layout_gravity="center_horizontal"
-                    android:layout_marginStart="28dp"
-                    android:layout_marginTop="10dp"
-                    android:background="@drawable/bg_dm_badge"
+                <FrameLayout
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:layout_weight="1">
+
+                    <LinearLayout
+                        android:id="@+id/nav_dm"
+                        android:layout_width="match_parent"
+                        android:layout_height="match_parent"
+                        android:gravity="center"
+                        android:orientation="vertical">
+
+                        <ImageView
+                            android:id="@+id/iv_dm"
+                            android:layout_width="19dp"
+                            android:layout_height="19dp"
+                            android:contentDescription="消息"
+                            android:src="@drawable/ic_bell" />
+
+                        <TextView
+                            android:id="@+id/tv_dm"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="2dp"
+                            android:letterSpacing="0.02"
+                            android:text="消息"
+                            android:textSize="10.5sp" />
+                    </LinearLayout>
+
+                    <TextView
+                        android:id="@+id/nav_dm_badge"
+                        android:layout_width="wrap_content"
+                        android:layout_height="16dp"
+                        android:layout_gravity="center_horizontal"
+                        android:layout_marginStart="26dp"
+                        android:layout_marginTop="6dp"
+                        android:background="@drawable/bg_dm_badge"
+                        android:gravity="center"
+                        android:includeFontPadding="false"
+                        android:minWidth="16dp"
+                        android:paddingStart="4dp"
+                        android:paddingEnd="4dp"
+                        android:text=""
+                        android:textColor="?attr/cOnBrand"
+                        android:textSize="9sp"
+                        android:visibility="gone" />
+                </FrameLayout>
+
+                <LinearLayout
+                    android:id="@+id/nav_me"
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:layout_weight="1"
                     android:gravity="center"
-                    android:includeFontPadding="false"
-                    android:minWidth="17dp"
-                    android:paddingStart="4dp"
-                    android:paddingEnd="4dp"
-                    android:text=""
-                    android:textColor="?attr/cOnBrand"
-                    android:textSize="9sp"
-                    android:visibility="gone" />
-            </FrameLayout>
+                    android:orientation="vertical">
 
-            <LinearLayout
-                android:id="@+id/nav_me"
-                android:layout_width="0dp"
-                android:layout_height="match_parent"
-                android:layout_weight="1"
-                android:gravity="center"
-                android:orientation="vertical">
+                    <ImageView
+                        android:id="@+id/iv_me"
+                        android:layout_width="19dp"
+                        android:layout_height="19dp"
+                        android:contentDescription="我的"
+                        android:src="@drawable/ic_person" />
 
-                <ImageView
-                    android:id="@+id/iv_me"
-                    android:layout_width="22dp"
-                    android:layout_height="22dp"
-                    android:contentDescription="我的"
-                    android:src="@drawable/ic_person" />
-
-                <TextView
-                    android:id="@+id/tv_me"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="3dp"
-                    android:letterSpacing="0.02"
-                    android:text="我的"
-                    android:textSize="11sp" />
+                    <TextView
+                        android:id="@+id/tv_me"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="2dp"
+                        android:letterSpacing="0.02"
+                        android:text="我的"
+                        android:textSize="10.5sp" />
+                </LinearLayout>
             </LinearLayout>
         </LinearLayout>
-    </LinearLayout>
+    </FrameLayout>
 
 </LinearLayout>

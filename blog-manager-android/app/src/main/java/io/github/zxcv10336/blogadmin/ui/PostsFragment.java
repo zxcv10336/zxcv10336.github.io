@@ -190,6 +190,42 @@ public class PostsFragment extends Fragment implements MainActivity.Refreshable 
         if (DIRTY || all.isEmpty() || stale) refresh();
     }
 
+    /** 顶栏搜索按钮：展开/收起这一行搜索框，展开时自动聚焦弹键盘。 */
+    public void toggleSearch() {
+        View v = getView();
+        if (v == null) return;
+        View row = v.findViewById(R.id.search_row);
+        if (row == null) return;
+        boolean open = row.getVisibility() == View.VISIBLE;
+        if (open) {
+            if (search != null) search.setText("");
+            row.setVisibility(View.GONE);
+            hideKeyboard();
+        } else {
+            row.setVisibility(View.VISIBLE);
+            if (search != null) {
+                search.requestFocus();
+                search.setSelection(search.getText().length());
+                search.postDelayed(() -> {
+                    android.view.inputmethod.InputMethodManager im =
+                            (android.view.inputmethod.InputMethodManager)
+                                    requireContext().getSystemService(android.content.Context.INPUT_METHOD_SERVICE);
+                    if (im != null) im.showSoftInput(search, android.view.inputmethod.InputMethodManager.SHOW_IMPLICIT);
+                }, 120);
+            }
+        }
+    }
+
+    private void hideKeyboard() {
+        View v = getView();
+        if (v == null) return;
+        android.view.inputmethod.InputMethodManager im =
+                (android.view.inputmethod.InputMethodManager)
+                        requireContext().getSystemService(android.content.Context.INPUT_METHOD_SERVICE);
+        if (im != null && search != null) im.hideSoftInputFromWindow(search.getWindowToken(), 0);
+        if (search != null) search.clearFocus();
+    }
+
     @Override
     public void refresh() {
         if (refreshing) return;

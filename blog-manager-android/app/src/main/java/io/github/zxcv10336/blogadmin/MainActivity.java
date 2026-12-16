@@ -38,7 +38,10 @@ public class MainActivity extends BaseActivity {
     private int tab = TAB_POSTS;
 
     private ExtendedFloatingActionButton fab;
-    private TextView headerSite;
+    private TextView headerName;
+    private TextView headerAvatar;
+    private View roleDot;
+    private View headerLogin;
     private TextView navBadge;
     private boolean prompted = false;
 
@@ -51,17 +54,19 @@ public class MainActivity extends BaseActivity {
         padTop(header);
         padBottom(findViewById(R.id.nav));
 
-        headerSite = findViewById(R.id.header_site);
-        headerSite.setText("读者端");
+        headerName = findViewById(R.id.header_name);
+        headerAvatar = findViewById(R.id.header_avatar);
+        roleDot = findViewById(R.id.role_dot);
+        headerLogin = findViewById(R.id.header_login);
 
-
-        ImageButton refresh = findViewById(R.id.btn_refresh);
-        refresh.setOnClickListener(v -> {
-            if (tab == TAB_POSTS && postsFragment != null) postsFragment.refresh();
-            else if (tab == TAB_DM && dmFragment != null) dmFragment.refresh();
+        // 顶栏不再写「管理端/读者端」四个字，改成一盏红绿小灯，省出来的位置放搜索
+        ImageButton searchBtn = findViewById(R.id.btn_search);
+        searchBtn.setOnClickListener(v -> {
+            if (tab != TAB_POSTS) switchTab(TAB_POSTS);
+            if (postsFragment != null) postsFragment.toggleSearch();
         });
 
-        findViewById(R.id.header_login).setOnClickListener(v ->
+        headerLogin.setOnClickListener(v ->
                 startActivity(new Intent(this, LoginActivity.class)));
 
         fab = findViewById(R.id.fab);
@@ -175,13 +180,21 @@ public class MainActivity extends BaseActivity {
         }
     }
 
-    /** 顶栏写清当前是哪一端，博主/读者切换后立刻跟着变。 */
+    /** 顶栏换成头像 + 昵称 + 身份小灯：红灯管理端，绿灯读者端。 */
     public void refreshRoleUi() {
-        if (headerSite == null) return;
+        if (headerName == null) return;
         boolean admin = Account.isAdmin() && !Prefs.get(this).readerMode();
-        headerSite.setText(admin ? "管理端" : "读者端");
-        View login = findViewById(R.id.header_login);
-        if (login != null) login.setVisibility(Account.loggedIn() ? View.GONE : View.VISIBLE);
+        boolean in = Account.loggedIn();
+        String name = in ? Account.name() : "";
+        headerName.setText(in && !name.isEmpty() ? name : "未登录");
+        io.github.zxcv10336.blogadmin.ui.Av.bind(headerAvatar, name, in ? Account.avatar() : "", 14f);
+        if (roleDot != null) {
+            roleDot.setBackgroundResource(in
+                    ? (admin ? R.drawable.bg_dot_admin : R.drawable.bg_dot_reader)
+                    : R.drawable.bg_dot_reader);
+            roleDot.setAlpha(in ? 1f : 0.35f);
+        }
+        if (headerLogin != null) headerLogin.setVisibility(in ? View.GONE : View.VISIBLE);
         paintNav();
     }
 
