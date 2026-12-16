@@ -49,8 +49,8 @@ public class BackendsActivity extends BaseActivity {
             int up = 0;
             for (Backends.B b : all) if (b.status == Backends.OK) up++;
             state.setText(up == 0
-                    ? "没有一套可用 · 长按填地址，或换一个后端"
-                    : "可用 " + up + " 套 · 点一下换用，长按改地址");
+                    ? "共 " + all.size() + " 套，现在没有一套可用 · 点一张填地址"
+                    : "共 " + all.size() + " 套，可用 " + up + " 套 · 点一下换用，长按改地址");
         });
     }
 
@@ -58,7 +58,18 @@ public class BackendsActivity extends BaseActivity {
         List<Backends.B> all = Backends.list(this);
         Backends.B act = Backends.active(this);
         list.removeAllViews();
-        for (Backends.B b : all) addCard(b, act != null && b.id.equals(act.id));
+        for (Backends.B b : all) {
+            try {
+                addCard(b, act != null && b.id.equals(act.id));
+            } catch (Throwable ignored) {
+                // 单张卡出问题不影响其他后端显示
+            }
+        }
+        if (act != null) {
+            state.setText("共 " + all.size() + " 套 · 正在用 " + act.name + " · 点一下换用，长按改地址");
+        } else {
+            state.setText("共 " + all.size() + " 套 · 都还没填地址，点一张填上就能用");
+        }
     }
 
     private void addCard(Backends.B b, boolean active) {

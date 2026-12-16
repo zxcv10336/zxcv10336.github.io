@@ -69,8 +69,8 @@ public final class Backends {
     /** 出厂清单：CloudBase 默认带上编译进包的地址，另外两套等填 URL。 */
     public static List<B> defaults() {
         List<B> out = new ArrayList<>();
-        out.add(make("cloudbase", "CloudBase（腾讯云）", BuildConfig.COMMENTS_API, "cloudbase"));
-        out.add(make("supabase", "Supabase", "", "edge"));
+        out.add(make("supabase", "Supabase", BuildConfig.COMMENTS_API, "edge"));
+        out.add(make("cloudbase", "CloudBase（腾讯云）", BuildConfig.COMMENTS_API2, "cloudbase"));
         out.add(make("worker", "Cloudflare Worker", "", "edge"));
         out.add(make("abacus", "abacus（浏览量）", "https://abacus.jasoncameron.dev", "abacus"));
         return out;

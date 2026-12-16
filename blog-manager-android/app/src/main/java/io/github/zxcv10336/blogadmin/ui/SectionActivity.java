@@ -84,6 +84,9 @@ public class SectionActivity extends BaseActivity {
 
         if (SITE.equals(section)) {
             // 原来分在「博客管理」里的几项，直接并进站点设置，少一次跳转
+            // 仪表盘放最上面：一眼看到有几套后端活着、正在用哪套
+            addRow(card, "后端与仪表盘", "CloudBase / Supabase / Worker + 计数，哪套停了一键换", v ->
+                    startActivity(new Intent(this, BackendsActivity.class)), true);
             addRow(card, "评论管理", "", v ->
                     startActivity(new Intent(this, CommentsAdminActivity.class)), true);
             addRow(card, "投稿审核", "", v ->
@@ -92,8 +95,6 @@ public class SectionActivity extends BaseActivity {
                     startActivity(new Intent(this, UsersActivity.class)), true);
             addRow(card, "友链", "", v ->
                     startActivity(new Intent(this, FriendsActivity.class)), true);
-            addRow(card, "后端与仪表盘", "评论 / 私信 / 计数，哪套停了一键换", v ->
-                    startActivity(new Intent(this, BackendsActivity.class)), true);
             addRow(card, "部署与登录", "", v ->
                     startActivity(new Intent(this, DeployActivity.class)), true);
             addRow(card, "网络诊断", "", v -> NetDiag.run(this, report ->
@@ -171,7 +172,7 @@ public class SectionActivity extends BaseActivity {
         head.setOrientation(LinearLayout.HORIZONTAL);
         head.setGravity(Gravity.CENTER_VERTICAL);
         TextView name = new TextView(this);
-        name.setText("云服务");
+        name.setText("CloudBase 云服务");
         name.setTextSize(12f);
         name.setTextColor(Skin.inkSoft(this));
         head.addView(name, new LinearLayout.LayoutParams(0,
@@ -188,6 +189,15 @@ public class SectionActivity extends BaseActivity {
         servicePill.setBackground(pillBg);
         servicePill.setPadding(dp(9), dp(3), dp(9), dp(3));
         head.addView(servicePill);
+
+        TextView more = new TextView(this);
+        more.setText("其他后端 ›");
+        more.setTextSize(11f);
+        more.setTextColor(Skin.brand(this));
+        more.setPadding(dp(10), dp(2), 0, dp(2));
+        more.setOnClickListener(v ->
+                startActivity(new Intent(this, BackendsActivity.class)));
+        head.addView(more);
         card.addView(head);
 
         TextView big = new TextView(this);

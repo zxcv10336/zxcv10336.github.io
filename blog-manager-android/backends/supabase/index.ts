@@ -1,0 +1,1645 @@
+import crypto from 'node:crypto'
+import { Buffer } from 'node:buffer'
+
+// Supabase 边缘函数里没有 process，这里垫一层，下面的加密、口令逻辑原样能用
+const process = globalThis.process || { env: Deno.env.toObject() }
+
+const SUPABASE_URL = Deno.env.get('SUPABASE_URL') || ''
+const SERVICE_KEY = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') || ''
+const ADMIN_TOKEN = process.env.ADMIN_TOKEN || 'sqc_7f3a91d24c8b4e6fa05d3b71c9e2846d'
+const SESSION_DAYS = 60
+
+const CORS = {
+  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Methods': 'GET,POST,OPTIONS',
+  'Access-Control-Allow-Headers': 'Content-Type,X-Admin-Token',
+  'Access-Control-Max-Age': '86400',
+  'Content-Type': 'application/json; charset=utf-8'
+}
+
+
+// ---------- 私信加解密 ----------
+// 私信内容落库前用 AES-256-GCM 加密，数据库/备份被翻到也只是密文；
+// 接口只把明文回给通过会话校验的收发双方。旧明文消息解密时会原样返回，兼容历史数据。
+const DM_KEY = crypto.createHash('sha256')
+  .update(process.env.DM_KEY || 'shengqing-dm-v1-7f3a91d2')
+  .digest()
+
+function encDm(text) {
+  try {
+    const iv = crypto.randomBytes(12)
+    const c = crypto.createCipheriv('aes-256-gcm', DM_KEY, iv)
+    const body = Buffer.concat([c.update(String(text), 'utf8'), c.final()])
+    const tag = c.getAuthTag()
+    return 'v1:' + iv.toString('base64') + ':' + tag.toString('base64') + ':' + body.toString('base64')
+  } catch (e) {
+    return String(text)
+  }
+}
+
+function decDm(text) {
+  const s = String(text == null ? '' : text)
+  if (!s.startsWith('v1:')) return s
+  try {
+    const parts = s.split(':')
+    const iv = Buffer.from(parts[1], 'base64')
+    const tag = Buffer.from(parts[2], 'base64')
+    const data = Buffer.from(parts[3], 'base64')
+    const d = crypto.createDecipheriv('aes-256-gcm', DM_KEY, iv)
+    d.setAuthTag(tag)
+    return Buffer.concat([d.update(data), d.final()]).toString('utf8')
+  } catch (e) {
+    return s
+  }
+}
+
+function out(statusCode, obj) {
+  return { statusCode, headers: CORS, body: JSON.stringify(obj) }
+}
+
+// 存储层：原来的 CloudBase documents 接口，现在由 Postgres 里的 docapi() 接住，
+// 上层的评论 / 账号 / 私信 / 浏览量逻辑一行都不用改。
+async function api(path, body) {
+  const url = SUPABASE_URL + '/rest/v1/rpc/docapi'
+  const r = await fetch(url, {
+    method: 'POST',
+    headers: {
+      apikey: SERVICE_KEY,
+      Authorization: 'Bearer ' + SERVICE_KEY,
+      'Content-Type': 'application/json'
+    },
+    body: JSON.stringify({ p_path: path, p_body: body || {} })
+  })
+  const text = await r.text()
+  if (!r.ok) {
+    const err = new Error('api ' + r.status + ' ' + String(text).slice(0, 200))
+    err.status = r.status
+    throw err
+  }
+  try { return text ? JSON.parse(text) : null } catch (e) { return null }
+}
+
+function clean(s, max) {
+  if (typeof s !== 'string') return ''
+  return s.replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, max)
+}
+
+function num(v) {
+  if (v && typeof v === 'object') {
+    if (v.$numberLong) return Number(v.$numberLong)
+    if (v.$numberDouble) return Number(v.$numberDouble)
+    if (v.$numberInt) return Number(v.$numberInt)
+    if (v.$numberDecimal) return Number(v.$numberDecimal)
+  }
+  return Number(v) || 0
+}
+
+function firstBatch(r) {
+  const cursor = ((((r || {}).list || [])[0] || [])[0] || {}).cursor || {}
+  return cursor.firstBatch || []
+}
+
+function publicItem(d) {
+  return {
+    id: d._id,
+    page: d.page,
+    name: d.name,
+    content: d.content,
+    createdAt: num(d.createdAt),
+    pinned: !!d.pinned,
+    uid: d.uid || '',
+    anon: !!d.anon,
+    parentId: d.parentId || '',
+    replyToName: d.replyToName || '',
+    avatar: d.avatar || ''
+  }
+}
+
+const isEmail = (s) => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(s)
+
+function hashPass(password, salt) {
+  const h = crypto.scryptSync(password, salt, 32).toString('hex')
+  return 's1$' + salt + '$' + h
+}
+
+function verifyPass(password, stored) {
+  const parts = String(stored || '').split('$')
+  if (parts.length !== 3) return false
+  const calc = crypto.scryptSync(password, parts[1], 32).toString('hex')
+  const a = Buffer.from(calc, 'hex')
+  const b = Buffer.from(parts[2], 'hex')
+  if (a.length !== b.length) return false
+  return crypto.timingSafeEqual(a, b)
+}
+
+async function findUsers(filter, limit) {
+  const r = await api('/commands', {
+    commands: [{ find: 'users', filter, limit: limit || 1 }]
+  })
+  return firstBatch(r)
+}
+
+// 匿名身份：没有设置过密码的 user 记录不算"注册"，只是占位/历史数据
+function isAnonUser(u) { return !u || !u.pass }
+
+// 匿名用户：没有账号的匿名评论者（按昵称聚合）+ 没有密码的占位账号
+function buildAnonRows(anonAccounts, comments, byUid, blockSet) {
+  const rows = []
+  const map = {}
+  comments.forEach((c) => {
+    if (!c.anon || c.uid) return
+    const key = String(c.name || '').trim().toLowerCase()
+    if (!key) return
+    let it = map[key]
+    if (!it) {
+      it = map[key] = { kind: 'guest', name: c.name, email: '', comments: 0, lastAt: 0, ip: '', city: '' }
+    }
+    it.comments++
+    const t = num(c.createdAt)
+    if (t >= it.lastAt) {
+      it.lastAt = t
+      it.ip = c.clientIp || ''
+      it.city = c.ipCity || ''
+    }
+    if (c.email) it.email = c.email
+  })
+  Object.keys(map).forEach((k) => rows.push(map[k]))
+  anonAccounts.forEach((u) => {
+    rows.push({
+      kind: 'account',
+      uid: u._id,
+      name: u.name,
+      email: u.email || '',
+      comments: byUid[u._id] || 0,
+      avatar: u.avatar || '',
+      lastAt: num(u.lastLoginAt) || num(u.createdAt),
+      ip: u.lastIp || u.regIp || '',
+      city: u.lastCity || u.regCity || '',
+      blocked: !!blockSet[String(u._id)]
+    })
+  })
+  return rows.sort((a, b) => b.lastAt - a.lastAt)
+}
+
+async function findSession(token) {
+  const r = await api('/commands', {
+    commands: [{ find: 'sessions', filter: { _id: token }, limit: 1 }]
+  })
+  const s = firstBatch(r)[0]
+  if (!s) return null
+  if (num(s.expiresAt) < Date.now()) return null
+  return s
+}
+
+async function userById(uid) {
+  const r = await api('/commands', {
+    commands: [{ find: 'users', filter: { _id: uid }, limit: 1 }]
+  })
+  return firstBatch(r)[0] || null
+}
+
+async function createSession(uid) {
+  const token = crypto.randomBytes(24).toString('hex')
+  const now = Date.now()
+  await api('/collections/sessions/documents', {
+    data: [{ _id: token, uid, createdAt: now, expiresAt: now + SESSION_DAYS * 86400000 }]
+  })
+  return token
+}
+
+function pubUser(u) {
+  if (!u) return null
+  return {
+    uid: u._id,
+    name: u.name,
+    email: u.email,
+    createdAt: num(u.createdAt),
+    role: u.role || 'user',
+    avatar: u.avatar || '',
+    bio: u.bio || ''
+  }
+}
+
+// 本人视角：带上来源与资料更新时间
+function selfUser(u) {
+  const base = pubUser(u)
+  if (!base) return null
+  return Object.assign(base, {
+    lastLoginAt: num(u.lastLoginAt),
+    regIp: u.regIp || '',
+    regCity: u.regCity || '',
+    regRegion: u.regRegion || '',
+    regCountry: u.regCountry || '',
+    regClient: u.regClient || '',
+    lastIp: u.lastIp || '',
+    lastCity: u.lastCity || '',
+    lastRegion: u.lastRegion || '',
+    lastCountry: u.lastCountry || '',
+    lastClient: u.lastClient || '',
+    profileAt: num(u.profileAt)
+  })
+}
+
+// 统一判定调用者身份：博主令牌（App 自用渠道）或 admin 角色的登录账号
+async function resolveCaller(token) {
+  if (!token) return { admin: false, user: null }
+  if (token === ADMIN_TOKEN) return { admin: true, user: null, viaToken: true }
+  const s = await findSession(token)
+  if (!s) return { admin: false, user: null }
+  const u = await userById(s.uid)
+  if (!u) return { admin: false, user: null }
+  return { admin: (u.role || 'user') === 'admin', user: u }
+}
+
+// 拉黑名单：按 uid 或邮箱命中即视为被拉黑，登录/评论/私信/投稿都会被挡
+async function findBlock(u) {
+  if (!u) return null
+  try {
+    const r = await api('/commands', {
+      commands: [{
+        find: 'blocks',
+        filter: {
+          $or: [{ uid: u._id }, { email: String(u.email || '').toLowerCase() }],
+          active: { $ne: false }
+        },
+        limit: 1
+      }]
+    })
+    return firstBatch(r)[0] || null
+  } catch (e) {
+    return null
+  }
+}
+
+async function blockedOrNull(u) {
+  const b = await findBlock(u)
+  if (!b) return null
+  return { reason: b.reason || '', at: num(b.at) }
+}
+
+// 评论列表补头像：早期评论没存 avatar，按 uid 去用户表取
+async function attachAvatars(rows) {
+  const ids = rows.filter((d) => d.uid && !d.avatar).map((d) => d.uid)
+  if (!ids.length) return rows
+  try {
+    const ur = await api('/commands', { commands: [{ find: 'users', filter: { _id: { $in: ids } }, limit: 200 }] })
+    const amap = {}
+    firstBatch(ur).forEach((u) => { amap[u._id] = u.avatar || '' })
+    rows.forEach((d) => { if (!d.avatar && amap[d.uid]) d.avatar = amap[d.uid] })
+  } catch (e) { /* 忽略 */ }
+  return rows
+}
+
+// 客户端上报的来源信息（网关不透传 header，只能前端取）
+function cleanSource(body) {
+  const src = {}
+  const ip = clean(body.ip, 45)
+  if (ip) src.clientIp = ip
+  const city = clean(body.city, 40)
+  if (city) src.ipCity = city
+  const region = clean(body.region, 40)
+  if (region) src.ipRegion = region
+  const country = clean(body.country, 40)
+  if (country) src.ipCountry = country
+  const ua = clean(body.ua, 300)
+  if (ua) src.ua = ua
+  const ref = clean(body.ref, 300)
+  if (ref) src.ref = ref
+  const tz = clean(body.tz, 60)
+  if (tz) src.tz = tz
+  const client = clean(body.client, 20)
+  if (client) src.client = client
+  const geoSource = clean(body.geoSource, 40)
+  if (geoSource) src.geoSource = geoSource
+  return src
+}
+
+// 首次使用时自动建集合（已存在则忽略报错）
+/* 浏览量：路径统一成 /a/b/ 这种形态，避免 /a/b 与 /a/b/ 各算一份 */
+function normViewPath(p) {
+  var s = String(p || '').trim()
+  if (!s) return ''
+  s = s.split('?')[0].split('#')[0]
+  if (s.charAt(0) !== '/') s = '/' + s
+  if (!/\/$/.test(s) && !/\.[a-z0-9]+$/i.test(s)) s += '/'
+  return s.slice(0, 300)
+}
+
+async function bumpView(path) {
+  var f = await api('/commands', { commands: [{ find: 'views', filter: { path }, limit: 1 }] })
+  var row = firstBatch(f)[0]
+  if (row && row._id) {
+    await api('/commands', {
+      commands: [{ update: 'views', updates: [{ q: { _id: row._id }, u: { $inc: { count: 1 }, $set: { updatedAt: Date.now() } }, multi: false }] }]
+    })
+    return num(row.count) + 1
+  }
+  await api('/collections/views/documents', { data: [{ path, count: 1, updatedAt: Date.now() }] })
+  return 1
+}
+
+async function ensureCollection(name) {
+  try {
+    await api('/collections', { collectionName: name })
+  } catch (e) { /* 已存在或无需创建 */ }
+}
+
+/* ================= 友链：给个网址就自动补全站点信息 ================= */
+function normUrl(u) {
+  var s = String(u || '').trim()
+  if (!s) return ''
+  if (!/^https?:\/\//i.test(s)) s = 'https://' + s
+  try {
+    var o = new URL(s)
+    if (!/^https?:$/.test(o.protocol) || !o.hostname) return ''
+    o.hash = ''
+    return o.toString()
+  } catch (e) { return '' }
+}
+
+function unesc(s) {
+  return String(s || '')
+    .replace(/&lt;/g, '<').replace(/&gt;/g, '>')
+    .replace(/&quot;/g, '"').replace(/&#0?39;/g, "'").replace(/&#x27;/gi, "'")
+    .replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&')
+    .replace(/\s+/g, ' ')
+    .trim()
+}
+
+// 抓目标站点首页，取标题 / 描述 / 图标；抓不到就退回用域名，不影响添加
+async function fetchSiteMeta(rawUrl) {
+  var url = normUrl(rawUrl)
+  var meta = { url: url, name: '', desc: '', avatar: '' }
+  if (!url) return meta
+  var html = ''
+  var finalUrl = url
+  try {
+    for (var hop = 0; hop < 4; hop++) {
+      var r = await fetch(finalUrl, {
+        redirect: 'manual',
+        headers: {
+          'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122 Safari/537.36',
+          Accept: 'text/html,application/xhtml+xml'
+        },
+        signal: AbortSignal.timeout(8000)
+      })
+      var loc = r.headers.get('location')
+      if ([301, 302, 303, 307, 308].indexOf(r.status) >= 0 && loc) {
+        finalUrl = normUrl(new URL(loc, finalUrl).toString())
+        if (!finalUrl) break
+        continue
+      }
+      if (!r.ok) break
+      var buf = Buffer.from(await r.arrayBuffer())
+      html = buf.subarray(0, 300000).toString('utf8')
+      break
+    }
+  } catch (e) { /* 网络不通就只用域名兜底 */ }
+  meta.url = finalUrl || url
+  var pick = function (re) {
+    var m = html.match(re)
+    return m ? m[1] : ''
+  }
+  if (html) {
+    var title = pick(/<title[^>]*>([\s\S]{0,200}?)<\/title>/i)
+    var desc = pick(/<meta[^>]+name=["']description["'][^>]*content=["']([^"']{0,300})["']/i)
+      || pick(/<meta[^>]+content=["']([^"']{0,300})["'][^>]*name=["']description["']/i)
+      || pick(/<meta[^>]+property=["']og:description["'][^>]*content=["']([^"']{0,300})["']/i)
+    var icon = pick(/<link[^>]+rel=["'][^"']*icon[^"']*["'][^>]*href=["']([^"']+)["']/i)
+      || pick(/<link[^>]+href=["']([^"']+)["'][^>]*rel=["'][^"']*icon[^"']*["']/i)
+      || pick(/<meta[^>]+property=["']og:image["'][^>]*content=["']([^"']+)["']/i)
+    if (!icon) icon = '/favicon.ico'
+    meta.name = unesc(title).slice(0, 40)
+    meta.desc = unesc(desc).slice(0, 70)
+    try { meta.avatar = new URL(icon, meta.url).toString() } catch (e) { meta.avatar = '' }
+  }
+  if (!meta.name) {
+    try { meta.name = new URL(meta.url).hostname.replace(/^www\./, '') } catch (e) { meta.name = '' }
+  }
+  return meta
+}
+
+async function main(event) {
+  const body = event && typeof event === 'object' ? event : {}
+  if (!Object.keys(body).length) return { statusCode: 204, headers: CORS, body: '' }
+  const action = body.action || 'list'
+
+  try {
+    if (action === 'list') {
+      const page = clean(body.page, 300)
+      if (!page) return out(400, { ok: false, error: 'missing_page' })
+      const r = await api('/commands', {
+        commands: [{ find: 'comments', filter: { page }, sort: { pinned: -1, createdAt: -1 }, limit: 200 }]
+      })
+      return out(200, { ok: true, data: await attachAvatars(firstBatch(r).map(publicItem)) })
+    }
+
+    if (action === 'all') {
+      const callerAll = await resolveCaller(clean(body.token, 120))
+      if (!callerAll.admin) return out(403, { ok: false, error: 'forbidden' })
+      const r = await api('/commands', {
+        commands: [{ find: 'comments', filter: {}, sort: { pinned: -1, createdAt: -1 }, limit: 500 }]
+      })
+      return out(200, {
+        ok: true,
+        data: await attachAvatars(firstBatch(r).map((d) => Object.assign(publicItem(d), {
+          email: d.email || '',
+          ip: d.clientIp || '',
+          city: d.ipCity || '',
+          region: d.ipRegion || '',
+          country: d.ipCountry || '',
+          ua: d.ua || '',
+          ref: d.ref || '',
+          tz: d.tz || '',
+          client: d.client || '',
+          geoSource: d.geoSource || ''
+        })))
+      })
+    }
+
+    if (action === 'add') {
+      if (body.hp) return out(200, { ok: true, data: null })
+      const page = clean(body.page, 300)
+      let name = clean(body.name, 20)
+      let email = clean(body.email, 80)
+      let uid = ''
+      let anon = !!body.anon
+      const token = clean(body.token, 80)
+      // 匿名评论：不认账号身份，只留昵称；邮箱可选
+      if (token && !anon) {
+        const s = await findSession(token)
+        if (!s) return out(401, { ok: false, error: 'session_expired' })
+        const u = await userById(s.uid)
+        if (!u) return out(401, { ok: false, error: 'session_expired' })
+        name = u.name
+        email = u.email
+        uid = u._id
+      } else {
+        anon = true
+        if (email && !isEmail(email)) email = ''
+      }
+      if (uid) {
+        const blk = await blockedOrNull({ _id: uid, email })
+        if (blk) return out(403, { ok: false, error: 'blocked', reason: blk.reason })
+      }
+      const content = clean(body.content, 1000)
+      if (!page || page[0] !== '/') return out(400, { ok: false, error: 'missing_page' })
+      if (!name) return out(400, { ok: false, error: 'missing_name' })
+      if (!content) return out(400, { ok: false, error: 'missing_content' })
+
+      const now = Date.now()
+      const avatar = anon ? '' : clean(body.avatar, 160000)
+      const doc = { page, name, email, content, createdAt: now, pinned: false }
+      if (uid) doc.uid = uid
+      if (avatar) doc.avatar = avatar
+      if (anon) doc.anon = true
+      const src = cleanSource(body)
+      Object.keys(src).forEach((k) => { doc[k] = src[k] })
+
+      // 楼中楼：记住回复的是谁，方便通知对方
+      const parentId = clean(body.parentId, 60)
+      let parent = null
+      if (parentId) {
+        const pr = await api('/commands', {
+          commands: [{ find: 'comments', filter: { _id: parentId }, limit: 1 }]
+        })
+        parent = firstBatch(pr)[0] || null
+        if (parent) {
+          doc.parentId = parentId
+          doc.replyToName = parent.name || ''
+          if (parent.uid) doc.replyToUid = parent.uid
+        }
+      }
+
+      const r = await api('/collections/comments/documents', { data: [doc] })
+      const newId = (r.insertedIds || [])[0]
+
+      // 通知：被回复的人 + 博主（自己回自己不通知）
+      try {
+        await ensureCollection('notices')
+        const excerpt = content.length > 60 ? content.slice(0, 60) + '…' : content
+        const targets = {}
+        if (parent && parent.uid && parent.uid !== uid) targets[parent.uid] = 'reply'
+        const admins = await findUsers({ role: 'admin' }, 20)
+        admins.forEach((a) => {
+          if (!targets[a._id] && a._id !== uid) targets[a._id] = parent ? 'reply' : 'comment'
+        })
+        const rows = Object.keys(targets).map((targetUid) => ({
+          uid: targetUid,
+          kind: targets[targetUid],
+          page,
+          commentId: newId,
+          fromName: name,
+          fromUid: uid || '',
+          excerpt,
+          createdAt: now,
+          read: false
+        }))
+        if (rows.length) await api('/collections/notices/documents', { data: rows })
+      } catch (e) { /* 通知失败不影响评论 */ }
+
+      return out(200, { ok: true, data: { id: newId, page, name, content, createdAt: now, uid } })
+    }
+
+    if (action === 'notices') {
+      const t = clean(body.token, 120)
+      if (!t) return out(401, { ok: false, error: 'no_token' })
+      const s2 = await findSession(t)
+      if (!s2) return out(401, { ok: false, error: 'session_expired' })
+      // all=true：连历史已读的一起给你看（App「我的 · 评论」用），默认只给未读
+      const wantAll = !!body.all
+      const filterN = wantAll ? { uid: s2.uid, gone: { $ne: true } } : { uid: s2.uid, read: { $ne: true } }
+      const r = await api('/commands', {
+        commands: [{ find: 'notices', filter: filterN, sort: { createdAt: -1 }, limit: wantAll ? 120 : 50 }]
+      })
+      let rows = firstBatch(r)
+      // 历史列表只留还活着的评论：评论被删后提醒也应该消失，不能留悬空记录
+      if (wantAll && rows.length) {
+        try {
+          const ids = [...new Set(rows.map((n) => n.commentId).filter(Boolean))]
+          const alive = new Set()
+          for (let i = 0; i < ids.length; i += 50) {
+            const chunk = ids.slice(i, i + 50)
+            const cr = await api('/commands', {
+              commands: [{ find: 'comments', filter: { _id: { $in: chunk } }, limit: 100 }]
+            })
+            firstBatch(cr).forEach((c) => alive.add(String(c._id)))
+          }
+          const dead = []
+          rows = rows.filter((n) => {
+            if (!n.commentId) return true
+            if (alive.has(String(n.commentId))) return true
+            dead.push(n._id)
+            return false
+          })
+          if (dead.length) {
+            api('/commands', {
+              commands: [{ update: 'notices', updates: [{ q: { _id: { $in: dead } }, u: { $set: { read: true, gone: true } }, multi: true }] }]
+            }).catch(() => {})
+          }
+        } catch (e) {
+          // 查询失败就按原样返回，不影响提醒本身
+        }
+      }
+      return out(200, {
+        ok: true,
+        data: {
+          unread: rows.filter((n) => !n.read).length,
+          items: rows.map((n) => ({
+            id: n._id,
+            kind: n.kind || 'comment',
+            page: n.page || '',
+            commentId: n.commentId || '',
+            fromName: n.fromName || '',
+            excerpt: n.excerpt || '',
+            createdAt: num(n.createdAt),
+            read: !!n.read
+          }))
+        }
+      })
+    }
+
+    // 我的评论：读者在自己的「评论」页管理发出去的内容
+    if (action === 'mycomments') {
+      const t = clean(body.token, 120)
+      if (!t) return out(401, { ok: false, error: 'no_token' })
+      const sm = await findSession(t)
+      if (!sm) return out(401, { ok: false, error: 'session_expired' })
+      const r = await api('/commands', {
+        commands: [{ find: 'comments', filter: { uid: sm.uid }, sort: { createdAt: -1 }, limit: 200 }]
+      })
+      return out(200, { ok: true, data: await attachAvatars(firstBatch(r).map(publicItem)) })
+    }
+
+    if (action === 'readnotice') {
+      const t = clean(body.token, 120)
+      if (!t) return out(401, { ok: false, error: 'no_token' })
+      const s3 = await findSession(t)
+      if (!s3) return out(401, { ok: false, error: 'session_expired' })
+      const id = clean(body.id, 60)
+      // 读过即消失：标成已读，列表接口只返回未读，前端看起来就是"点掉就没了"
+      const q = id ? { _id: id, uid: s3.uid } : { uid: s3.uid, read: { $ne: true } }
+      await api('/commands', {
+        commands: [{ update: 'notices', updates: [{ q, u: { $set: { read: true } }, multi: !id }] }]
+      })
+      return out(200, { ok: true })
+    }
+
+    // 读者名片：评论区点头像看简介、注册天数，也能直接发私信
+    if (action === 'card') {
+      const uid = clean(body.uid, 60)
+      const name = clean(body.name, 20)
+      let u = null
+      if (uid) u = await userById(uid)
+      if (!u && name) {
+        const arr = await findUsers({ name }, 1)
+        u = arr[0] || null
+      }
+      if (!u) return out(200, { ok: true, data: null })
+      let comments = 0
+      try {
+        const cr = await api('/commands', {
+          commands: [{ find: 'comments', filter: { uid: u._id }, limit: 100 }]
+        })
+        comments = firstBatch(cr).length
+      } catch (e) { /* 忽略 */ }
+      return out(200, {
+        ok: true,
+        data: {
+          uid: u._id,
+          name: u.name || '',
+          avatar: u.avatar || '',
+          bio: u.bio || '',
+          role: u.role || 'user',
+          createdAt: num(u.createdAt),
+          profileAt: num(u.profileAt),
+          comments
+        }
+      })
+    }
+
+    // ---------- 私信 ----------
+    if (action === 'dmsend') {
+      const t = clean(body.token, 120)
+      if (!t) return out(401, { ok: false, error: 'no_token' })
+      const s = await findSession(t)
+      if (!s) return out(401, { ok: false, error: 'session_expired' })
+      const me = await userById(s.uid)
+      if (!me) return out(401, { ok: false, error: 'session_expired' })
+      const blkMe = await blockedOrNull(me)
+      if (blkMe) return out(403, { ok: false, error: 'blocked', reason: blkMe.reason })
+      const kind = ['image', 'file', 'location'].indexOf(String(body.kind || '')) >= 0 ? String(body.kind) : 'text'
+      const content = clean(body.content, 1000)
+      let fileName = clean(body.fileName, 120)
+      let fileSize = num(body.fileSize)
+      let dataUrl = ''
+      let preFileId = clean(body.fileId, 60)
+      if (kind === 'image' || kind === 'file') {
+        if (preFileId) {
+          // 大文件走分片：先 dmfilebegin + dmfilechunk 传完，这里只带 fileId
+          const pf = await api('/commands', { commands: [{ find: 'dmfiles', filter: { _id: preFileId }, limit: 1 }] })
+          const pd = firstBatch(pf)[0]
+          if (!pd || pd.fromUid !== me._id) return out(404, { ok: false, error: 'no_file' })
+          fileName = pd.name || fileName
+          fileSize = num(pd.size) || fileSize
+        } else {
+          const raw = String(body.data || '')
+          if (!raw || raw.length > 900000) return out(413, { ok: false, error: 'file_too_large' })
+          if (!/^data:[a-zA-Z0-9.+\/-]+;base64,/.test(raw)) return out(400, { ok: false, error: 'bad_file' })
+          dataUrl = raw
+        }
+      }
+      if (kind === 'text' && !content) return out(400, { ok: false, error: 'missing_content' })
+      if (kind === 'location' && !content) return out(400, { ok: false, error: 'missing_content' })
+      let peer = null
+      const toUid = clean(body.toUid, 60)
+      if (toUid) peer = await userById(toUid)
+      if (!peer) {
+        const toName = clean(body.toName, 20)
+        if (toName) { const arr = await findUsers({ name: toName }, 1); peer = arr[0] || null }
+      }
+      if (!peer) return out(404, { ok: false, error: 'no_user' })
+      if (peer._id === me._id) return out(400, { ok: false, error: 'self' })
+      const blkPeer = await blockedOrNull(peer)
+      if (blkPeer) return out(403, { ok: false, error: 'peer_blocked' })
+      await ensureCollection('dms')
+      const now = Date.now()
+      let fileId = preFileId || ''
+      if (dataUrl) {
+        await ensureCollection('dmfiles')
+        const fr = await api('/collections/dmfiles/documents', {
+          data: [{ fromUid: me._id, toUid: peer._id, name: fileName, size: fileSize, data: encDm(dataUrl), createdAt: now }]
+        })
+        fileId = (fr.insertedIds || [])[0] || ''
+      }
+      const label = kind === 'image' ? '[图片]' : kind === 'file' ? ('[文件] ' + (fileName || '')) : content
+      const doc = {
+        fromUid: me._id, fromName: me.name || '',
+        toUid: peer._id, toName: peer.name || '',
+        content: encDm(label), enc: true, createdAt: now, readAt: 0, kind
+      }
+      if (fileId) { doc.fileId = fileId; doc.fileName = fileName; doc.fileSize = fileSize }
+      if (kind === 'location') {
+        doc.locLat = num(body.lat); doc.locLng = num(body.lng); doc.locName = clean(body.place, 120)
+      }
+      const r = await api('/collections/dms/documents', { data: [doc] })
+      return out(200, { ok: true, data: { id: (r.insertedIds || [])[0], createdAt: now, toUid: peer._id, toName: peer.name } })
+    }
+
+    if (action === 'dmpeers') {
+      const t = clean(body.token, 120)
+      if (!t) return out(401, { ok: false, error: 'no_token' })
+      const s = await findSession(t)
+      if (!s) return out(401, { ok: false, error: 'session_expired' })
+      const rows = await findUsers({}, 300)
+      const myBlk = await blockedOrNull(await userById(s.uid))
+      return out(200, {
+        ok: true,
+        data: (myBlk ? [] : rows.filter((u) => u._id !== s.uid)).map((u) => ({
+          uid: u._id,
+          name: u.name || '',
+          avatar: u.avatar || '',
+          role: u.role || 'user',
+          bio: u.bio || ''
+        }))
+      })
+    }
+
+    if (action === 'dmthreads') {
+      const t = clean(body.token, 120)
+      if (!t) return out(401, { ok: false, error: 'no_token' })
+      const s = await findSession(t)
+      if (!s) return out(401, { ok: false, error: 'session_expired' })
+      const me = s.uid
+      const [sent, got] = await Promise.all([
+        api('/commands', { commands: [{ find: 'dms', filter: { fromUid: me, gone: { $ne: true } }, sort: { createdAt: -1 }, limit: 200 }] }),
+        api('/commands', { commands: [{ find: 'dms', filter: { toUid: me, gone: { $ne: true } }, sort: { createdAt: -1 }, limit: 200 }] })
+      ])
+      const all = firstBatch(sent).concat(firstBatch(got))
+      all.sort((a, b) => num(b.createdAt) - num(a.createdAt))
+      const map = {}
+      let unread = 0
+      all.forEach((d) => {
+        const mine = d.fromUid === me
+        const peerId = mine ? d.toUid : d.fromUid
+        if (mine && num(d.readAt) === 0) { /* 已读回执不单独统计 */ }
+        if (!mine && num(d.readAt) === 0) unread += 1
+        if (!map[peerId]) {
+          map[peerId] = {
+            uid: peerId,
+            name: mine ? (d.toName || '') : (d.fromName || ''),
+            avatar: mine ? '' : (d.fromAvatar || ''),
+            last: decDm(d.content || ''),
+            at: num(d.createdAt),
+            mine,
+            unread: 0
+          }
+        }
+        if (!mine && num(d.readAt) === 0) map[peerId].unread += 1
+      })
+      const list = Object.keys(map).map((k) => map[k]).sort((a, b) => b.at - a.at)
+      // 头像不写进私信文档（太大），按用户表现取
+      const peerIds = list.map((x) => x.uid).filter(Boolean)
+      if (peerIds.length) {
+        try {
+          const ur = await api('/commands', { commands: [{ find: 'users', filter: { _id: { $in: peerIds } }, limit: 200 }] })
+          const amap = {}
+          firstBatch(ur).forEach((u) => { amap[u._id] = u.avatar || '' })
+          list.forEach((x) => { x.avatar = amap[x.uid] || '' })
+        } catch (e) { /* 忽略 */ }
+      }
+      return out(200, { ok: true, data: { unread, items: list } })
+    }
+
+    if (action === 'dmthread') {
+      const t = clean(body.token, 120)
+      if (!t) return out(401, { ok: false, error: 'no_token' })
+      const s = await findSession(t)
+      if (!s) return out(401, { ok: false, error: 'session_expired' })
+      const me = s.uid
+      const withUid = clean(body.withUid, 60)
+      if (!withUid) return out(400, { ok: false, error: 'missing_uid' })
+      const [a, b] = await Promise.all([
+        api('/commands', { commands: [{ find: 'dms', filter: { fromUid: me, toUid: withUid, gone: { $ne: true } }, sort: { createdAt: 1 }, limit: 200 }] }),
+        api('/commands', { commands: [{ find: 'dms', filter: { fromUid: withUid, toUid: me, gone: { $ne: true } }, sort: { createdAt: 1 }, limit: 200 }] })
+      ])
+      const rows = firstBatch(a).concat(firstBatch(b)).sort((x, y) => num(x.createdAt) - num(y.createdAt))
+      // 打开会话即把对方发来的未读标记为已读
+      const now = Date.now()
+      try {
+        await api('/commands', {
+          commands: [{ update: 'dms', updates: [{ q: { fromUid: withUid, toUid: me, readAt: 0 }, u: { $set: { readAt: now } }, multi: true }] }]
+        })
+      } catch (e) { /* 忽略 */ }
+      const peer = await userById(withUid)
+      return out(200, {
+        ok: true,
+        data: {
+          peer: peer ? { uid: peer._id, name: peer.name || '', avatar: peer.avatar || '', role: peer.role || 'user' } : { uid: withUid, name: '', avatar: '' },
+          items: rows.map((d) => ({
+            id: d._id,
+            mine: d.fromUid === me,
+            content: decDm(d.content || ''),
+            createdAt: num(d.createdAt),
+            read: num(d.readAt) > 0,
+            kind: d.kind || 'text',
+            fileId: d.fileId || '',
+            fileName: d.fileName || '',
+            fileSize: num(d.fileSize),
+            lat: num(d.locLat),
+            lng: num(d.locLng),
+            place: d.locName || ''
+          }))
+        }
+      })
+    }
+
+    // ---------- 私信大文件：分片上传 ----------
+    // 单个文档装不下大文件，先建一条 dmfiles 记录，再把内容切成 dmchunks 分片；
+    // 每片单独加密，收发双方凭会话逐片取回。
+    if (action === 'dmfilebegin') {
+      const t = clean(body.token, 120)
+      if (!t) return out(401, { ok: false, error: 'no_token' })
+      const s = await findSession(t)
+      if (!s) return out(401, { ok: false, error: 'session_expired' })
+      const me = await userById(s.uid)
+      if (!me) return out(401, { ok: false, error: 'session_expired' })
+      const blkMe = await blockedOrNull(me)
+      if (blkMe) return out(403, { ok: false, error: 'blocked', reason: blkMe.reason })
+      const toUid = clean(body.toUid, 60)
+      const peer = await userById(toUid)
+      if (!peer) return out(404, { ok: false, error: 'no_user' })
+      if (peer._id === me._id) return out(400, { ok: false, error: 'self' })
+      const blkPeer = await blockedOrNull(peer)
+      if (blkPeer) return out(403, { ok: false, error: 'peer_blocked' })
+      const size = num(body.size)
+      if (size > 20 * 1024 * 1024) return out(413, { ok: false, error: 'file_too_large' })
+      await ensureCollection('dmfiles')
+      const r = await api('/collections/dmfiles/documents', {
+        data: [{
+          fromUid: me._id, toUid: peer._id,
+          name: clean(body.name, 140), size,
+          mime: clean(body.mime, 80),
+          total: 0, createdAt: Date.now()
+        }]
+      })
+      return out(200, { ok: true, data: { fileId: (r.insertedIds || [])[0] || '', toUid: peer._id } })
+    }
+
+    if (action === 'dmfilechunk') {
+      const t = clean(body.token, 120)
+      if (!t) return out(401, { ok: false, error: 'no_token' })
+      const s = await findSession(t)
+      if (!s) return out(401, { ok: false, error: 'session_expired' })
+      const fileId = clean(body.fileId, 60)
+      const idx = num(body.idx)
+      const chunk = String(body.data || '')
+      if (!fileId || idx < 0) return out(400, { ok: false, error: 'bad_chunk' })
+      if (!chunk || chunk.length > 700000) return out(413, { ok: false, error: 'chunk_too_large' })
+      const fr = await api('/commands', { commands: [{ find: 'dmfiles', filter: { _id: fileId }, limit: 1 }] })
+      const f = firstBatch(fr)[0]
+      if (!f || f.fromUid !== s.uid) return out(403, { ok: false, error: 'forbidden' })
+      await ensureCollection('dmchunks')
+      await api('/collections/dmchunks/documents', {
+        data: [{ fileId, fromUid: f.fromUid, toUid: f.toUid, idx, data: encDm(chunk), createdAt: Date.now() }]
+      })
+      await api('/commands', {
+        commands: [{ update: 'dmfiles', updates: [{ q: { _id: fileId }, u: { $set: { total: idx + 1 } }, multi: false }] }]
+      })
+      return out(200, { ok: true, data: { idx } })
+    }
+
+    // 取私信附件（只给收发双方）
+    if (action === 'dmfile') {
+      const t = clean(body.token, 120)
+      if (!t) return out(401, { ok: false, error: 'no_token' })
+      const s = await findSession(t)
+      if (!s) return out(401, { ok: false, error: 'session_expired' })
+      const id = clean(body.id, 60)
+      if (!id) return out(400, { ok: false, error: 'missing_id' })
+      const r = await api('/commands', { commands: [{ find: 'dmfiles', filter: { _id: id }, limit: 1 }] })
+      const f = firstBatch(r)[0]
+      if (!f) return out(404, { ok: false, error: 'no_file' })
+      if (f.fromUid !== s.uid && f.toUid !== s.uid) return out(403, { ok: false, error: 'forbidden' })
+      return out(200, {
+        ok: true,
+        data: {
+          name: f.name || '', size: num(f.size), total: num(f.total),
+          mime: f.mime || '', data: decDm(f.data || '')
+        }
+      })
+    }
+
+    // 分片文件的单片内容
+    if (action === 'dmfilechunkget') {
+      const t = clean(body.token, 120)
+      if (!t) return out(401, { ok: false, error: 'no_token' })
+      const s = await findSession(t)
+      if (!s) return out(401, { ok: false, error: 'session_expired' })
+      const fileId = clean(body.fileId, 60)
+      const idx = num(body.idx)
+      if (!fileId) return out(400, { ok: false, error: 'missing_id' })
+      const fr = await api('/commands', { commands: [{ find: 'dmfiles', filter: { _id: fileId }, limit: 1 }] })
+      const f = firstBatch(fr)[0]
+      if (!f) return out(404, { ok: false, error: 'no_file' })
+      if (f.fromUid !== s.uid && f.toUid !== s.uid) return out(403, { ok: false, error: 'forbidden' })
+      const cr = await api('/commands', {
+        commands: [{ find: 'dmchunks', filter: { fileId, idx }, limit: 1 }]
+      })
+      const c = firstBatch(cr)[0]
+      if (!c) return out(404, { ok: false, error: 'no_chunk' })
+      return out(200, { ok: true, data: { idx, data: decDm(c.data || '') } })
+    }
+
+    if (action === 'dmcheck') {
+      const t = clean(body.token, 120)
+      if (!t) return out(401, { ok: false, error: 'no_token' })
+      const s = await findSession(t)
+      if (!s) return out(401, { ok: false, error: 'session_expired' })
+      const r = await api('/commands', {
+        commands: [{ find: 'dms', filter: { toUid: s.uid, readAt: 0, gone: { $ne: true } }, sort: { createdAt: -1 }, limit: 20 }]
+      })
+      const rows = firstBatch(r)
+      return out(200, {
+        ok: true,
+        data: {
+          unread: rows.length,
+          items: rows.slice(0, 3).map((d) => ({
+            id: d._id,
+            fromUid: d.fromUid,
+            fromName: d.fromName || '',
+            excerpt: decDm(d.content || '').slice(0, 60),
+            createdAt: num(d.createdAt)
+          }))
+        }
+      })
+    }
+
+    // ---------- 站内投稿箱 ----------
+    // 读者用自己的博客账号投稿到 submissions，博主审核后用仓库令牌发布，读者不需要 GitHub。
+    if (action === 'submitsend') {
+      const t = clean(body.token, 120)
+      if (!t) return out(401, { ok: false, error: 'no_token' })
+      const s = await findSession(t)
+      if (!s) return out(401, { ok: false, error: 'session_expired' })
+      const me = await userById(s.uid)
+      if (!me) return out(401, { ok: false, error: 'session_expired' })
+      const blkMe = await blockedOrNull(me)
+      if (blkMe) return out(403, { ok: false, error: 'blocked', reason: blkMe.reason })
+      const title = clean(body.title, 120)
+      const content = String(body.content || '').slice(0, 60000).trim()
+      const intro = clean(body.intro, 200)
+      if (!title) return out(400, { ok: false, error: 'missing_title' })
+      if (content.length < 20) return out(400, { ok: false, error: 'too_short' })
+      await ensureCollection('submissions')
+      // 同一账号最多堆 5 篇待审，防止刷库
+      const mine = await api('/commands', {
+        commands: [{ find: 'submissions', filter: { uid: me._id, status: 'pending' }, limit: 10 }]
+      })
+      if (firstBatch(mine).length >= 5) return out(429, { ok: false, error: 'too_many_pending' })
+      const now = Date.now()
+      const r = await api('/collections/submissions/documents', {
+        data: [{
+          uid: me._id, name: me.name || '', email: me.email || '',
+          title, intro, content,
+          status: 'pending', reason: '', publishedPath: '',
+          createdAt: now, reviewedAt: 0
+        }]
+      })
+      return out(200, { ok: true, data: { id: (r.insertedIds || [])[0], createdAt: now } })
+    }
+
+    if (action === 'submitlist') {
+      const t = clean(body.token, 120)
+      if (!t) return out(401, { ok: false, error: 'no_token' })
+      const s = await findSession(t)
+      if (!s) return out(401, { ok: false, error: 'session_expired' })
+      const me = await userById(s.uid)
+      if (!me) return out(401, { ok: false, error: 'session_expired' })
+      const admin = (me.role || 'user') === 'admin'
+      const filter = admin ? {} : { uid: me._id }
+      const r = await api('/commands', {
+        commands: [{ find: 'submissions', filter, sort: { createdAt: -1 }, limit: 100 }]
+      })
+      const rows = firstBatch(r)
+      return out(200, {
+        ok: true,
+        data: rows.map((d) => ({
+          id: d._id,
+          uid: d.uid,
+          name: d.name || '',
+          title: d.title || '',
+          intro: d.intro || '',
+          content: d.content || '',
+          status: d.status || 'pending',
+          reason: d.reason || '',
+          publishedPath: d.publishedPath || '',
+          createdAt: num(d.createdAt),
+          reviewedAt: num(d.reviewedAt)
+        }))
+      })
+    }
+
+    if (action === 'submitreview') {
+      const caller = await resolveCaller(clean(body.token, 120))
+      if (!caller.admin) return out(403, { ok: false, error: 'forbidden' })
+      const id = clean(body.id, 60)
+      if (!id) return out(400, { ok: false, error: 'missing_id' })
+      const approve = body.approve === true
+      const reason = clean(body.reason, 200)
+      const publishedPath = clean(body.path, 200)
+      const now = Date.now()
+      await api('/commands', {
+        commands: [{
+          update: 'submissions',
+          updates: [{
+            q: { _id: id },
+            u: { $set: { status: approve ? 'published' : 'rejected', reason: approve ? '' : reason, publishedPath: approve ? publishedPath : '', reviewedAt: now } },
+            multi: false
+          }]
+        }]
+      })
+      return out(200, { ok: true, status: approve ? 'published' : 'rejected' })
+    }
+
+    if (action === 'submitdelete') {
+      const t = clean(body.token, 120)
+      if (!t) return out(401, { ok: false, error: 'no_token' })
+      const s = await findSession(t)
+      if (!s) return out(401, { ok: false, error: 'session_expired' })
+      const me = await userById(s.uid)
+      if (!me) return out(401, { ok: false, error: 'session_expired' })
+      const id = clean(body.id, 60)
+      if (!id) return out(400, { ok: false, error: 'missing_id' })
+      const r = await api('/commands', { commands: [{ find: 'submissions', filter: { _id: id }, limit: 1 }] })
+      const row = firstBatch(r)[0]
+      if (!row) return out(404, { ok: false, error: 'missing' })
+      const admin = (me.role || 'user') === 'admin'
+      if (!admin && row.uid !== me._id) return out(403, { ok: false, error: 'forbidden' })
+      await api('/commands', { commands: [{ delete: 'submissions', deletes: [{ q: { _id: id }, limit: 1 }] }] })
+      return out(200, { ok: true })
+    }
+
+    if (action === 'pin') {
+      const callerPin = await resolveCaller(clean(body.token, 120))
+      if (!callerPin.admin) return out(403, { ok: false, error: 'forbidden' })
+      const id = clean(body.id, 60)
+      if (!id) return out(400, { ok: false, error: 'missing_id' })
+      const pinned = !!body.pinned
+      await api('/commands', {
+        commands: [{ update: 'comments', updates: [{ q: { _id: id }, u: { $set: { pinned } }, multi: false }] }]
+      })
+      return out(200, { ok: true, pinned })
+    }
+
+    if (action === 'delete') {
+      const callerDel = await resolveCaller(clean(body.token, 120))
+      const id = clean(body.id, 60)
+      if (!id) return out(400, { ok: false, error: 'missing_id' })
+      // 博主能删任何一条；普通读者只能删自己发的那条
+      if (!callerDel.admin) {
+        if (!callerDel.user) return out(403, { ok: false, error: 'forbidden' })
+        let own = null
+        try {
+          const fr = await api('/commands', { commands: [{ find: 'comments', filter: { _id: id }, limit: 1 }] })
+          own = firstBatch(fr)[0] || null
+        } catch (e) { own = null }
+        if (!own || String(own.uid || '') !== String(callerDel.user._id)) {
+          return out(403, { ok: false, error: 'forbidden' })
+        }
+      }
+      await api('/commands', {
+        commands: [{ delete: 'comments', deletes: [{ q: { _id: id }, limit: 1 }] }]
+      })
+      // 评论删了，指向它的消息也没有意义：直接标成已读，列表里就不再有悬空提醒
+      try {
+        await api('/commands', {
+          commands: [{ update: 'notices', updates: [{ q: { commentId: id }, u: { $set: { read: true, gone: true } }, multi: true }] }]
+        })
+      } catch (e) { /* notices 表可能不存在 */ }
+      return out(200, { ok: true })
+    }
+
+    // ---------- 账号体系 ----------
+    if (action === 'register') {
+      const name = clean(body.name, 20)
+      const email = clean(body.email, 80).toLowerCase()
+      const password = String(body.password || '')
+      if (name.length < 2) return out(400, { ok: false, error: 'bad_name' })
+      if (!isEmail(email)) return out(400, { ok: false, error: 'bad_email' })
+      if (password.length < 6 || password.length > 64) return out(400, { ok: false, error: 'bad_password' })
+      if (body.hp) return out(200, { ok: true, data: null })
+
+      await ensureCollection('users')
+      await ensureCollection('sessions')
+
+      const dup = await findUsers({ $or: [{ email }, { nameLower: name.toLowerCase() }] }, 1)
+      if (dup.length) {
+        const sameEmail = String(dup[0].email || '').toLowerCase() === email
+        return out(409, { ok: false, error: sameEmail ? 'email_taken' : 'name_taken' })
+      }
+
+      const now = Date.now()
+      const salt = crypto.randomBytes(8).toString('hex')
+      const src = cleanSource(body)
+      const doc = {
+        name,
+        nameLower: name.toLowerCase(),
+        email,
+        pass: hashPass(password, salt),
+        createdAt: now,
+        role: 'user',
+        avatar: '',
+        bio: '',
+        regIp: src.clientIp || '',
+        regCity: src.ipCity || '',
+        regRegion: src.ipRegion || '',
+        regCountry: src.ipCountry || '',
+        regUa: src.ua || '',
+        regTz: src.tz || '',
+        regClient: src.client || '',
+        lastLoginAt: now,
+        lastIp: src.clientIp || '',
+        lastCity: src.ipCity || '',
+        lastRegion: src.ipRegion || '',
+        lastCountry: src.ipCountry || '',
+        lastUa: src.ua || '',
+        lastTz: src.tz || '',
+        lastClient: src.client || ''
+      }
+      let uid = ''
+      try {
+        const r = await api('/collections/users/documents', { data: [doc] })
+        uid = (r.insertedIds || [])[0] || ''
+      } catch (e) {
+        // 并发注册同名/同邮箱时兜底
+        return out(409, { ok: false, error: 'taken' })
+      }
+      const token = await createSession(uid)
+      return out(200, { ok: true, data: { token, user: pubUser(Object.assign({ _id: uid }, doc)) } })
+    }
+
+    if (action === 'login') {
+      const account = clean(body.account, 80).toLowerCase()
+      const password = String(body.password || '')
+      if (!account || !password) return out(400, { ok: false, error: 'missing_fields' })
+      const users = await findUsers({ $or: [{ email: account }, { nameLower: account }] }, 1)
+      const u = users[0]
+      if (!u || !verifyPass(password, u.pass)) return out(401, { ok: false, error: 'bad_credentials' })
+      const blk = await blockedOrNull(u)
+      if (blk) return out(403, { ok: false, error: 'blocked', reason: blk.reason })
+      const token = await createSession(u._id)
+      const lsrc = cleanSource(body)
+      try {
+        await api('/commands', {
+          commands: [{
+            update: 'users',
+            updates: [{
+              q: { _id: u._id },
+              u: {
+                $set: {
+                  lastLoginAt: Date.now(),
+                  lastIp: lsrc.clientIp || '',
+                  lastCity: lsrc.ipCity || '',
+                  lastRegion: lsrc.ipRegion || '',
+                  lastCountry: lsrc.ipCountry || '',
+                  lastUa: lsrc.ua || '',
+                  lastTz: lsrc.tz || '',
+                  lastClient: lsrc.client || ''
+                }
+              },
+              multi: false
+            }]
+          }]
+        })
+      } catch (e) { /* 登录记录失败不影响登录 */ }
+      return out(200, { ok: true, data: { token, user: pubUser(u) } })
+    }
+
+    if (action === 'me') {
+      const token = clean(body.token, 80)
+      if (!token) return out(401, { ok: false, error: 'no_token' })
+      const s = await findSession(token)
+      if (!s) return out(401, { ok: false, error: 'session_expired' })
+      const u = await userById(s.uid)
+      if (!u) return out(401, { ok: false, error: 'session_expired' })
+      return out(200, { ok: true, data: { user: selfUser(u) } })
+    }
+
+    if (action === 'profile') {
+      const token = clean(body.token, 80)
+      if (!token) return out(401, { ok: false, error: 'no_token' })
+      const s = await findSession(token)
+      if (!s) return out(401, { ok: false, error: 'session_expired' })
+      const u = await userById(s.uid)
+      if (!u) return out(401, { ok: false, error: 'session_expired' })
+
+      const patch = {}
+      if (typeof body.name === 'string') {
+        const name = clean(body.name, 20)
+        if (name.length < 2) return out(400, { ok: false, error: 'bad_name' })
+        if (name !== u.name) {
+          const dup = await findUsers({ nameLower: name.toLowerCase() }, 2)
+          const other = dup.find((x) => String(x._id) !== String(u._id))
+          if (other) return out(409, { ok: false, error: 'name_taken' })
+          patch.name = name
+          patch.nameLower = name.toLowerCase()
+        }
+      }
+      if (typeof body.bio === 'string') patch.bio = clean(body.bio, 200)
+      if (typeof body.avatar === 'string') {
+        const avatar = String(body.avatar || '').trim()
+        if (avatar && !/^data:image\//.test(avatar) && !/^https?:\/\//.test(avatar)) {
+          return out(400, { ok: false, error: 'bad_avatar' })
+        }
+        if (avatar.length > 160000) return out(413, { ok: false, error: 'avatar_too_large' })
+        patch.avatar = avatar
+      }
+      if (!Object.keys(patch).length) return out(200, { ok: true, data: { user: selfUser(u) } })
+      patch.profileAt = Date.now()
+      await api('/commands', {
+        commands: [{ update: 'users', updates: [{ q: { _id: u._id }, u: { $set: patch }, multi: false }] }]
+      })
+      const fresh = await userById(u._id)
+      return out(200, { ok: true, data: { user: selfUser(fresh) } })
+    }
+
+    if (action === 'logout') {
+      const token = clean(body.token, 80)
+      if (token) {
+        try {
+          await api('/commands', {
+            commands: [{ delete: 'sessions', deletes: [{ q: { _id: token }, limit: 1 }] }]
+          })
+        } catch (e) { /* ignore */ }
+      }
+      return out(200, { ok: true })
+    }
+
+    if (action === 'password') {
+      const token = clean(body.token, 80)
+      const oldPass = String(body.oldPassword || '')
+      const newPass = String(body.newPassword || '')
+      if (!token) return out(401, { ok: false, error: 'no_token' })
+      if (newPass.length < 6 || newPass.length > 64) return out(400, { ok: false, error: 'bad_password' })
+      const s = await findSession(token)
+      if (!s) return out(401, { ok: false, error: 'session_expired' })
+      const u = await userById(s.uid)
+      if (!u) return out(401, { ok: false, error: 'session_expired' })
+      if (!verifyPass(oldPass, u.pass)) return out(403, { ok: false, error: 'bad_old_password' })
+      const salt = crypto.randomBytes(8).toString('hex')
+      await api('/commands', {
+        commands: [{ update: 'users', updates: [{ q: { _id: u._id }, u: { $set: { pass: hashPass(newPass, salt) } }, multi: false }] }]
+      })
+      return out(200, { ok: true })
+    }
+
+    // ---------- 拉黑与删号（仅博主） ----------
+    if (action === 'block') {
+      const caller = await resolveCaller(clean(body.token, 120))
+      if (!caller.admin) return out(403, { ok: false, error: 'forbidden' })
+      const uid = clean(body.uid, 60)
+      if (!uid) return out(400, { ok: false, error: 'missing_uid' })
+      const u = await userById(uid)
+      if (!u) return out(404, { ok: false, error: 'no_user' })
+      if ((u.role || 'user') === 'admin') return out(403, { ok: false, error: 'cannot_block_admin' })
+      await ensureCollection('blocks')
+      const on = body.on !== false
+      const email = String(u.email || '').toLowerCase()
+      // blocks 里同一人多条历史也只保留一条有效记录：存在就改标记，不存在才插
+      let existing = null
+      try {
+        const er = await api('/commands', {
+          commands: [{ find: 'blocks', filter: { $or: [{ uid }, { email }] }, limit: 1 }]
+        })
+        existing = firstBatch(er)[0] || null
+      } catch (e) { existing = null }
+      const reason = clean(body.reason, 100)
+      const now = Date.now()
+      if (existing) {
+        await api('/commands', {
+          commands: [{
+            update: 'blocks',
+            updates: [{
+              q: { _id: existing._id },
+              u: { $set: { active: on, reason: on ? reason : '', at: now, uid, email } },
+              multi: false
+            }]
+          }]
+        })
+      } else if (on) {
+        await api('/collections/blocks/documents', {
+          data: [{ uid, name: u.name || '', email, reason, at: now, active: true, by: (caller.user && caller.user.name) || '博主' }]
+        })
+      }
+      if (on) {
+        // 拉黑即踢下线
+        try {
+          await api('/commands', { commands: [{ delete: 'sessions', deletes: [{ q: { uid }, limit: 100 }] }] })
+        } catch (e) { /* 忽略 */ }
+      }
+      return out(200, { ok: true, data: { uid, blocked: on } })
+    }
+
+    if (action === 'blocklist') {
+      const caller = await resolveCaller(clean(body.token, 120))
+      if (!caller.admin) return out(403, { ok: false, error: 'forbidden' })
+      let rows = []
+      try {
+        const r = await api('/commands', { commands: [{ find: 'blocks', filter: { active: { $ne: false } }, sort: { at: -1 }, limit: 200 }] })
+        rows = firstBatch(r)
+      } catch (e) { rows = [] }
+      return out(200, {
+        ok: true,
+        data: rows.map((b) => ({ uid: b.uid || '', name: b.name || '', email: b.email || '', reason: b.reason || '', at: num(b.at) }))
+      })
+    }
+
+    // 单条私信软删除（博主专用）：数据库连接不支持 delete 命令，改打 gone 标记
+    if (action === 'dmhide') {
+      const callerH = await resolveCaller(clean(body.token, 120))
+      if (!callerH.admin) return out(403, { ok: false, error: 'forbidden' })
+      const ids = Array.isArray(body.ids) ? body.ids.map((x) => clean(x, 60)).filter(Boolean) : []
+      if (!ids.length) return out(400, { ok: false, error: 'missing_id' })
+      await api('/commands', {
+        commands: [{ update: 'dms', updates: [{ q: { _id: { $in: ids } }, u: { $set: { gone: true } }, multi: true }] }]
+      })
+      return out(200, { ok: true, data: { hidden: ids.length } })
+    }
+
+    // 清掉与某个人的整段私信（博主专用）。
+    // 注意：这个数据库连接的 delete 命令会 500（DATABASE_REQUEST_FAILED），
+    // 所以这里是软删除——给消息打 gone 标记，各处查询过滤掉。
+    if (action === 'dmwipe') {
+      const callerW = await resolveCaller(clean(body.token, 120))
+      if (!callerW.admin) return out(403, { ok: false, error: 'forbidden' })
+      const peerUid = clean(body.uid, 60)
+      if (!peerUid) return out(400, { ok: false, error: 'missing_uid' })
+      const notes = []
+      const pairs = [
+        { fromUid: callerW.uid, toUid: peerUid },
+        { fromUid: peerUid, toUid: callerW.uid }
+      ]
+      for (const q of pairs) {
+        try {
+          await api('/commands', {
+            commands: [{ update: 'dms', updates: [{ q, u: { $set: { gone: true } }, multi: true }] }]
+          })
+          notes.push('ok')
+        } catch (e) {
+          notes.push('err:' + (e && e.message ? e.message : 'x'))
+        }
+      }
+      return out(200, { ok: true, data: { notes } })
+    }
+
+    if (action === 'userdel') {
+      const caller = await resolveCaller(clean(body.token, 120))
+      if (!caller.admin) return out(403, { ok: false, error: 'forbidden' })
+      const uid = clean(body.uid, 60)
+      if (!uid) return out(400, { ok: false, error: 'missing_uid' })
+      const u = await userById(uid)
+      if (!u) return out(404, { ok: false, error: 'no_user' })
+      if ((u.role || 'user') === 'admin') return out(403, { ok: false, error: 'cannot_delete_admin' })
+      const email = String(u.email || '').toLowerCase()
+      const jobs = [
+        { delete: 'users', deletes: [{ q: { _id: uid }, limit: 1 }] },
+        { delete: 'sessions', deletes: [{ q: { uid }, limit: 200 }] },
+        { delete: 'comments', deletes: [{ q: { uid }, limit: 1000 }] },
+        { delete: 'dms', deletes: [{ q: { fromUid: uid }, limit: 1000 }] },
+        { delete: 'dms', deletes: [{ q: { toUid: uid }, limit: 1000 }] },
+        { delete: 'dmfiles', deletes: [{ q: { fromUid: uid }, limit: 1000 }] },
+        { delete: 'dmchunks', deletes: [{ q: { fromUid: uid }, limit: 1000 }] },
+        { delete: 'submissions', deletes: [{ q: { uid }, limit: 200 }] },
+        { delete: 'blocks', deletes: [{ q: { uid }, limit: 20 }] },
+        { update: 'blocks', updates: [{ q: { uid }, u: { $set: { active: false } }, multi: true }] }
+      ]
+      for (const job of jobs) {
+        try { await api('/commands', { commands: [job] }) } catch (e) { /* 表可能不存在 */ }
+      }
+      if (email) {
+        try { await api('/commands', { commands: [{ delete: 'comments', deletes: [{ q: { email }, limit: 1000 }] }] }) } catch (e) { /* 忽略 */ }
+      }
+      return out(200, { ok: true, data: { uid, email } })
+    }
+
+    if (action === 'users') {
+      const caller = await resolveCaller(clean(body.token, 120))
+      if (!caller.admin) return out(403, { ok: false, error: 'forbidden' })
+      // 注册用户 = 真正注册过（有密码）的账号；匿名的一律拆到 anon 里
+      const allUsers = await findUsers({}, 200)
+      const users = allUsers.filter((u) => !isAnonUser(u))
+      let blockRows = []
+      try {
+        const br = await api('/commands', { commands: [{ find: 'blocks', filter: { active: { $ne: false } }, limit: 200 }] })
+        blockRows = firstBatch(br)
+      } catch (e) { blockRows = [] }
+      const blockSet = {}
+      blockRows.forEach((b) => { blockSet[String(b.uid || '')] = b })
+      const cr = await api('/commands', {
+        commands: [{ find: 'comments', filter: {}, limit: 1000 }]
+      })
+      const comments = firstBatch(cr)
+      const byUid = {}
+      const byEmail = {}
+      comments.forEach((c) => {
+        if (c.uid) byUid[c.uid] = (byUid[c.uid] || 0) + 1
+        const e = String(c.email || '').toLowerCase()
+        if (e) byEmail[e] = (byEmail[e] || 0) + 1
+      })
+      return out(200, {
+        ok: true,
+        data: users.map((u) => ({
+          uid: u._id,
+          name: u.name,
+          email: u.email,
+          role: u.role || 'user',
+          createdAt: num(u.createdAt),
+          lastLoginAt: num(u.lastLoginAt),
+          comments: byUid[u._id] || byEmail[String(u.email || '').toLowerCase()] || 0,
+          avatar: u.avatar || '',
+          bio: u.bio || '',
+          regIp: u.regIp || '',
+          regCity: u.regCity || '',
+          regRegion: u.regRegion || '',
+          regCountry: u.regCountry || '',
+          regClient: u.regClient || '',
+          regTz: u.regTz || '',
+          lastIp: u.lastIp || '',
+          lastCity: u.lastCity || '',
+          lastRegion: u.lastRegion || '',
+          lastCountry: u.lastCountry || '',
+          lastClient: u.lastClient || '',
+          lastTz: u.lastTz || '',
+          blocked: !!blockSet[String(u._id)],
+          blockReason: (blockSet[String(u._id)] || {}).reason || ''
+        })).sort((a, b) => (b.blocked ? 1 : 0) - (a.blocked ? 1 : 0) || b.comments - a.comments),
+        anon: buildAnonRows(allUsers.filter(isAnonUser), comments, byUid, blockSet)
+      })
+    }
+
+    // ---------- 友链：公开列表 / 博主加删 ----------
+    if (action === 'friendlist') {
+      var flist = []
+      try {
+        var fr = await api('/commands', { commands: [{ find: 'friends', filter: {}, sort: { createdAt: 1 }, limit: 200 }] })
+        flist = firstBatch(fr)
+      } catch (e) { flist = [] }
+      return out(200, {
+        ok: true,
+        data: flist.map(function (f) {
+          return {
+            id: f._id,
+            url: f.url || '',
+            name: f.name || '',
+            desc: f.desc || '',
+            avatar: f.avatar || '',
+            createdAt: num(f.createdAt)
+          }
+        })
+      })
+    }
+
+    if (action === 'friendadd') {
+      var fCaller = await resolveCaller(clean(body.token, 120))
+      if (!fCaller.admin) return out(403, { ok: false, error: 'forbidden' })
+      var fUrl = normUrl(body.url)
+      if (!fUrl) return out(400, { ok: false, error: 'bad_url' })
+      await ensureCollection('friends')
+      var fDup = await api('/commands', { commands: [{ find: 'friends', filter: { url: fUrl }, limit: 1 }] })
+      if (firstBatch(fDup).length) return out(409, { ok: false, error: 'exists' })
+      var meta = { url: fUrl, name: '', desc: '', avatar: '' }
+      try { meta = await fetchSiteMeta(fUrl) } catch (e) { meta.url = fUrl }
+      var fName = clean(body.name, 30) || meta.name || fUrl.replace(/^https?:\/\//, '').replace(/\/$/, '')
+      var fDesc = clean(body.desc, 80) || meta.desc || ''
+      var fAv = clean(body.avatar, 500) || meta.avatar || ''
+      var fDoc = {
+        url: meta.url || fUrl,
+        name: fName,
+        desc: fDesc,
+        avatar: fAv,
+        createdAt: Date.now()
+      }
+      var fIns = await api('/collections/friends/documents', { data: [fDoc] })
+      var fId = (fIns.insertedIds || [])[0] || ''
+      return out(200, { ok: true, data: { id: fId, url: fDoc.url, name: fName, desc: fDesc, avatar: fAv } })
+    }
+
+    if (action === 'frienddel') {
+      var dCaller = await resolveCaller(clean(body.token, 120))
+      if (!dCaller.admin) return out(403, { ok: false, error: 'forbidden' })
+      var fDelId = clean(body.id, 60)
+      if (!fDelId) return out(400, { ok: false, error: 'missing_id' })
+      await api('/commands', {
+        commands: [{ delete: 'friends', deletes: [{ q: { _id: fDelId }, limit: 1 }] }]
+      })
+      return out(200, { ok: true })
+    }
+
+    /* ---------------- 浏览量：全站 + 每篇文章 ---------------- */
+    if (action === 'view') {
+      var vPath = normViewPath(body.path)
+      if (!vPath) return out(400, { ok: false, error: 'missing_path' })
+      await ensureCollection('views')
+      var vOne = 0, vAll = 0
+      try { vOne = await bumpView(vPath) } catch (e) { vOne = 0 }
+      try { vAll = await bumpView('__all') } catch (e) { vAll = 0 }
+      return out(200, { ok: true, data: { path: vPath, count: vOne, total: vAll } })
+    }
+
+    if (action === 'viewstat') {
+      var vRows = []
+      try {
+        await ensureCollection('views')
+        var vr = await api('/commands', { commands: [{ find: 'views', filter: {}, limit: 1000 }] })
+        vRows = firstBatch(vr)
+      } catch (e) { vRows = [] }
+      var vTotal = 0
+      var vPages = {}
+      vRows.forEach(function (d) {
+        if (d.path === '__all') vTotal = num(d.count)
+        else vPages[d.path] = num(d.count)
+      })
+      if (!vTotal) vTotal = Object.keys(vPages).reduce(function (a, k) { return a + vPages[k] }, 0)
+      return out(200, { ok: true, data: { total: vTotal, pages: vPages } })
+    }
+
+    if (action === 'stats') {
+      const caller = await resolveCaller(clean(body.token, 120))
+      if (!caller.admin) return out(403, { ok: false, error: 'forbidden' })
+      const cr = await api('/commands', {
+        commands: [{ find: 'comments', filter: {}, limit: 1000 }]
+      })
+      const rows = firstBatch(cr)
+      const startOfDay = new Date()
+      startOfDay.setHours(0, 0, 0, 0)
+      const dayMs = startOfDay.getTime()
+      const pages = {}
+      const people = {}
+      const cities = {}
+      let today = 0
+      let pinned = 0
+      rows.forEach((c) => {
+        pages[c.page] = (pages[c.page] || 0) + 1
+        const who = c.uid || String(c.email || '').toLowerCase()
+          || ('anon:' + String(c.name || '').trim().toLowerCase())
+        if (who && who !== 'anon:') people[who] = 1
+        if (num(c.createdAt) >= dayMs) today++
+        if (c.pinned) pinned++
+        if (c.ipCity) cities[c.ipCity] = (cities[c.ipCity] || 0) + 1
+      })
+      const top = (obj, n) => Object.keys(obj)
+        .map((k) => ({ key: k, count: obj[k] }))
+        .sort((a, b) => b.count - a.count)
+        .slice(0, n || 5)
+      const ur = await api('/commands', {
+        commands: [{ find: 'users', filter: {}, limit: 500 }]
+      })
+      const users = firstBatch(ur)
+      const realUsers = users.filter((u) => !isAnonUser(u))
+      const anonPeople = {}
+      rows.forEach((c) => {
+        if (!c.anon || c.uid) return
+        const k = String(c.name || '').trim().toLowerCase()
+        if (k) anonPeople[k] = 1
+      })
+      return out(200, {
+        ok: true,
+        data: {
+          total: rows.length,
+          today,
+          pinned,
+          pages: Object.keys(pages).length,
+          people: Object.keys(people).length,
+          accounts: realUsers.length,
+          anonPeople: Object.keys(anonPeople).length,
+          admins: realUsers.filter((u) => (u.role || 'user') === 'admin').length,
+          topPages: top(pages, 5),
+          topCities: top(cities, 5)
+        }
+      })
+    }
+
+    // 授予/收回管理权限：博主令牌或 admin 账号都行
+    if (action === 'grant') {
+      const caller = await resolveCaller(clean(body.token, 120))
+      if (!caller.admin) return out(403, { ok: false, error: 'forbidden' })
+      const email = clean(body.email, 80).toLowerCase()
+      const role = body.role === 'admin' ? 'admin' : 'user'
+      if (!email) return out(400, { ok: false, error: 'missing_email' })
+      const users = await findUsers({ email }, 1)
+      if (!users.length) return out(404, { ok: false, error: 'no_user' })
+      await api('/commands', {
+        commands: [{ update: 'users', updates: [{ q: { _id: users[0]._id }, u: { $set: { role } }, multi: false }] }]
+      })
+      return out(200, { ok: true, data: { email, role, name: users[0].name } })
+    }
+
+    return out(400, { ok: false, error: 'unknown_action' })
+  } catch (e) {
+    console.error(e)
+    return out(500, { ok: false, error: 'server_error', message: String((e && e.message) || e) })
+  }
+}
+
+// 探活：App 的后端仪表盘用它判断这套后端还在不在
+const serve = async (req) => {
+  if (req.method === 'OPTIONS') return new Response('', { status: 204, headers: CORS })
+  let body = {}
+  try { body = await req.json() } catch (e) { body = {} }
+  if (!body || !body.action) {
+    const q = new URL(req.url).searchParams.get('action')
+    if (q) body.action = q
+  }
+  if (body.action === 'ping') {
+    return new Response(JSON.stringify({ ok: true, pong: Date.now(), backend: 'supabase' }),
+      { status: 200, headers: CORS })
+  }
+  if (!body || !Object.keys(body).length) {
+    return new Response(JSON.stringify({ ok: true, backend: 'supabase' }), { status: 200, headers: CORS })
+  }
+  const r = await main(body)
+  return new Response(r.body || '', { status: r.statusCode || 200, headers: CORS })
+}
+
+Deno.serve(serve)
