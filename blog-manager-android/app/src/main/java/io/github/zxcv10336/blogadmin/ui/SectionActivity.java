@@ -168,7 +168,7 @@ public class SectionActivity extends BaseActivity {
         head.setOrientation(LinearLayout.HORIZONTAL);
         head.setGravity(Gravity.CENTER_VERTICAL);
         TextView name = new TextView(this);
-        name.setText("云服务 · " + p.planName());
+        name.setText("云服务");
         name.setTextSize(12f);
         name.setTextColor(Skin.inkSoft(this));
         head.addView(name, new LinearLayout.LayoutParams(0,
@@ -207,6 +207,10 @@ public class SectionActivity extends BaseActivity {
         sub.setTextSize(11.5f);
         sub.setTextColor(Skin.inkSoft(this));
         sub.setPadding(0, dp(4), 0, 0);
+        sub.setOnLongClickListener(v -> {
+            editExpire();
+            return true;
+        });
         card.addView(sub);
 
         android.widget.ProgressBar bar = new android.widget.ProgressBar(
@@ -231,14 +235,6 @@ public class SectionActivity extends BaseActivity {
         card.addView(usageBox);
         fillUsage(io.github.zxcv10336.blogadmin.CloudStatus.cached(this), null);
 
-        TextView tip = new TextView(this);
-        tip.setText("体验版每月 3000 点，用超了免费版不能按量续，环境会直接停服；到期前 1 个月内可免费续约 6 个月。");
-        tip.setTextSize(11f);
-        tip.setTextColor(Skin.inkFaint(this));
-        tip.setLineSpacing(dp(3), 1f);
-        tip.setPadding(0, dp(12), 0, 0);
-        card.addView(tip);
-
         LinearLayout acts = new LinearLayout(this);
         acts.setOrientation(LinearLayout.HORIZONTAL);
         acts.setGravity(Gravity.CENTER_VERTICAL);
@@ -251,13 +247,6 @@ public class SectionActivity extends BaseActivity {
         serviceGo.setOnClickListener(v -> openConsole());
         acts.addView(serviceGo, new LinearLayout.LayoutParams(0,
                 ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-        TextView fix = new TextView(this);
-        fix.setText("校准到期日");
-        fix.setTextSize(11.5f);
-        fix.setTextColor(Skin.inkFaint(this));
-        fix.setPadding(dp(12), dp(6), 0, dp(6));
-        fix.setOnClickListener(v -> editExpire());
-        acts.addView(fix);
         card.addView(acts);
 
         // 实时探一次后端：环境被停服时把它写在脸上，别还挂着「运行正常」
@@ -328,7 +317,6 @@ public class SectionActivity extends BaseActivity {
             none.setTextColor(Skin.inkFaint(this));
             none.setPadding(0, dp(6), 0, 0);
             usageBox.addView(none);
-            if (suspended) addStopLine();
             return;
         }
 
@@ -396,27 +384,6 @@ public class SectionActivity extends BaseActivity {
             usageBox.addView(row);
         }
 
-        TextView stamp = new TextView(this);
-        stamp.setText(info.updated > 0
-                ? "用量数据更新于 " + new java.text.SimpleDateFormat("MM-dd HH:mm", java.util.Locale.CHINA)
-                        .format(new java.util.Date(info.updated))
-                : "");
-        stamp.setTextSize(10.5f);
-        stamp.setTextColor(Skin.inkFaint(this));
-        stamp.setPadding(0, dp(8), 0, 0);
-        usageBox.addView(stamp);
-
-        if (suspended) addStopLine();
-    }
-
-    private void addStopLine() {
-        TextView stop = new TextView(this);
-        stop.setText("额度已用尽，后端停服中：评论、私信、友链都用不了，升级套餐后立刻恢复。");
-        stop.setTextSize(11.5f);
-        stop.setTextColor(Skin.bad(this));
-        stop.setLineSpacing(dp(3), 1f);
-        stop.setPadding(0, dp(10), 0, 0);
-        usageBox.addView(stop);
     }
 
     /**
