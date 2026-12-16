@@ -340,22 +340,9 @@ public class SectionActivity extends BaseActivity {
         line.addView(cycle);
         usageBox.addView(line);
 
-        android.widget.ProgressBar bar = new android.widget.ProgressBar(
-                this, null, android.R.attr.progressBarStyleHorizontal);
-        bar.setMax(1000);
-        int pct = info.quota <= 0 ? 0 : (int) Math.min(1000, info.used * 1000 / info.quota);
-        bar.setProgress(pct);
-        if (android.os.Build.VERSION.SDK_INT >= 21) {
-            bar.setProgressTintList(android.content.res.ColorStateList.valueOf(tone));
-        }
-        LinearLayout.LayoutParams barLp = new LinearLayout.LayoutParams(
-                ViewGroup.LayoutParams.MATCH_PARENT, dp(6));
-        barLp.topMargin = dp(8);
-        usageBox.addView(bar, barLp);
-
         TextView sum = new TextView(this);
         sum.setText(info.overQuota()
-                ? "已超 " + fmt(info.over) + " 点 · 免费版不能按量扣费，超了就停服"
+                ? "已超 " + fmt(info.over) + " 点"
                 : "还剩 " + fmt(Math.max(0, info.quota - info.used)) + " 点");
         sum.setTextSize(11f);
         sum.setTextColor(info.overQuota() ? Skin.bad(this) : Skin.inkFaint(this));
