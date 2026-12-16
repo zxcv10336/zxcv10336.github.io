@@ -3,7 +3,7 @@ permalink: blog/meeff-zh/
 title: MEEFF-ZH：951 条文案、一颗粉色译钮和一层透明的界面兜底
 date: 2026-12-12 10:20:00
 categories:
-  - 项目
+  - 软件
 tags:
   - LSPosed
   - 汉化

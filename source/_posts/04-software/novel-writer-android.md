@@ -3,7 +3,7 @@ permalink: blog/novel-writer-android/
 title: novel-writer-android：一句想法写到完稿，再把小说拆成分镜
 date: 2026-12-12 11:00:00
 categories:
-  - 项目
+  - 软件
 tags:
   - Android
   - 写作工具

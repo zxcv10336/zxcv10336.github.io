@@ -3,7 +3,7 @@ permalink: blog/blog-manager-android/
 title: blog-manager-android：把博客的评论、投稿和后台塞进一个安卓包
 date: 2026-12-14 23:40:00
 categories:
-  - 项目
+  - 软件
 tags:
   - Android
   - 开源

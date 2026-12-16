@@ -3,7 +3,7 @@ permalink: blog/webnovel-forge/
 title: Webnovel Forge：把长篇网文的规矩写成可执行的流水线
 date: 2026-12-12 10:40:00
 categories:
-  - 项目
+  - 软件
 tags:
   - 写作系统
   - Prompt

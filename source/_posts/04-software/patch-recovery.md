@@ -3,7 +3,7 @@ permalink: blog/patch-recovery/
 title: Patch-Recovery：用 Actions 给三星 recovery 开个 fastbootd
 date: 2026-12-12 10:00:00
 categories:
-  - 项目
+  - 软件
 tags:
   - Android
   - 三星
