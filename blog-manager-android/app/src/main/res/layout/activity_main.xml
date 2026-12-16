@@ -107,7 +107,7 @@
             android:layout_height="wrap_content"
             android:layout_gravity="bottom|end"
             android:layout_marginEnd="20dp"
-            android:layout_marginBottom="96dp"
+            android:layout_marginBottom="104dp"
             android:text="写文章"
             android:textColor="?attr/cOnBrand"
             app:backgroundTint="?attr/cBrand"
@@ -131,6 +131,7 @@
                 android:layout_height="54dp"
                 android:background="@drawable/bg_nav_clear"
                 android:baselineAligned="false"
+                android:elevation="7dp"
                 android:orientation="horizontal"
                 android:paddingStart="4dp"
                 android:paddingEnd="4dp"
@@ -158,10 +159,6 @@
                         android:layout_height="wrap_content"
                         android:layout_marginTop="2dp"
                         android:letterSpacing="0.02"
-                        android:shadowColor="#66FFFFFF"
-                        android:shadowDx="0"
-                        android:shadowDy="1"
-                        android:shadowRadius="5"
                         android:text="文章"
                         android:textSize="10.5sp" />
                 </LinearLayout>
@@ -191,10 +188,6 @@
                             android:layout_height="wrap_content"
                             android:layout_marginTop="2dp"
                             android:letterSpacing="0.02"
-                            android:shadowColor="#66FFFFFF"
-                            android:shadowDx="0"
-                            android:shadowDy="1"
-                            android:shadowRadius="5"
                             android:text="消息"
                             android:textSize="10.5sp" />
                     </LinearLayout>
@@ -239,10 +232,6 @@
                         android:layout_height="wrap_content"
                         android:layout_marginTop="2dp"
                         android:letterSpacing="0.02"
-                        android:shadowColor="#66FFFFFF"
-                        android:shadowDx="0"
-                        android:shadowDy="1"
-                        android:shadowRadius="5"
                         android:text="我的"
                         android:textSize="10.5sp" />
                 </LinearLayout>
