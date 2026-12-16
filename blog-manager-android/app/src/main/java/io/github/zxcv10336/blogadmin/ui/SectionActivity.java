@@ -272,9 +272,7 @@ public class SectionActivity extends BaseActivity {
     private void paintPill(String backend, io.github.zxcv10336.blogadmin.CloudStatus.Info info) {
         if (servicePill == null) return;
         long days = (Prefs.get(this).planExpire() - System.currentTimeMillis()) / 86400000L;
-        boolean suspended = "suspended".equals(backend)
-                || (info != null && "suspended".equals(info.state))
-                || (info != null && info.overQuota());
+        boolean suspended = stopped(backend, info);
 
         int tone;
         String text;
@@ -315,8 +313,7 @@ public class SectionActivity extends BaseActivity {
         if (usageBox == null) return;
         usageBox.removeAllViews();
 
-        boolean suspended = "suspended".equals(backend)
-                || (info != null && "suspended".equals(info.state));
+        boolean suspended = stopped(backend, info);
 
         TextView title = new TextView(this);
         title.setText("资源点用量");
@@ -399,6 +396,16 @@ public class SectionActivity extends BaseActivity {
             usageBox.addView(row);
         }
 
+        TextView stamp = new TextView(this);
+        stamp.setText(info.updated > 0
+                ? "用量数据更新于 " + new java.text.SimpleDateFormat("MM-dd HH:mm", java.util.Locale.CHINA)
+                        .format(new java.util.Date(info.updated))
+                : "");
+        stamp.setTextSize(10.5f);
+        stamp.setTextColor(Skin.inkFaint(this));
+        stamp.setPadding(0, dp(8), 0, 0);
+        usageBox.addView(stamp);
+
         if (suspended) addStopLine();
     }
 
@@ -410,6 +417,20 @@ public class SectionActivity extends BaseActivity {
         stop.setLineSpacing(dp(3), 1f);
         stop.setPadding(0, dp(10), 0, 0);
         usageBox.addView(stop);
+    }
+
+    /**
+     * 现在的结论以「真连一次后端」为准：探活回 ok 就说明环境在服务，
+     * 哪怕站点上那份用量 JSON 还是旧的超额快照（没配密钥刷新时会停在那儿）。
+     */
+    private boolean stopped(String backend, io.github.zxcv10336.blogadmin.CloudStatus.Info info) {
+        if ("ok".equals(backend)) return false;
+        if ("off".equals(backend)) {
+            return info != null && (info.overQuota() || "suspended".equals(info.state));
+        }
+        if ("suspended".equals(backend)) return true;
+        if ("error".equals(backend) || "down".equals(backend)) return false;
+        return info != null && ("suspended".equals(info.state) || info.overQuota());
     }
 
     /** 3307.31 -> 3307.3；3000.0 -> 3000 */
