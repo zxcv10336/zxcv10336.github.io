@@ -12,7 +12,8 @@ permissions:
 
 concurrency:
   group: pages
-  cancel-in-progress: true
+  # 不要抢跑：sync-apk 在同一个 pages 组里，抢跑会把正在跑的发版同步掐掉
+  cancel-in-progress: false
 
 jobs:
   build:
