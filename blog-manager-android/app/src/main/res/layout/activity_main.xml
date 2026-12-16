@@ -14,10 +14,10 @@
         android:layout_height="wrap_content"
         android:gravity="center_vertical"
         android:orientation="horizontal"
-        android:paddingStart="20dp"
-        android:paddingTop="12dp"
-        android:paddingEnd="14dp"
-        android:paddingBottom="4dp">
+        android:paddingStart="18dp"
+        android:paddingTop="6dp"
+        android:paddingEnd="12dp"
+        android:paddingBottom="2dp">
 
         <LinearLayout
             android:id="@+id/header_who"
@@ -29,8 +29,8 @@
 
             <TextView
                 android:id="@+id/header_avatar"
-                android:layout_width="36dp"
-                android:layout_height="36dp"
+                android:layout_width="30dp"
+                android:layout_height="30dp"
                 android:background="@drawable/bg_avatar"
                 android:gravity="center"
                 android:includeFontPadding="false"
@@ -41,7 +41,7 @@
             <LinearLayout
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
-                android:layout_marginStart="10dp"
+                android:layout_marginStart="8dp"
                 android:layout_weight="1"
                 android:orientation="vertical">
 
@@ -53,14 +53,14 @@
                     android:maxLines="1"
                     android:text="未登录"
                     android:textColor="?attr/cInk"
-                    android:textSize="13sp"
+                    android:textSize="12.5sp"
                     android:textStyle="bold" />
 
                 <View
                     android:id="@+id/role_dot"
-                    android:layout_width="14dp"
-                    android:layout_height="14dp"
-                    android:layout_marginTop="2dp"
+                    android:layout_width="10dp"
+                    android:layout_height="10dp"
+                    android:layout_marginTop="1dp"
                     android:background="@drawable/bg_dot_reader" />
             </LinearLayout>
         </LinearLayout>
@@ -68,24 +68,24 @@
         <TextView
             android:id="@+id/header_login"
             android:layout_width="wrap_content"
-            android:layout_height="30dp"
-            android:layout_marginEnd="8dp"
+            android:layout_height="26dp"
+            android:layout_marginEnd="6dp"
             android:background="@drawable/bg_pill_brand"
             android:gravity="center"
-            android:paddingStart="14dp"
-            android:paddingEnd="14dp"
+            android:paddingStart="12dp"
+            android:paddingEnd="12dp"
             android:text="登录"
             android:textColor="?attr/cBrand"
-            android:textSize="12sp"
+            android:textSize="11.5sp"
             android:textStyle="bold" />
 
         <ImageButton
             android:id="@+id/btn_search"
-            android:layout_width="38dp"
-            android:layout_height="38dp"
+            android:layout_width="34dp"
+            android:layout_height="34dp"
             android:background="@drawable/bg_round_icon"
             android:contentDescription="搜索"
-            android:padding="10dp"
+            android:padding="8dp"
             android:src="@drawable/ic_search"
             android:tint="?attr/cInkSoft" />
     </LinearLayout>
@@ -107,7 +107,7 @@
             android:layout_height="wrap_content"
             android:layout_gravity="bottom|end"
             android:layout_marginEnd="20dp"
-            android:layout_marginBottom="104dp"
+            android:layout_marginBottom="96dp"
             android:text="写文章"
             android:textColor="?attr/cOnBrand"
             app:backgroundTint="?attr/cBrand"
@@ -131,7 +131,6 @@
                 android:layout_height="54dp"
                 android:background="@drawable/bg_nav_clear"
                 android:baselineAligned="false"
-                android:elevation="7dp"
                 android:orientation="horizontal"
                 android:paddingStart="4dp"
                 android:paddingEnd="4dp"
@@ -159,6 +158,10 @@
                         android:layout_height="wrap_content"
                         android:layout_marginTop="2dp"
                         android:letterSpacing="0.02"
+                        android:shadowColor="#66FFFFFF"
+                        android:shadowDx="0"
+                        android:shadowDy="1"
+                        android:shadowRadius="5"
                         android:text="文章"
                         android:textSize="10.5sp" />
                 </LinearLayout>
@@ -188,6 +191,10 @@
                             android:layout_height="wrap_content"
                             android:layout_marginTop="2dp"
                             android:letterSpacing="0.02"
+                            android:shadowColor="#66FFFFFF"
+                            android:shadowDx="0"
+                            android:shadowDy="1"
+                            android:shadowRadius="5"
                             android:text="消息"
                             android:textSize="10.5sp" />
                     </LinearLayout>
@@ -232,6 +239,10 @@
                         android:layout_height="wrap_content"
                         android:layout_marginTop="2dp"
                         android:letterSpacing="0.02"
+                        android:shadowColor="#66FFFFFF"
+                        android:shadowDx="0"
+                        android:shadowDy="1"
+                        android:shadowRadius="5"
                         android:text="我的"
                         android:textSize="10.5sp" />
                 </LinearLayout>
