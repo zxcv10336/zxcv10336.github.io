@@ -20,15 +20,11 @@ description: 一张晨雾山脊，一张星轨海面。都是 2047 × 1152，撑
 
 <img src="/images/wallpapers/d-ridge.jpg" alt="晨雾山脊桌面壁纸">
 
-*2047 × 1152 · [存原图](/images/wallpapers/d-ridge.jpg)*
-
 ## 二、星轨海面
 
 长曝光拍的海，星星绕着天顶转成同心圆，前景是一条发亮的细浪。这张适合深色主题的桌面，也适合当锁屏——屏幕上黑的部分多，字就清楚。
 
 <img src="/images/wallpapers/d-star.jpg" alt="星轨海面桌面壁纸">
-
-*2047 × 1152 · [存原图](/images/wallpapers/d-star.jpg)*
 
 ## 用法
 

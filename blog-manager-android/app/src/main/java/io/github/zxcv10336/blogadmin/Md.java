@@ -103,6 +103,8 @@ public final class Md {
                 continue;
             }
             if (trim.startsWith("<!--")) continue;
+            // 「1152 × 2047 · 存原图」这种尺寸注脚不再显示，改成图下的小按钮
+            if (trim.matches("^[*_`\\s]*\\d{2,5}\\s*[×xX]\\s*\\d{2,5}.*$")) continue;
 
             // 图片外面套了链接（[![](x)](y)）先拆开，只留图片本身
             if (trim.contains("![")) {
@@ -557,7 +559,23 @@ public final class Md {
         iv.setBackground(bg);
         iv.setMinimumHeight(dp(ctx, 80));
         iv.setOnClickListener(v -> showImage(ctx, url));
+        iv.setOnLongClickListener(v -> {
+            saveImage(ctx, url);
+            return true;
+        });
         add(box, iv, 18);
+
+        // 图脚：右下角一个小小的「存图」，长按图也可以
+        TextView save = new TextView(ctx);
+        save.setText("⤓ 存图");
+        save.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f);
+        save.setTextColor(color(ctx, R.color.ink_faint));
+        save.setGravity(Gravity.END);
+        save.setPadding(0, dp(ctx, 4), dp(ctx, 2), dp(ctx, 4));
+        save.setOnClickListener(v -> saveImage(ctx, url));
+        LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        box.addView(save, slp);
 
         new Thread(() -> {
             Bitmap bm = fetch(ctx, url, dp(ctx, 1200));
@@ -581,6 +599,54 @@ public final class Md {
         return false;
     }
 
+    /** 存图：写进系统相册「Pictures/升卿」，相册里能直接找着。 */
+    private static void saveImage(Context ctx, String url) {
+        U.toast(ctx, "正在存…");
+        new Thread(() -> {
+            Bitmap bm = fetch(ctx, url, 4000);
+            if (bm == null) {
+                U.ui(() -> U.toast(ctx, "存不下，检查下网络"));
+                return;
+            }
+            String shown;
+            try {
+                if (android.os.Build.VERSION.SDK_INT >= 29) {
+                    android.content.ContentValues v = new android.content.ContentValues();
+                    v.put(android.provider.MediaStore.Images.Media.DISPLAY_NAME,
+                            "shengqing-" + System.currentTimeMillis() + ".jpg");
+                    v.put(android.provider.MediaStore.Images.Media.MIME_TYPE, "image/jpeg");
+                    v.put(android.provider.MediaStore.Images.Media.RELATIVE_PATH, "Pictures/升卿");
+                    v.put(android.provider.MediaStore.Images.Media.IS_PENDING, 1);
+                    Uri out = ctx.getContentResolver().insert(
+                            android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI, v);
+                    if (out == null) throw new Exception("相册不可写");
+                    try (java.io.OutputStream os = ctx.getContentResolver().openOutputStream(out)) {
+                        if (os == null) throw new Exception("相册不可写");
+                        bm.compress(Bitmap.CompressFormat.JPEG, 96, os);
+                    }
+                    v.clear();
+                    v.put(android.provider.MediaStore.Images.Media.IS_PENDING, 0);
+                    ctx.getContentResolver().update(out, v, null, null);
+                    shown = "已存到相册 · Pictures/升卿";
+                } else {
+                    File dir = new File(ctx.getExternalFilesDir(android.os.Environment.DIRECTORY_PICTURES),
+                            "升卿");
+                    if (!dir.exists() && !dir.mkdirs()) throw new Exception("目录建不了");
+                    File f = new File(dir, "shengqing-" + System.currentTimeMillis() + ".jpg");
+                    try (java.io.FileOutputStream os = new java.io.FileOutputStream(f)) {
+                        bm.compress(Bitmap.CompressFormat.JPEG, 96, os);
+                    }
+                    shown = "已存到 " + f.getAbsolutePath();
+                }
+            } catch (Exception e) {
+                U.ui(() -> U.toast(ctx, "存图失败：" + e.getMessage()));
+                return;
+            }
+            String msg = shown;
+            U.ui(() -> U.toast(ctx, msg));
+        }, "md-save").start();
+    }
+
     /** 点开看大图：黑底、铺满、点一下关掉。 */
     private static void showImage(Context ctx, String url) {
         final android.app.Dialog d = new android.app.Dialog(ctx,
@@ -595,6 +661,10 @@ public final class Md {
         wrap.addView(iv, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         wrap.setOnClickListener(v -> d.dismiss());
+        iv.setOnLongClickListener(v -> {
+            saveImage(ctx, url);
+            return true;
+        });
         d.setContentView(wrap);
         d.show();
         new Thread(() -> {
@@ -646,7 +716,7 @@ public final class Md {
                         Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
             } else if (m.group(3) != null) {
                 int s = out.length();
-                out.append(m.group(3));
+                out.append(inline(ctx, m.group(3), base));
                 out.setSpan(new StyleSpan(Typeface.BOLD), s, out.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
             } else if (m.group(4) != null) {
                 int s = out.length();
@@ -656,7 +726,7 @@ public final class Md {
                         Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
             } else if (m.group(5) != null) {
                 int s = out.length();
-                out.append(m.group(5));
+                out.append(inline(ctx, m.group(5), base));
                 out.setSpan(new StyleSpan(Typeface.ITALIC), s, out.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
             }
             last = m.end();
