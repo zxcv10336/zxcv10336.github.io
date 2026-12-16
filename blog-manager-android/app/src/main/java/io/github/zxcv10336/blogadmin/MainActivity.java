@@ -38,6 +38,7 @@ public class MainActivity extends BaseActivity {
     private int tab = TAB_POSTS;
 
     private ExtendedFloatingActionButton fab;
+    private GlassBar glassBar;
     private TextView headerName;
     private TextView headerAvatar;
     private View roleDot;
@@ -91,6 +92,7 @@ public class MainActivity extends BaseActivity {
                 .commit();
         shown = postsFragment;
         paintNav();
+        glassBar = GlassBar.install(this);
         openFromIntent(getIntent());
 
         findViewById(R.id.nav_posts).setOnClickListener(v -> switchTab(TAB_POSTS));
@@ -165,8 +167,15 @@ public class MainActivity extends BaseActivity {
     }
 
     @Override
+    protected void onPause() {
+        super.onPause();
+        if (glassBar != null) glassBar.stop();
+    }
+
+    @Override
     protected void onResume() {
         super.onResume();
+        if (glassBar != null) glassBar.start();
         Account.init(this);
         refreshRoleUi();
         refreshDmBadge();
