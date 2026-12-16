@@ -200,3 +200,54 @@
   .post-license-title { font-size: 1.05rem; }
   .post-license .cc-watermark { display: block; }
 }
+
+/* 正文里的视频、音频、附件：手机上也不溢出，点开就能放 */
+.post-body video,
+.post-content video,
+article video {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  height: auto;
+  margin: 1.1rem 0;
+  border-radius: .7rem;
+  background: #0b0b0c;
+  box-shadow: 0 8px 22px rgba(0, 0, 0, .12);
+}
+
+.post-body audio,
+.post-content audio,
+article audio {
+  display: block;
+  width: 100%;
+  margin: 1rem 0;
+}
+
+.post-body audio::-webkit-media-controls-panel,
+article audio::-webkit-media-controls-panel {
+  background: #f6f1e7;
+}
+
+/* 附件链接单独成行，别和正文粘一起 */
+.post-body a[href^="/files/"],
+.post-content a[href^="/files/"],
+article a[href^="/files/"] {
+  display: inline-flex;
+  align-items: center;
+  gap: .4rem;
+  padding: .5rem .8rem;
+  margin: .3rem 0;
+  border: 1px solid rgba(0, 0, 0, .1);
+  border-radius: .55rem;
+  background: rgba(0, 0, 0, .025);
+  font-size: .9rem;
+  text-decoration: none;
+}
+
+.post-body a[href^="/files/"]::before,
+.post-content a[href^="/files/"]::before,
+article a[href^="/files/"]::before {
+  content: "⤓";
+  font-size: 1rem;
+  opacity: .7;
+}
