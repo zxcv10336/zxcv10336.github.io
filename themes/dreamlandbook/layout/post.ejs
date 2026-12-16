@@ -248,7 +248,7 @@
     <script src="/js/cloudbase.full.js"></script>
     <script>
     (function () {
-      var API = 'https://blog-comments-d2gksh59ma1ca2251-1302066905.ap-shanghai.app.tcloudbase.com/comments';
+      var API = 'https://tfbnqvhtevkaimsewnbt.supabase.co/functions/v1/comments';
       // 云函数前的网关会缓存 POST 响应，带上时间戳避免拿到旧列表
       function apiUrl() { return API + '?_t=' + Date.now() + Math.floor(Math.random() * 1000); }
       var page = location.pathname.replace(/\/?$/, '/');
