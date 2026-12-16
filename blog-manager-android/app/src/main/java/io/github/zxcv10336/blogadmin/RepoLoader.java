@@ -24,6 +24,17 @@ public final class RepoLoader {
         void fail(String msg);
     }
 
+    /** 目录名带序号（01-guqin…），按目录名排序，书架顺序才稳定 */
+    private static void sortBooks(LinkedHashMap<String, String> books) {
+        if (books.size() < 2) return;
+        java.util.List<String> keys = new ArrayList<>(books.keySet());
+        java.util.Collections.sort(keys);
+        LinkedHashMap<String, String> copy = new LinkedHashMap<>();
+        for (String k : keys) copy.put(k, books.get(k));
+        books.clear();
+        books.putAll(copy);
+    }
+
     private static final ExecutorService POOL = Executors.newFixedThreadPool(5);
     private static final Handler MAIN = new Handler(Looper.getMainLooper());
 
@@ -43,6 +54,7 @@ public final class RepoLoader {
                     books.put(k, b.optString(k));
                 }
             }
+            sortBooks(books);
             JSONArray arr = o.optJSONArray("posts");
             for (int i = 0; arr != null && i < arr.length(); i++) {
                 JSONObject p = arr.getJSONObject(i);
@@ -119,6 +131,7 @@ public final class RepoLoader {
                     }
                 }
                 sort(posts);
+                sortBooks(books);
                 cache(ctx, posts, books);
                 MAIN.post(() -> cb.ok(posts, books));
             } catch (Exception e) {
