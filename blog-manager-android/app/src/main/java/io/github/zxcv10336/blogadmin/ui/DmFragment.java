@@ -215,7 +215,7 @@ public class DmFragment extends Fragment {
 
             @Override public void fail(String message) {
                 if (!isAdded()) return;
-                AppDialog.sheet(requireContext(), "读取读者失败", message, new String[]{"知道了"}, -1, i -> {});
+                AppDialog.sheet(requireContext(), "读取读者失败", io.github.zxcv10336.blogadmin.CloudStatus.friendly(message), new String[]{"知道了"}, -1, i -> {});
             }
         });
     }

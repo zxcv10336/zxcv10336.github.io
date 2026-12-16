@@ -105,7 +105,7 @@ public class DmActivity extends BaseActivity {
             }
 
             @Override public void fail(String message) {
-                AppDialog.sheet(DmActivity.this, "读取读者失败", message, new String[]{"知道了"}, -1, i -> {});
+                AppDialog.sheet(DmActivity.this, "读取读者失败", io.github.zxcv10336.blogadmin.CloudStatus.friendly(message), new String[]{"知道了"}, -1, i -> {});
             }
         });
     }

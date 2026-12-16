@@ -63,11 +63,6 @@
             android:exported="false" />
 
         <activity
-            android:name=".ui.SettingsActivity"
-            android:exported="false"
-            android:windowSoftInputMode="adjustResize" />
-
-        <activity
             android:name=".ThemeActivity"
             android:exported="false" />
 

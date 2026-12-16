@@ -1,0 +1,34 @@
+{
+  "updated": 1797385067591,
+  "env": "blog-comments-d2gksh59ma1ca2251",
+  "quota": 3000,
+  "used": 3307.31,
+  "over": 307.31,
+  "items": [
+    {
+      "name": "PostgreSQL 数据库",
+      "points": 2251.55,
+      "usage": "6.58 核时 · 344 MB"
+    },
+    {
+      "name": "云函数 CBF",
+      "points": 868.94,
+      "usage": "13,890 核秒 · 25.7 MB"
+    },
+    {
+      "name": "接口调用",
+      "points": 139.29,
+      "usage": "12,322 次 · 5,352 次"
+    },
+    {
+      "name": "日志",
+      "points": 47.53,
+      "usage": "70.4 MB · 63.4 MB"
+    }
+  ],
+  "state": "suspended",
+  "cycleStart": "2026-12-14",
+  "cycleEnd": "2027-01-14",
+  "package": "体验版",
+  "expire": "2027-06-14"
+}

@@ -47,6 +47,12 @@ public final class Prefs {
     public long planExpire() { return sp.getLong("plan_expire", PLAN_EXPIRE); }
     public void setPlanExpire(long ms) { sp.edit().putLong("plan_expire", ms).apply(); }
 
+    /** 站点上那份云服务用量 JSON 的本地缓存，读不到网络时拿它兜底。 */
+    public String cloudJson() { return sp.getString("cloud_json", ""); }
+    public void saveCloudJson(String raw) {
+        sp.edit().putString("cloud_json", raw == null ? "" : raw).apply();
+    }
+
     public String themeName() { return sp.getString("theme_name", ""); }
 
     /** 形如 http://127.0.0.1:7890 或 socks5://127.0.0.1:10808，空串表示直连。 */

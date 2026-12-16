@@ -130,7 +130,11 @@ public class SectionActivity extends BaseActivity {
                 startActivity(new Intent(this, FriendsActivity.class)), false);
     }
 
-    /** 「站点设置」最上面的云服务状态：套餐、到期日、剩余天数、续费提示。 */
+    /** 「站点设置」最上面的云服务状态：套餐、到期日、资源点用量、停服原因、续费入口。 */
+    private TextView servicePill;
+    private LinearLayout usageBox;
+    private TextView serviceGo;
+
     private void addServiceCard() {
         Prefs p = Prefs.get(this);
         long expire = p.planExpire();
@@ -170,17 +174,17 @@ public class SectionActivity extends BaseActivity {
         head.addView(name, new LinearLayout.LayoutParams(0,
                 ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 
-        TextView pill = new TextView(this);
-        pill.setText(pillText);
-        pill.setTextSize(11f);
-        pill.setTextColor(tone);
+        servicePill = new TextView(this);
+        servicePill.setText(pillText);
+        servicePill.setTextSize(11f);
+        servicePill.setTextColor(tone);
         android.graphics.drawable.GradientDrawable pillBg =
                 new android.graphics.drawable.GradientDrawable();
         pillBg.setCornerRadius(dp(99));
         pillBg.setColor((tone & 0x00FFFFFF) | 0x22000000);
-        pill.setBackground(pillBg);
-        pill.setPadding(dp(9), dp(3), dp(9), dp(3));
-        head.addView(pill);
+        servicePill.setBackground(pillBg);
+        servicePill.setPadding(dp(9), dp(3), dp(9), dp(3));
+        head.addView(servicePill);
         card.addView(head);
 
         TextView big = new TextView(this);
@@ -220,25 +224,32 @@ public class SectionActivity extends BaseActivity {
         barLp.topMargin = dp(14);
         card.addView(bar, barLp);
 
+        // 资源点用量：先放上次缓存，网络回来了再刷一遍
+        usageBox = new LinearLayout(this);
+        usageBox.setOrientation(LinearLayout.VERTICAL);
+        usageBox.setPadding(0, dp(16), 0, 0);
+        card.addView(usageBox);
+        fillUsage(io.github.zxcv10336.blogadmin.CloudStatus.cached(this), null);
+
         TextView tip = new TextView(this);
-        tip.setText("到期前 1 个月内才能续费（免费，续 6 个月，不自动续）。到期后 15 天内没续，评论、用户、私信会被清空。");
+        tip.setText("体验版每月 3000 点，用超了免费版不能按量续，环境会直接停服；到期前 1 个月内可免费续约 6 个月。");
         tip.setTextSize(11f);
         tip.setTextColor(Skin.inkFaint(this));
         tip.setLineSpacing(dp(3), 1f);
-        tip.setPadding(0, dp(10), 0, 0);
+        tip.setPadding(0, dp(12), 0, 0);
         card.addView(tip);
 
         LinearLayout acts = new LinearLayout(this);
         acts.setOrientation(LinearLayout.HORIZONTAL);
         acts.setGravity(Gravity.CENTER_VERTICAL);
         acts.setPadding(0, dp(10), 0, 0);
-        TextView go = new TextView(this);
-        go.setText("去控制台续费 ›");
-        go.setTextSize(13f);
-        go.setTextColor(Skin.brandDeep(this));
-        go.setPadding(0, dp(4), 0, dp(4));
-        go.setOnClickListener(v -> openConsole());
-        acts.addView(go, new LinearLayout.LayoutParams(0,
+        serviceGo = new TextView(this);
+        serviceGo.setText("去控制台续费 ›");
+        serviceGo.setTextSize(13f);
+        serviceGo.setTextColor(Skin.brandDeep(this));
+        serviceGo.setPadding(0, dp(4), 0, dp(4));
+        serviceGo.setOnClickListener(v -> openConsole());
+        acts.addView(serviceGo, new LinearLayout.LayoutParams(0,
                 ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
         TextView fix = new TextView(this);
         fix.setText("校准到期日");
@@ -248,12 +259,169 @@ public class SectionActivity extends BaseActivity {
         fix.setOnClickListener(v -> editExpire());
         acts.addView(fix);
         card.addView(acts);
+
+        // 实时探一次后端：环境被停服时把它写在脸上，别还挂着「运行正常」
+        io.github.zxcv10336.blogadmin.CloudStatus.refresh(this, (info, backend) -> {
+            if (isFinishing()) return;
+            paintPill(backend, info);
+            fillUsage(info, backend);
+        });
+    }
+
+    /** 状态标签：后端活着且没超额才算正常。 */
+    private void paintPill(String backend, io.github.zxcv10336.blogadmin.CloudStatus.Info info) {
+        if (servicePill == null) return;
+        long days = (Prefs.get(this).planExpire() - System.currentTimeMillis()) / 86400000L;
+        boolean suspended = "suspended".equals(backend)
+                || (info != null && "suspended".equals(info.state))
+                || (info != null && info.overQuota());
+
+        int tone;
+        String text;
+        if (days < 0) {
+            tone = Skin.bad(this);
+            text = "已到期";
+        } else if (suspended) {
+            tone = Skin.bad(this);
+            text = "已停服 · 额度超限";
+        } else if ("error".equals(backend)) {
+            tone = Skin.warn(this);
+            text = "后端异常";
+        } else if ("down".equals(backend)) {
+            tone = Skin.warn(this);
+            text = "连不上后端";
+        } else if (days <= 30) {
+            tone = Skin.warn(this);
+            text = "续费窗口已开";
+        } else {
+            tone = Skin.ok(this);
+            text = "运行正常";
+        }
+        servicePill.setText(text);
+        servicePill.setTextColor(tone);
+        android.graphics.drawable.GradientDrawable bg =
+                new android.graphics.drawable.GradientDrawable();
+        bg.setCornerRadius(dp(99));
+        bg.setColor((tone & 0x00FFFFFF) | 0x22000000);
+        servicePill.setBackground(bg);
+
+        if (serviceGo != null) {
+            serviceGo.setText(suspended ? "去控制台升级套餐 ›" : "去控制台续费 ›");
+        }
+    }
+
+    /** 资源点用量块：总额度、已用、分项，超了标红。 */
+    private void fillUsage(io.github.zxcv10336.blogadmin.CloudStatus.Info info, String backend) {
+        if (usageBox == null) return;
+        usageBox.removeAllViews();
+
+        boolean suspended = "suspended".equals(backend)
+                || (info != null && "suspended".equals(info.state));
+
+        TextView title = new TextView(this);
+        title.setText("资源点用量");
+        title.setTextSize(12f);
+        title.setTextColor(Skin.inkSoft(this));
+        usageBox.addView(title);
+
+        if (info == null || !info.hasData()) {
+            TextView none = new TextView(this);
+            none.setText("还没拿到用量数据，联网后自动刷新");
+            none.setTextSize(11.5f);
+            none.setTextColor(Skin.inkFaint(this));
+            none.setPadding(0, dp(6), 0, 0);
+            usageBox.addView(none);
+            if (suspended) addStopLine();
+            return;
+        }
+
+        int tone = info.overQuota() ? Skin.bad(this) : Skin.ok(this);
+
+        LinearLayout line = new LinearLayout(this);
+        line.setOrientation(LinearLayout.HORIZONTAL);
+        line.setGravity(Gravity.CENTER_VERTICAL);
+        line.setPadding(0, dp(6), 0, 0);
+        TextView num = new TextView(this);
+        num.setText(fmt(info.used) + " / " + fmt(info.quota) + " 点");
+        num.setTextSize(17f);
+        num.setTextColor(tone);
+        line.addView(num, new LinearLayout.LayoutParams(0,
+                ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        TextView cycle = new TextView(this);
+        cycle.setText(info.cycleStart.isEmpty() ? "" : info.cycleStart.substring(5)
+                + " ~ " + (info.cycleEnd.isEmpty() ? "" : info.cycleEnd.substring(5)));
+        cycle.setTextSize(11f);
+        cycle.setTextColor(Skin.inkFaint(this));
+        line.addView(cycle);
+        usageBox.addView(line);
+
+        android.widget.ProgressBar bar = new android.widget.ProgressBar(
+                this, null, android.R.attr.progressBarStyleHorizontal);
+        bar.setMax(1000);
+        int pct = info.quota <= 0 ? 0 : (int) Math.min(1000, info.used * 1000 / info.quota);
+        bar.setProgress(pct);
+        if (android.os.Build.VERSION.SDK_INT >= 21) {
+            bar.setProgressTintList(android.content.res.ColorStateList.valueOf(tone));
+        }
+        LinearLayout.LayoutParams barLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, dp(6));
+        barLp.topMargin = dp(8);
+        usageBox.addView(bar, barLp);
+
+        TextView sum = new TextView(this);
+        sum.setText(info.overQuota()
+                ? "已超 " + fmt(info.over) + " 点 · 免费版不能按量扣费，超了就停服"
+                : "还剩 " + fmt(Math.max(0, info.quota - info.used)) + " 点");
+        sum.setTextSize(11f);
+        sum.setTextColor(info.overQuota() ? Skin.bad(this) : Skin.inkFaint(this));
+        sum.setPadding(0, dp(6), 0, 0);
+        usageBox.addView(sum);
+
+        for (io.github.zxcv10336.blogadmin.CloudStatus.Item it : info.items) {
+            LinearLayout row = new LinearLayout(this);
+            row.setOrientation(LinearLayout.HORIZONTAL);
+            row.setGravity(Gravity.CENTER_VERTICAL);
+            row.setPadding(0, dp(7), 0, 0);
+            TextView n = new TextView(this);
+            n.setText(it.usage.isEmpty() ? it.name : it.name + " · " + it.usage);
+            n.setTextSize(11.5f);
+            n.setTextColor(Skin.inkSoft(this));
+            n.setSingleLine(true);
+            n.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            row.addView(n, new LinearLayout.LayoutParams(0,
+                    ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+            TextView pts = new TextView(this);
+            pts.setText(fmt(it.points) + " 点");
+            pts.setTextSize(11.5f);
+            pts.setTextColor(Skin.inkSoft(this));
+            pts.setPadding(dp(10), 0, 0, 0);
+            row.addView(pts);
+            usageBox.addView(row);
+        }
+
+        if (suspended) addStopLine();
+    }
+
+    private void addStopLine() {
+        TextView stop = new TextView(this);
+        stop.setText("额度已用尽，后端停服中：评论、私信、友链都用不了，升级套餐后立刻恢复。");
+        stop.setTextSize(11.5f);
+        stop.setTextColor(Skin.bad(this));
+        stop.setLineSpacing(dp(3), 1f);
+        stop.setPadding(0, dp(10), 0, 0);
+        usageBox.addView(stop);
+    }
+
+    /** 3307.31 -> 3307.3；3000.0 -> 3000 */
+    private static String fmt(double v) {
+        if (Math.abs(v - Math.rint(v)) < 0.05) return String.valueOf((long) Math.rint(v));
+        return String.format(java.util.Locale.CHINA, "%.1f", v);
     }
 
     private void openConsole() {
         try {
             startActivity(new Intent(Intent.ACTION_VIEW, android.net.Uri.parse(
-                    "https://console.cloud.tencent.com/tcb/env/index?envId=blog-comments-d2gksh59ma1ca2251")));
+                    "https://tcb.cloud.tencent.com/dev?envId=blog-comments-d2gksh59ma1ca2251#/env/package-usage/basic")));
         } catch (Exception e) {
             Toast.makeText(this, "没找到浏览器", Toast.LENGTH_SHORT).show();
         }

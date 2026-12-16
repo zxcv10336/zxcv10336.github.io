@@ -1,0 +1,62 @@
+name: Refresh CloudBase usage
+
+# 每 6 小时把云开发环境的资源点用量抓一次，写进 source/status/cloudbase.json。
+# App 的「站点设置 → 云服务卡」读这个文件；环境被停服时也能看到停服原因。
+# 需要在仓库 Settings → Secrets 里配 TCB_SECRET_ID / TCB_SECRET_KEY（只读即可）。
+
+on:
+  schedule:
+    - cron: '17 */6 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: cloudbase-status
+  cancel-in-progress: true
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - name: Skip when credentials are not configured
+        id: gate
+        run: |
+          if [ -n "${{ secrets.TCB_SECRET_ID }}" ] && [ -n "${{ secrets.TCB_SECRET_KEY }}" ]; then
+            echo "go=yes" >> "$GITHUB_OUTPUT"
+          else
+            echo "go=no" >> "$GITHUB_OUTPUT"
+            echo "未配置 TCB_SECRET_ID / TCB_SECRET_KEY，跳过本次刷新"
+          fi
+
+      - uses: actions/setup-node@v4
+        if: steps.gate.outputs.go == 'yes'
+        with:
+          node-version: 20
+
+      - name: Fetch credits usage
+        if: steps.gate.outputs.go == 'yes'
+        env:
+          TCB_SECRET_ID: ${{ secrets.TCB_SECRET_ID }}
+          TCB_SECRET_KEY: ${{ secrets.TCB_SECRET_KEY }}
+          TCB_ENV: blog-comments-d2gksh59ma1ca2251
+          TCB_REGION: ap-shanghai
+        run: node scripts/cloudbase-credits.mjs
+
+      - name: Commit if changed
+        if: steps.gate.outputs.go == 'yes'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add source/status/cloudbase.json
+          if git diff --cached --quiet; then
+            echo "用量没变化，跳过提交"
+          else
+            git commit -m "chore(status): 刷新云开发资源点用量 $(date -u '+%Y-%m-%d %H:%M')"
+            git push origin HEAD:main
+          fi
