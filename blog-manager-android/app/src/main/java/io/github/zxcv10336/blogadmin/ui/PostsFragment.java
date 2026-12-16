@@ -276,10 +276,22 @@ public class PostsFragment extends Fragment implements MainActivity.Refreshable 
         final java.util.List<Post> snapshot = new ArrayList<>(all);
         if (snapshot.isEmpty()) return;
         new Thread(() -> {
-            final java.util.Map<String, Integer> pages = new java.util.HashMap<>();
+            final java.util.Map<String, Integer> pages =
+                    java.util.Collections.synchronizedMap(new java.util.HashMap<>());
+            // 十来篇文章，四条线一起问，别一篇文章等一次网络
+            java.util.concurrent.ExecutorService pool =
+                    java.util.concurrent.Executors.newFixedThreadPool(4);
             for (Post p : snapshot) {
-                pages.put(Views.keyOf(Comments.pageOf(p.path, p.permalink)),
-                        Views.get(Comments.pageOf(p.path, p.permalink)));
+                final Post one = p;
+                pool.execute(() -> {
+                    String page = Comments.pageOf(one.path, one.permalink);
+                    pages.put(Views.keyOf(page), Views.get(page));
+                });
+            }
+            pool.shutdown();
+            try {
+                pool.awaitTermination(8, java.util.concurrent.TimeUnit.SECONDS);
+            } catch (InterruptedException ignored) {
             }
             final int total = Views.getTotal();
             U.ui(() -> {
