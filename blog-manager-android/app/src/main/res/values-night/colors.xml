@@ -42,4 +42,17 @@
     <color name="brand_indigo_dark">#C0B4FF</color>
     <color name="brand_indigo_soft">#1B1830</color>
     <color name="brand_indigo_tint">#262242</color>
+
+    <!-- 液体玻璃（夜间）：深色霜面 + 冷白边 -->
+    <color name="glass_card">#99141A26</color>
+    <color name="glass_card_deep">#5910151F</color>
+    <color name="glass_line">#33FFFFFF</color>
+    <color name="glass_line_soft">#1AFFFFFF</color>
+    <color name="glass_gloss">#14FFFFFF</color>
+    <color name="glass_shadow">#33000000</color>
+    <color name="glass_lens">#1FFFFFFF</color>
+    <color name="ambient_a">#3D3F6DFF</color>
+    <color name="ambient_b">#331F9E92</color>
+    <color name="ambient_c">#2E6C5BE0</color>
+    <color name="ambient_base">#0B0F16</color>
 </resources>

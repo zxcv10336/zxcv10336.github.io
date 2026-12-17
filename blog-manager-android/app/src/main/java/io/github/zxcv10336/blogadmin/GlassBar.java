@@ -1,41 +1,32 @@
 package io.github.zxcv10336.blogadmin;
 
 import android.app.Activity;
-import android.content.res.Configuration;
 import android.graphics.Bitmap;
-import android.graphics.BitmapShader;
 import android.graphics.Canvas;
 import android.graphics.Color;
-import android.graphics.Matrix;
-import android.graphics.Outline;
-import android.graphics.Paint;
-import android.graphics.RectF;
-import android.graphics.Shader;
-import android.graphics.drawable.Drawable;
 import android.os.Handler;
 import android.os.Looper;
 import android.view.View;
 import android.view.ViewOutlineProvider;
+import android.view.animation.OvershootInterpolator;
+
+import java.util.ArrayList;
+import java.util.List;
 
 /**
- * 底栏毛玻璃：把底栏后面那一条内容实时截成一张极小的图，再放大回填，
- * 于是文字被压成一片模糊的色雾 —— 看得出内容在动，但读不出字。
- *
- * 采样每次只截底栏那条窄带，并且按实测耗时自适应节流：
- * 截一次量一下，耗时大就自动把间隔拉开，不会把主线程拖卡。
- * 圆角统一走 BitmapShader + drawRoundRect，边缘抗锯齿，不会出现直角毛刺。
+ * 底栏玻璃：每 16~100ms 把底栏后面那一条内容截成一张极小的图，喂给 LiquidGlass。
+ * 采样只在底栏那条窄带里做，并按实测耗时自适应节流，主线程不会被拖住。
  */
 public final class GlassBar {
 
-    /** 采样宽度：越小越糊，也越省。 */
-    private static final int SAMPLE_W = 120;
-    /** 最快 60fps，最慢 10fps。 */
+    private static final int SAMPLE_W = 132;
     private static final long MIN_GAP = 16L;
     private static final long MAX_GAP = 100L;
 
     private final View content;
     private final View bar;
-    private final Glass glass;
+    private final LiquidGlass glass;
+    private final List<LiquidGlass> extras = new ArrayList<>();
     private final Handler handler = new Handler(Looper.getMainLooper());
     private Bitmap last;
     private boolean running;
@@ -57,32 +48,42 @@ public final class GlassBar {
         }
     };
 
-    private GlassBar(View content, View bar, Glass glass) {
+    private GlassBar(View content, View bar, LiquidGlass glass) {
         this.content = content;
         this.bar = bar;
         this.glass = glass;
     }
 
+    /** 主界面：底栏 + 顶部条，共用同一条采样。 */
     public static GlassBar install(Activity a) {
         View content = a.findViewById(R.id.container);
         View bar = a.findViewById(R.id.nav_bar);
         if (content == null || bar == null) return null;
-        boolean night = (a.getResources().getConfiguration().uiMode
-                & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES;
-        float density = a.getResources().getDisplayMetrics().density;
-        Glass glass = new Glass(density, night);
+        LiquidGlass glass = new LiquidGlass(a, LiquidGlass.BAR).radius(26f);
         GlassBar gb = new GlassBar(content, bar, glass);
-        final float radius = 26f * density;
         bar.setBackground(glass);
-        // 阴影必须贴着圆角走，否则四角会露出直角
+        final float radius = 26f * a.getResources().getDisplayMetrics().density;
         bar.setOutlineProvider(new ViewOutlineProvider() {
-            @Override public void getOutline(View v, Outline o) {
+            @Override public void getOutline(View v, android.graphics.Outline o) {
                 o.setRoundRect(0, 0, v.getWidth(), v.getHeight(), radius);
             }
         });
         bar.invalidateOutline();
+        // 顶部条：同一套玻璃，但背面就是环境色，静态即可
+        View header = a.findViewById(R.id.header);
+        if (header != null) {
+            LiquidGlass hg = new LiquidGlass(a, LiquidGlass.CARD).radius(22f);
+            header.setBackground(hg);
+        }
         bar.post(gb::start);
         return gb;
+    }
+
+    /** 额外分享同一张背面快照的玻璃（比如选中的那颗镜片）。 */
+    public void share(LiquidGlass g) {
+        if (g == null) return;
+        extras.add(g);
+        if (last != null) g.setBackdrop(last);
     }
 
     void start() {
@@ -122,88 +123,60 @@ public final class GlassBar {
         }
         try {
             Canvas canvas = new Canvas(bmp);
-            canvas.drawColor(paper());
+            canvas.drawColor(glass.night ? Color.rgb(0x0B, 0x0F, 0x16) : Color.rgb(0xF4, 0xF6, 0xFB));
             canvas.scale(k, k);
-            // 只栅格化底栏那条窄带，别的区域直接裁掉
             canvas.clipRect(dx, dy, dx + bw, dy + bh);
             canvas.translate(-dx, -dy);
             content.draw(canvas);
         } catch (Throwable ignored) {
             return;
         }
-        glass.setBitmap(bmp);
+        glass.setBackdrop(bmp);
+        for (LiquidGlass g : extras) g.setBackdrop(bmp);
         bar.invalidate();
     }
 
-    private int paper() {
-        return glass.night ? Color.rgb(0x14, 0x14, 0x16) : Color.rgb(0xF3, 0xF4, 0xF7);
+    /** 底栏选中的玻璃镜片：三格之间滑动，带过冲。 */
+    public static View lens(Activity a, android.view.ViewGroup navBar) {
+        if (navBar == null) return null;
+        View lens = new View(a);
+        LiquidGlass g = new LiquidGlass(a, LiquidGlass.LENS).radius(18f);
+        lens.setBackground(g);
+        android.widget.LinearLayout.LayoutParams lp = new android.widget.LinearLayout.LayoutParams(0,
+                android.view.ViewGroup.LayoutParams.MATCH_PARENT);
+        navBar.addView(lens, 0, lp);
+        return lens;
     }
 
-    /** 小图放大回填 + 一层雾 + 细描边，全部按圆角矩形画，边缘干净。 */
-    static final class Glass extends Drawable {
-        final float density;
-        final boolean night;
-        final Paint fill = new Paint(Paint.FILTER_BITMAP_FLAG | Paint.ANTI_ALIAS_FLAG);
-        final Paint veil = new Paint(Paint.ANTI_ALIAS_FLAG);
-        final Paint stroke = new Paint(Paint.ANTI_ALIAS_FLAG);
-        final RectF box = new RectF();
-        final RectF inner = new RectF();
-        final Matrix matrix = new Matrix();
-        Bitmap bitmap;
-
-        Glass(float density, boolean night) {
-            this.density = density;
-            this.night = night;
-            veil.setColor(night ? 0x8A1C1C1E : 0x9AFFFFFF);
-            stroke.setStyle(Paint.Style.STROKE);
-            stroke.setStrokeWidth(Math.max(1f, density));
-            stroke.setColor(night ? 0x26FFFFFF : 0x1A000000);
-        }
-
-        void setBitmap(Bitmap b) {
-            bitmap = b;
-            if (b != null) {
-                fill.setShader(new BitmapShader(b, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP));
+    /** 镜片滑到第 index 格（共 count 格），带一点回弹。 */
+    public static void slide(View lens, int index, int count) {
+        if (lens == null || count <= 0) return;
+        View parent = (View) lens.getParent();
+        if (parent == null) return;
+        int w = parent.getWidth();
+        if (w <= 0) {
+            // 只重试一次，避免布局还没算好时无限 self-post
+            if (lens.getTag(R.id.nav_bar) == null) {
+                lens.setTag(R.id.nav_bar, Boolean.TRUE);
+                parent.post(() -> slide(lens, index, count));
             }
-            syncShader();
+            return;
         }
-
-        private void syncShader() {
-            Shader s = fill.getShader();
-            if (!(s instanceof BitmapShader) || bitmap == null) return;
-            if (box.width() <= 0 || box.height() <= 0) return;
-            matrix.setScale(box.width() / bitmap.getWidth(), box.height() / bitmap.getHeight());
-            s.setLocalMatrix(matrix);
+        int slot = w / count;
+        int pad = Math.round(4 * lens.getResources().getDisplayMetrics().density);
+        int targetW = slot - pad * 2;
+        int targetX = index * slot + pad;
+        android.view.ViewGroup.LayoutParams lp = lens.getLayoutParams();
+        if (lp.width == targetW && Math.abs(lens.getTranslationX() - targetX) < 1f) return;
+        boolean first = lp.width == 0;
+        lp.width = targetW;
+        lens.setLayoutParams(lp);
+        if (first) {
+            lens.setTranslationX(targetX);
+            return;
         }
-
-        @Override public void draw(Canvas canvas) {
-            box.set(getBounds());
-            if (box.isEmpty()) return;
-            float radius = 26f * density;
-            syncShader();
-            canvas.drawRoundRect(box, radius, radius, fill);
-            canvas.drawRoundRect(box, radius, radius, veil);
-            float inset = Math.max(0.5f, density * 0.5f);
-            inner.set(box);
-            inner.inset(inset, inset);
-            canvas.drawRoundRect(inner, Math.max(1f, radius - inset), Math.max(1f, radius - inset), stroke);
-        }
-
-        @Override public void setAlpha(int alpha) {
-            fill.setAlpha(alpha);
-            veil.setAlpha(alpha);
-        }
-
-        @Override public void setColorFilter(android.graphics.ColorFilter cf) {
-            fill.setColorFilter(cf);
-        }
-
-        @Override public int getOpacity() { return android.graphics.PixelFormat.TRANSLUCENT; }
-
-        @Override public void getOutline(Outline outline) {
-            RectF r = new RectF(getBounds());
-            if (r.isEmpty()) return;
-            outline.setRoundRect(getBounds(), 26f * density);
-        }
+        lens.animate().cancel();
+        lens.animate().translationX(targetX).setDuration(420)
+                .setInterpolator(new OvershootInterpolator(1.15f)).start();
     }
 }

@@ -15,7 +15,7 @@
         <item name="colorOutlineVariant">@color/line</item>
         <item name="colorError">@color/bad</item>
         <item name="android:colorBackground">@color/paper</item>
-        <item name="android:windowBackground">@color/paper</item>
+        <item name="android:windowBackground">@drawable/bg_ambient</item>
         <item name="android:statusBarColor">@android:color/transparent</item>
         <item name="android:navigationBarColor">@android:color/transparent</item>
         <item name="android:windowDrawsSystemBarBackgrounds">true</item>

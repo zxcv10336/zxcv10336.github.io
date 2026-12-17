@@ -39,6 +39,7 @@ public class MainActivity extends BaseActivity {
 
     private ExtendedFloatingActionButton fab;
     private GlassBar glassBar;
+    private View navLens;
     private TextView headerName;
     private TextView headerAvatar;
     private View roleDot;
@@ -93,6 +94,11 @@ public class MainActivity extends BaseActivity {
         shown = postsFragment;
         paintNav();
         glassBar = GlassBar.install(this);
+        android.view.ViewGroup navBar = findViewById(R.id.nav_bar);
+        navLens = GlassBar.lens(this, navBar);
+        LiquidGlass.spring(findViewById(R.id.nav_posts));
+        LiquidGlass.spring(findViewById(R.id.nav_dm));
+        LiquidGlass.spring(findViewById(R.id.nav_me));
         openFromIntent(getIntent());
 
         findViewById(R.id.nav_posts).setOnClickListener(v -> switchTab(TAB_POSTS));
@@ -146,13 +152,8 @@ public class MainActivity extends BaseActivity {
         }
         int on = Skin.brand(this);
         int off = Skin.inkSoft(this);
-        // 选中的页签铺一层淡主色胶囊，未选中的透明
-        findViewById(R.id.nav_posts).setBackgroundResource(
-                tab == TAB_POSTS ? R.drawable.bg_nav_pill : 0);
-        findViewById(R.id.nav_dm).setBackgroundResource(
-                tab == TAB_DM ? R.drawable.bg_nav_pill : 0);
-        findViewById(R.id.nav_me).setBackgroundResource(
-                tab == TAB_ME ? R.drawable.bg_nav_pill : 0);
+        // 选中的页签由一颗会滑动的玻璃镜片表示，不再铺实底胶囊
+        GlassBar.slide(navLens, tab, 3);
         tint(R.id.iv_posts, R.id.tv_posts, tab == TAB_POSTS, on, off);
         tint(R.id.iv_dm, R.id.tv_dm, tab == TAB_DM, on, off);
         tint(R.id.iv_me, R.id.tv_me, tab == TAB_ME, on, off);

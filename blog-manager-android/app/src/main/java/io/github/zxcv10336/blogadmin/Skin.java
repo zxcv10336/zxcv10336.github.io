@@ -39,6 +39,12 @@ public final class Skin {
         return base.createConfigurationContext(c);
     }
 
+    /** 是否夜间：全 App 只认这一处判断。 */
+    public static boolean night(Context c) {
+        return (c.getResources().getConfiguration().uiMode
+                & Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES;
+    }
+
     public static int brand(Context c) { return attr(c, R.attr.cBrand); }
 
     public static int onBrand(Context c) { return attr(c, R.attr.cOnBrand); }
