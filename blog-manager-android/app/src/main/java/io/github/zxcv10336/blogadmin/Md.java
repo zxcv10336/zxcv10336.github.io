@@ -577,14 +577,38 @@ public final class Md {
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         box.addView(save, slp);
 
-        new Thread(() -> {
-            Bitmap bm = fetch(ctx, url, dp(ctx, 1200));
-            if (bm != null) U.ui(() -> {
-                iv.setMinimumHeight(0);
-                iv.setImageBitmap(bm);
-                iv.setBackground(null);
-            });
-        }, "md-image").start();
+        TextView hint = new TextView(ctx);
+        hint.setText("图片没加载出来 · 点一下重试");
+        hint.setTextSize(TypedValue.COMPLEX_UNIT_SP, 11.5f);
+        hint.setTextColor(color(ctx, R.color.ink_faint));
+        hint.setGravity(Gravity.CENTER);
+        LinearLayout.LayoutParams hlp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        hlp.topMargin = dp(ctx, 6);
+        box.addView(hint, hlp);
+        hint.setVisibility(android.view.View.GONE);
+
+        Runnable load = () -> {
+            hint.setVisibility(android.view.View.GONE);
+            new Thread(() -> {
+                Bitmap bm = fetch(ctx, url, dp(ctx, 1200));
+                U.ui(() -> {
+                    if (bm != null) {
+                        iv.setMinimumHeight(0);
+                        iv.setImageBitmap(bm);
+                        iv.setBackground(null);
+                    } else {
+                        hint.setVisibility(android.view.View.VISIBLE);
+                    }
+                });
+            }, "md-image").start();
+        };
+        hint.setOnClickListener(v -> load.run());
+        iv.setOnClickListener(v -> {
+            if (iv.getDrawable() == null) load.run();
+            else showImage(ctx, url);
+        });
+        load.run();
     }
 
     private static final String[] IMG_EXT =
@@ -835,29 +859,58 @@ public final class Md {
                     .header("User-Agent", "Yunshangyi-BlogAdmin")
                     .header("Accept", "image/*,*/*;q=0.8")
                     .build();
-            for (int attempt = 0; attempt < 2; attempt++) {
-                try (Response r = http.newCall(req).execute()) {
-                    if (!r.isSuccessful() || r.body() == null) continue;
-                    byte[] data = r.body().bytes();
-                    if (data.length == 0) continue;
-                    Bitmap bm = decodeBytes(data, maxWidth);
-                    if (bm == null) continue;
-                    try {
-                        File dir = cache.getParentFile();
-                        if (dir != null && !dir.exists()) dir.mkdirs();
-                        try (java.io.FileOutputStream out = new java.io.FileOutputStream(cache)) {
-                            out.write(data);
+            // 站点在 GitHub Pages 上，偶尔会 503 或超时；同站图片再走 jsDelivr / raw 两个镜像兜底
+            for (String target : mirrors(url)) {
+                Request attemptReq = target.equals(url) ? req
+                        : req.newBuilder().url(target).build();
+                for (int attempt = 0; attempt < 2; attempt++) {
+                    try (Response r = http.newCall(attemptReq).execute()) {
+                        if (!r.isSuccessful() || r.body() == null) break;
+                        byte[] data = r.body().bytes();
+                        if (data.length == 0) break;
+                        Bitmap bm = decodeBytes(data, maxWidth);
+                        if (bm == null) break;
+                        try {
+                            File dir = cache.getParentFile();
+                            if (dir != null && !dir.exists()) dir.mkdirs();
+                            try (java.io.FileOutputStream out = new java.io.FileOutputStream(cache)) {
+                                out.write(data);
+                            }
+                        } catch (Exception ignored) {
                         }
+                        return bm;
                     } catch (Exception ignored) {
+                        // 换一次再来
                     }
-                    return bm;
-                } catch (Exception ignored) {
                 }
             }
             return null;
         } catch (Exception e) {
             return null;
         }
+    }
+
+    /**
+     * 同一张图的可选地址：原站优先，然后 GitHub 仓库镜像（site/images 对应 repo 的 source/images）。
+     * 只对 zxcv10336.github.io 这类「用户主页仓库」做映射，别的站点原样返回。
+     */
+    private static java.util.List<String> mirrors(String url) {
+        java.util.List<String> out = new java.util.ArrayList<>();
+        out.add(url);
+        try {
+            java.net.URL u = new java.net.URL(url);
+            String host = u.getHost() == null ? "" : u.getHost();
+            String path = u.getPath() == null ? "" : u.getPath();
+            if (host.endsWith(".github.io") && path.startsWith("/images/")) {
+                String user = host.substring(0, host.length() - ".github.io".length());
+                String repo = host;
+                String rel = "source" + path;
+                out.add("https://cdn.jsdelivr.net/gh/" + user + "/" + repo + "@main/" + rel);
+                out.add("https://raw.githubusercontent.com/" + user + "/" + repo + "/main/" + rel);
+            }
+        } catch (Exception ignored) {
+        }
+        return out;
     }
 
     private static File imgCache(Context ctx, String url) {

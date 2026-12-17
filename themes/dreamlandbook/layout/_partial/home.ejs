@@ -39,7 +39,7 @@
                    font-size: <%= theme.title_font.enable ? theme.title_font.font_size : '' %>;">
             <%= (theme.site && theme.site.title) || config.title %>
         </h1>
-        <p class="home-hero-tagline">五个书架，一堆能用的东西</p>
+        <p class="home-hero-tagline">一个山西人的书房，都是自己用过一遍的</p>
         <div class="home-hero-stats">
             <span><b><%= postCount %></b> 篇文章</span>
             <span class="home-dot"></span>
@@ -99,7 +99,7 @@
                     <p class="side-brand-name">升卿</p>
                     <p class="side-brand-sub"><%= config.author %></p>
                 </div>
-                <p class="side-brand-bio">五个书架：古琴、法资、考公、软件、壁纸。都是自己用过一遍才放进来的。</p>
+                <p class="side-brand-bio">软件与博客、古琴、法考、考公、研究生、财经、热点与新闻观察，再加上书法、国画、篆刻、剪纸、泥塑、刺绣、陶艺这些手上功夫。每样都是自己走过一遍才写。</p>
                 <div class="side-brand-links">
                     <% (intro.socials || []).forEach(function (s) { if (!s.url) return; %>
                         <a href="<%- s.url %>" title="<%= s.name %>"
