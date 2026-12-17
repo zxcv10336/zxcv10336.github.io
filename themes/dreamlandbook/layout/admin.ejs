@@ -125,6 +125,20 @@
       </div>
     </div>
 
+    <div class="adm-subs adm-block" id="adm-subs" hidden>
+      <div class="adm-block-head">
+        <h2 class="adm-title-sm"><i class="ri-inbox-archive-line"></i><span id="subs-title">投稿审核</span></h2>
+        <span class="adm-mini" id="subs-count">文章和说说都从这里过</span>
+      </div>
+      <div class="subs-tabs">
+        <button type="button" class="sqc-ghost is-on" id="subs-tab-pending">待审 <b id="subs-n-pending"></b></button>
+        <button type="button" class="sqc-ghost" id="subs-tab-all">全部</button>
+        <button type="button" class="sqc-ghost" id="subs-reload">刷新</button>
+      </div>
+      <p class="adm-status" id="subs-status">正在读取投稿…</p>
+      <div class="subs-list" id="subs-list"></div>
+    </div>
+
     <div class="adm-panel adm-block" id="adm-panel" hidden>
       <div class="adm-block-head">
         <h2 class="adm-title-sm"><i class="ri-chat-check-line"></i>评论管理</h2>
@@ -1085,6 +1099,9 @@
       el('adm-logout').hidden = false;
       profile.hidden = false;
       panel.hidden = !isAdmin();
+      subsBox.hidden = false;
+      el('subs-title').textContent = isAdmin() ? '投稿审核' : '我的投稿';
+      subsLoad();
       el('adm-title').textContent = isAdmin() ? '后台' : '个人中心';
       syncNavLabel();
       paintProfile();
@@ -1102,6 +1119,7 @@
       el('adm-logout').hidden = true;
       profile.hidden = true;
       panel.hidden = true;
+      subsBox.hidden = true;
       msgBox.hidden = true;
       dmBox.hidden = true;
       dmPeer = null;
@@ -1491,6 +1509,193 @@
 
   filterEl.addEventListener('input', render);  filterEl.addEventListener('input', render);
   el('adm-reload').addEventListener('click', loadAll);
+
+  /* ---------------- 投稿审核 ---------------- */
+  var subsBox = el('adm-subs'), subsList = el('subs-list'), subsStatus = el('subs-status'), subsCount = el('subs-count');
+  var subsRows = [], subsFilter = 'pending';
+
+  function subTime(ms) {
+    if (!ms) return '';
+    var d = new Date(ms);
+    function p(n) { return n < 10 ? '0' + n : '' + n; }
+    return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()) + ' ' + p(d.getHours()) + ':' + p(d.getMinutes());
+  }
+  function subKind(r) {
+    if (r.kind === 'moment') return '说说';
+    var t = (r.title || '').trim(), c = (r.content || '').trim();
+    if (!t && !c && (r.text || '').trim()) return '说说';
+    return '文章';
+  }
+  function subBody(r) { return (r.text || '').trim() || (r.content || '').trim(); }
+  function subStateName(st) {
+    return st === 'published' ? '已上线' : st === 'rejected' ? '已退回' : st === 'withdrawn' ? '已撤回' : '待审核';
+  }
+  function subEl(tag, cls, txt) {
+    var n = document.createElement(tag);
+    if (cls) n.className = cls;
+    if (txt != null) n.textContent = txt;
+    return n;
+  }
+
+  function subsLoad() {
+    if (!token) return;
+    subsStatus.textContent = '正在读取投稿…';
+    post({ action: 'submitlist', token: token }).then(function (res) {
+      if (!res || !res.ok) {
+        subsStatus.textContent = res && res.error === 'session_expired' ? '登录已过期，请重新登录' : '读取失败，点刷新重试';
+        return;
+      }
+      subsRows = (res.data || []).slice();
+      var pending = subsRows.filter(function (r) { return (r.status || 'pending') === 'pending'; }).length;
+      document.getElementById('subs-n-pending').textContent = pending ? '· ' + pending : '';
+      subsCount.textContent = pending ? ('共 ' + subsRows.length + ' 篇 · 待审 ' + pending) : ('共 ' + subsRows.length + ' 篇 · 都审完了');
+      subsStatus.textContent = subsRows.length ? '' : '还没有人投稿';
+      subsRender();
+    }).catch(function () { subsStatus.textContent = '网络不太好，点刷新重试'; });
+  }
+
+  function subsRender() {
+    subsList.innerHTML = '';
+    var rows = subsRows.filter(function (r) {
+      return subsFilter === 'all' ? true : (r.status || 'pending') === 'pending';
+    });
+    if (!rows.length) {
+      subsList.appendChild(subEl('p', 'subs-empty', subsFilter === 'all' ? '还没有投稿' : '没有待审的稿子，清静'));
+      return;
+    }
+    rows.forEach(function (r) {
+      var kind = subKind(r);
+      var st = r.status || 'pending';
+      var card = subEl('div', 'subs-card' + (st === 'pending' ? '' : ' is-done'));
+
+      var head = subEl('div', 'subs-head');
+      head.appendChild(subEl('span', 'subs-kind', kind));
+      head.appendChild(subEl('span', 'subs-who', (r.name || '读者') + ' · ' + subTime(r.createdAt)));
+      head.appendChild(subEl('span', 'subs-badge is-' + st, subStateName(st)));
+      card.appendChild(head);
+
+      var titleTxt = kind === '说说' ? ((r.text || '').slice(0, 40) || '（纯图片说说）') : ((r.title || '').trim() || '（无标题）');
+      card.appendChild(subEl('div', 'subs-title', titleTxt));
+
+      var bodyText = subBody(r);
+      card.appendChild(subEl('p', 'subs-peek', bodyText ? bodyText.slice(0, 70) : '（没有正文）'));
+
+      var detail = subEl('div', 'subs-detail');
+      detail.hidden = true;
+      if (kind === '文章') {
+        card.appendChild(subEl('div', 'subs-meta', '字数 ' + (r.content || '').length + (r.intro ? ' · 摘要：' + r.intro : '')));
+      }
+      var body = subEl('div', 'subs-body');
+      body.textContent = bodyText || '（没有正文）';
+      detail.appendChild(body);
+      if (r.images && r.images.length) {
+        var imgs = subEl('div', 'subs-imgs');
+        r.images.forEach(function (u) {
+          var im = new Image();
+          im.src = u;
+          im.loading = 'lazy';
+          im.alt = '配图';
+          im.addEventListener('click', function () { window.open(u, '_blank'); });
+          imgs.appendChild(im);
+        });
+        detail.appendChild(imgs);
+      }
+      if (st === 'rejected' && r.reason) detail.appendChild(subEl('div', 'subs-reason', '退回理由：' + r.reason));
+      card.appendChild(detail);
+
+      var act = subEl('div', 'subs-act');
+      var openBtn = subEl('button', 'sqc-ghost', '展开全文');
+      openBtn.type = 'button';
+      openBtn.addEventListener('click', function () {
+        detail.hidden = !detail.hidden;
+        openBtn.textContent = detail.hidden ? '展开全文' : '收起';
+      });
+      act.appendChild(openBtn);
+
+      if (st === 'pending' && isAdmin()) {
+        var ok = subEl('button', 'sqc-submit', kind === '说说' ? '通过上线' : '通过');
+        ok.type = 'button';
+        ok.addEventListener('click', function () {
+          if (kind === '说说') {
+            if (!confirm('通过后这条说说明刻出现在动态页，确定？')) return;
+            subsApprove(r, kind, '');
+            return;
+          }
+          var guess = '/' + new Date().getFullYear() + '/' + (new Date().getMonth() + 1) + '/' + (new Date().getDate()) + '/' +
+            ((r.title || 'post').trim().toLowerCase().replace(/[^\w\u4e00-\u9fa5]+/g, '-').replace(/^-+|-+$/g, '') || 'post') + '/';
+          var path = prompt('通过文章需要填它上线后的地址，正文请回 App 里「保存并发布」写进仓库。\n留空就直接通过（不建链接）：', guess);
+          if (path === null) return;
+          subsApprove(r, kind, path.trim());
+        });
+        act.appendChild(ok);
+
+        var no = subEl('button', 'sqc-ghost', '退回');
+        no.type = 'button';
+        no.addEventListener('click', function () {
+          var why = prompt('写句退回理由，作者能看到：', '内容再充实些，改完可以重投');
+          if (why === null) return;
+          subsReview(r, false, why.trim(), '');
+        });
+        act.appendChild(no);
+      }
+
+      if (!isAdmin() && st !== 'published') {
+        var wd = subEl('button', 'sqc-ghost', st === 'pending' ? '撤回' : '撤回改稿');
+        wd.type = 'button';
+        wd.addEventListener('click', function () {
+          if (!confirm('撤回后这条会从待审队列里拿回去，改完可以重新提交。')) return;
+          post({ action: 'submitwithdraw', token: token, id: r.id }).then(function (res) {
+            subsStatus.textContent = res && res.ok ? '已撤回，去 App 里改完再投' : '撤回失败，稍后再试';
+            subsLoad();
+          });
+        });
+        act.appendChild(wd);
+      }
+
+      var del = subEl('button', 'sqc-ghost is-warn', '删除');
+      del.type = 'button';
+      del.addEventListener('click', function () {
+        if (!confirm('删掉这条投稿？删了就找不回来了。')) return;
+        post({ action: 'submitdelete', token: token, id: r.id }).then(function (res) {
+          if (res && res.ok) { subsStatus.textContent = '已删除'; subsLoad(); }
+          else subsStatus.textContent = '删除失败，稍后再试';
+        });
+      });
+      act.appendChild(del);
+      card.appendChild(act);
+      subsList.appendChild(card);
+    });
+  }
+
+  function subsApprove(r, kind, path) {
+    subsReview(r, true, '', path);
+  }
+
+  function subsReview(r, approve, reason, path) {
+    subsStatus.textContent = approve ? '正在通过…' : '正在退回…';
+    post({ action: 'submitreview', token: token, id: r.id, approve: approve, reason: reason, path: path }).then(function (res) {
+      if (res && res.ok) {
+        subsStatus.textContent = approve ? '已通过上线' : '已退回，作者可以改完重投';
+        subsLoad();
+      } else {
+        subsStatus.textContent = '操作失败：' + ((res && res.error) || '未知错误');
+      }
+    }).catch(function () { subsStatus.textContent = '网络不太好，点刷新重试'; });
+  }
+
+  el('subs-reload').addEventListener('click', subsLoad);
+  el('subs-tab-pending').addEventListener('click', function () {
+    subsFilter = 'pending';
+    this.classList.add('is-on');
+    el('subs-tab-all').classList.remove('is-on');
+    subsRender();
+  });
+  el('subs-tab-all').addEventListener('click', function () {
+    subsFilter = 'all';
+    this.classList.add('is-on');
+    el('subs-tab-pending').classList.remove('is-on');
+    subsRender();
+  });
 
   function boot() {
     if (!token) { paint(); return; }
