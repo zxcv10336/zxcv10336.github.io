@@ -50,6 +50,13 @@ public class SectionActivity extends BaseActivity {
         section = getIntent().getStringExtra(EXTRA);
         if (section == null) section = BLOG;
 
+        // 后台三档：博主看全部，编辑只看评论/投稿/读者账号，读者没有这一页
+        if ((SITE.equals(section) || BLOG.equals(section)) && !Account.canModerate()) {
+            android.widget.Toast.makeText(this, "没有后台权限", android.widget.Toast.LENGTH_SHORT).show();
+            finish();
+            return;
+        }
+
         MaterialToolbar toolbar = findViewById(R.id.toolbar);
         padTop(toolbar);
         padBottom(findViewById(R.id.section_scroll));
@@ -66,7 +73,7 @@ public class SectionActivity extends BaseActivity {
     }
 
     private static String titleOf(String s) {
-        if (SITE.equals(s)) return "站点设置";
+        if (SITE.equals(s)) return Account.isAdmin() ? "站点设置" : "站点管理";
         if (APP.equals(s)) return "软件设置";
         return "博客管理";
     }
@@ -74,8 +81,8 @@ public class SectionActivity extends BaseActivity {
     private void paint() {
         if (box == null) return;
         box.removeAllViews();
-        // 站点设置最上面给一张卡：里面画的是「当前在用的那套后端」自己的仪表盘
-        if (SITE.equals(section)) addServiceCards();
+        // 仪表盘只给博主：后端地址、额度、预计可用时间都属于站点本身
+        if (SITE.equals(section) && Account.canManageSite()) addServiceCards();
         LinearLayout card = new LinearLayout(this);
         card.setOrientation(LinearLayout.VERTICAL);
         card.setBackgroundResource(R.drawable.bg_glass_sheet);
@@ -83,20 +90,24 @@ public class SectionActivity extends BaseActivity {
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
         if (SITE.equals(section)) {
-            // 原来分在「博客管理」里的几项，直接并进站点设置，少一次跳转
-            // 仪表盘放最上面：一眼看到有几套后端活着、正在用哪套
-            addRow(card, "后端与仪表盘", "CloudBase / Supabase / Worker + 计数，哪套停了一键换", v ->
-                    startActivity(new Intent(this, BackendsActivity.class)), true);
-            addRow(card, "评论管理", "", v ->
+            boolean boss = Account.canManageSite();
+            // 博主：站点本身的一切；编辑：只有内容侧的三件事，后端/友链/部署不出现
+            if (boss) {
+                addRow(card, "后端与仪表盘", "CloudBase / Supabase / Worker + 计数，哪套停了一键换", v ->
+                        startActivity(new Intent(this, BackendsActivity.class)), true);
+            }
+            addRow(card, "评论管理", boss ? "" : "删评论、置顶、拉黑与禁言", v ->
                     startActivity(new Intent(this, CommentsAdminActivity.class)), true);
-            addRow(card, "投稿审核", "", v ->
+            addRow(card, "投稿审核", boss ? "" : "读稿、通过或退回", v ->
                     startActivity(new Intent(this, SubmissionsActivity.class)), true);
-            addRow(card, "注册用户", "", v ->
+            addRow(card, "注册用户", boss ? "" : "拉黑、禁言，改不了等级", v ->
                     startActivity(new Intent(this, UsersActivity.class)), true);
-            addRow(card, "友链", "", v ->
-                    startActivity(new Intent(this, FriendsActivity.class)), true);
-            addRow(card, "部署与登录", "", v ->
-                    startActivity(new Intent(this, DeployActivity.class)), true);
+            if (boss) {
+                addRow(card, "友链", "", v ->
+                        startActivity(new Intent(this, FriendsActivity.class)), true);
+                addRow(card, "部署与登录", "", v ->
+                        startActivity(new Intent(this, DeployActivity.class)), true);
+            }
             addRow(card, "网络诊断", "", v -> NetDiag.run(this, report ->
                     new com.google.android.material.dialog.MaterialAlertDialogBuilder(this)
                             .setTitle("网络诊断")

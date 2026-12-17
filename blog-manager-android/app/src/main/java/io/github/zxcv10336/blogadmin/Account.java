@@ -74,6 +74,9 @@ public final class Account {
     /** 博主与编辑共有的后台动作。 */
     public static boolean canModerate() { return isAdmin() || isEditor(); }
 
+    /** 只有博主能碰站点本身：后端地址、仪表盘、部署、友链、主题、账号等级。 */
+    public static boolean canManageSite() { return isAdmin(); }
+
     public static String role() { init(App.ctx()); return role; }
 
     public static String roleLabel() {

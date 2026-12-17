@@ -31,6 +31,13 @@ public class BackendsActivity extends BaseActivity {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_backends);
 
+        // 后端地址和额度是站点命门，只有博主能进
+        if (!Account.canManageSite()) {
+            android.widget.Toast.makeText(this, "只有博主能改后端", android.widget.Toast.LENGTH_SHORT).show();
+            finish();
+            return;
+        }
+
         MaterialToolbar toolbar = findViewById(R.id.toolbar);
         padTop(toolbar);
         padBottom(findViewById(R.id.scroll));

@@ -29,6 +29,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 
+import io.github.zxcv10336.blogadmin.Account;
 import io.github.zxcv10336.blogadmin.Api;
 import io.github.zxcv10336.blogadmin.Comments;
 import io.github.zxcv10336.blogadmin.EditActivity;
@@ -417,22 +418,27 @@ public class PostsFragment extends Fragment implements MainActivity.Refreshable 
     }
 
     private void showActions(Post post) {
-        String[] items = {"修改文章", "在浏览器打开", "复制链接", "删除文章"};
+        // 读者摸到长按也只给看和分享；修改、删除是博主与编辑（且不在读者视角）才有的
+        boolean manage = Account.canModerate() && !Prefs.get(requireContext()).readerMode();
+        String[] items = manage
+                ? new String[]{"修改文章", "在浏览器打开", "复制链接", "删除文章"}
+                : new String[]{"在浏览器打开", "复制链接"};
         new MaterialAlertDialogBuilder(requireContext())
                 .setTitle(post.title)
                 .setItems(items, (d, which) -> {
-                    if (which == 0) {
+                    String pick = items[which];
+                    if ("修改文章".equals(pick)) {
                         if (getActivity() instanceof MainActivity) {
                             ((MainActivity) getActivity()).editPost(post);
                         }
-                    } else if (which == 1) {
+                    } else if ("在浏览器打开".equals(pick)) {
                         startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(post.webUrl())));
-                    } else if (which == 2) {
+                    } else if ("复制链接".equals(pick)) {
                         android.content.ClipboardManager cm = (android.content.ClipboardManager)
                                 requireContext().getSystemService(android.content.Context.CLIPBOARD_SERVICE);
                         cm.setPrimaryClip(android.content.ClipData.newPlainText("url", post.webUrl()));
                         U.toast(getContext(), "链接已复制");
-                    } else {
+                    } else if ("删除文章".equals(pick)) {
                         confirmDelete(post);
                     }
                 }).show();

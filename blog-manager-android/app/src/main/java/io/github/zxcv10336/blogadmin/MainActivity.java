@@ -309,7 +309,7 @@ public class MainActivity extends BaseActivity {
         refreshRoleUi();
         refreshDmBadge();
         BgPoll.schedule(this);
-        if (!Prefs.get(this).configured() && !prompted) {
+        if (!Prefs.get(this).configured() && !prompted && Account.canManageSite()) {
             prompted = true;
             Intent i = new Intent(this, io.github.zxcv10336.blogadmin.ui.SectionActivity.class);
             i.putExtra(io.github.zxcv10336.blogadmin.ui.SectionActivity.EXTRA,

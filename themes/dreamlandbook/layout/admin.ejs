@@ -1229,10 +1229,18 @@
       }
       loadPrivacy();
       panel.hidden = !isStaff();
-      subsBox.hidden = false;
-      el('subs-title').textContent = isAdmin() ? '投稿审核' : '我的投稿';
+      subsBox.hidden = !isStaff();
+      el('subs-title').textContent = isStaff() ? '投稿审核' : '我的投稿';
       subsLoad();
       el('adm-title').textContent = isAdmin() ? '后台' : (isEditor() ? '编辑后台' : '个人中心');
+      // 站点本身的开关（后端切换、友链、等级、删号）只属于博主，编辑看不到
+      var beSel = el('adm-backend'), beHint = el('adm-be-hint');
+      if (beSel) beSel.hidden = !isAdmin();
+      if (beHint) beHint.hidden = !isAdmin();
+      var sub = el('adm-sub');
+      if (sub) sub.textContent = isAdmin()
+        ? '评论、说说、审稿、账号与站点数据，都收在这一页。'
+        : (isEditor() ? '编辑权限：审稿、删文章和说说、评论管理、拉黑与禁言。' : '你的资料、隐私与投稿。');
       syncNavLabel();
       paintProfile();
       loadMsgs();
@@ -1799,7 +1807,7 @@
       });
       act.appendChild(openBtn);
 
-      if (st === 'pending' && isAdmin()) {
+      if (st === 'pending' && isStaff()) {
         var ok = subEl('button', 'sqc-submit', kind === '说说' ? '通过上线' : '通过');
         ok.type = 'button';
         ok.addEventListener('click', function () {
@@ -1826,7 +1834,7 @@
         act.appendChild(no);
       }
 
-      if (!isAdmin() && st !== 'published') {
+      if (!isStaff() && st !== 'published') {
         var wd = subEl('button', 'sqc-ghost', st === 'pending' ? '撤回' : '撤回改稿');
         wd.type = 'button';
         wd.addEventListener('click', function () {

@@ -180,12 +180,9 @@ public class MeFragment extends Fragment {
         if (editor && !reader) {
             // 编辑只开放审稿、评论管理（含拉黑禁言）与写文章，账号库和站点设置不给
             addSection("编辑后台");
-            addRow("待审稿件", "读稿、通过或退回", v ->
-                    startActivity(new Intent(requireContext(), SubmissionsActivity.class)), true);
-            addRow("评论管理", "删评论、置顶、拉黑与禁言", v ->
-                    startActivity(new Intent(requireContext(), CommentsAdminActivity.class)), true);
-            addRow("读者账号", "拉黑、禁言，改不了等级", v ->
-                    startActivity(new Intent(requireContext(), UsersActivity.class)), false);
+            // 编辑的站点管理里只有内容侧三件事，后端/友链/部署由 SectionActivity 按角色裁掉
+            addRow("站点管理", "评论、投稿审核、读者账号（按权限开放）", v ->
+                    openSection(SectionActivity.SITE), true);
             addSection("我的");
             addRow("我的主页", "自己发的说说都在这里，可以删", v -> openMyPage(), true);
             addRow("隐私设置", "主页的点赞、收藏、评论、转发给谁看", v ->
