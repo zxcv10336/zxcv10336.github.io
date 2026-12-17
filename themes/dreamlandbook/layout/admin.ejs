@@ -14,6 +14,7 @@
         <button type="button" class="sqc-ghost" id="adm-login">登录</button>
         <button type="button" class="sqc-ghost sqc-ghost-strong" id="adm-register">注册</button>
         <button type="button" class="sqc-ghost" id="adm-pass" hidden>改密码</button>
+        <a class="sqc-ghost" id="adm-mypage" href="/moments/" hidden>我的主页</a>
         <button type="button" class="sqc-ghost" id="adm-logout" hidden>退出</button>
       </div>
     </div>
@@ -64,6 +65,32 @@
           </div>
         </div>
       </div>
+    </div>
+
+    <div class="adm-privacy adm-block" id="adm-privacy" hidden>
+      <div class="adm-block-head">
+        <h2 class="adm-title-sm"><i class="ri-lock-2-line"></i>隐私设置</h2>
+        <span class="adm-mini">管的是主页那几栏别人看不看，不改变说说本身的可见范围</span>
+      </div>
+      <div class="prv-list">
+        <label class="prv-row">
+          <span class="prv-name">公开我的转发<em>主页「转发」栏对别人可见</em></span>
+          <input type="checkbox" class="prv-switch" id="prv-forwards" data-key="showForwards" checked>
+        </label>
+        <label class="prv-row">
+          <span class="prv-name">公开我的点赞<em>主页「点赞」栏对别人可见</em></span>
+          <input type="checkbox" class="prv-switch" id="prv-likes" data-key="showLikes" checked>
+        </label>
+        <label class="prv-row">
+          <span class="prv-name">公开我的评论<em>主页「评论」栏对别人可见</em></span>
+          <input type="checkbox" class="prv-switch" id="prv-comments" data-key="showComments" checked>
+        </label>
+        <label class="prv-row">
+          <span class="prv-name">公开我的收藏<em>主页「收藏」栏对别人可见</em></span>
+          <input type="checkbox" class="prv-switch" id="prv-favs" data-key="showFavs" checked>
+        </label>
+      </div>
+      <p class="adm-msg" id="prv-msg"></p>
     </div>
 
     <div class="adm-msgs adm-block" id="adm-msgs" hidden>
@@ -1095,6 +1122,39 @@
     }).then(function () { btn.disabled = false; });
   });
 
+  var privacyBound = false;
+  function loadPrivacy() {
+    if (!token) return;
+    if (!privacyBound) {
+      privacyBound = true;
+      Array.prototype.forEach.call(document.querySelectorAll('.prv-switch'), function (box) {
+        box.addEventListener('change', function () {
+          if (!token) return;
+          var key = box.getAttribute('data-key');
+          var set = {};
+          set[key] = box.checked;
+          var msg = el('prv-msg');
+          if (msg) msg.textContent = '保存中…';
+          post({ action: 'privacy', token: token, set: set }).then(function (res) {
+            if (msg) msg.textContent = res && res.ok ? '已保存。' : '保存失败，请重试。';
+            if (res && res.ok) applyPrivacy(res.data);
+          }).catch(function () { if (msg) msg.textContent = '网络不太好，稍后再试。'; });
+        });
+      });
+    }
+    post({ action: 'privacy', token: token }).then(function (res) {
+      if (res && res.ok && res.data) applyPrivacy(res.data);
+    }).catch(function () {});
+  }
+
+  function applyPrivacy(d) {
+    if (!d) return;
+    Array.prototype.forEach.call(document.querySelectorAll('.prv-switch'), function (box) {
+      var key = box.getAttribute('data-key');
+      if (d[key] !== undefined) box.checked = !!d[key];
+    });
+  }
+
   function paint() {
     if (user) {
       try { if (user.role) localStorage.setItem('sqc_role', user.role); } catch (e) {}
@@ -1106,6 +1166,15 @@
       el('adm-pass').hidden = false;
       el('adm-logout').hidden = false;
       profile.hidden = false;
+      var prv = el('adm-privacy');
+      if (prv) prv.hidden = false;
+      var mypage = el('adm-mypage');
+      if (mypage) {
+        mypage.hidden = false;
+        mypage.href = '/user/?uid=' + encodeURIComponent(user.uid || '') +
+          '&name=' + encodeURIComponent(user.name || '');
+      }
+      loadPrivacy();
       panel.hidden = !isAdmin();
       subsBox.hidden = false;
       el('subs-title').textContent = isAdmin() ? '投稿审核' : '我的投稿';
@@ -1126,6 +1195,10 @@
       el('adm-pass').hidden = true;
       el('adm-logout').hidden = true;
       profile.hidden = true;
+      var prvOut = el('adm-privacy');
+      if (prvOut) prvOut.hidden = true;
+      var myOut = el('adm-mypage');
+      if (myOut) myOut.hidden = true;
       panel.hidden = true;
       subsBox.hidden = true;
       msgBox.hidden = true;
@@ -1584,6 +1657,9 @@
       var head = subEl('div', 'subs-head');
       head.appendChild(subEl('span', 'subs-kind', kind));
       head.appendChild(subEl('span', 'subs-who', (r.name || '读者') + ' · ' + subTime(r.createdAt)));
+      if (kind === '说说' && r.vis && r.vis !== 'public') {
+        head.appendChild(subEl('span', 'subs-scope', r.vis === 'friends' ? '仅好友' : '仅自己'));
+      }
       head.appendChild(subEl('span', 'subs-badge is-' + st, subStateName(st)));
       card.appendChild(head);
 
