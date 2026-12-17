@@ -39,13 +39,22 @@
     var d = new Date(ts)
     return d.getFullYear() + '-' + ('0' + (d.getMonth() + 1)).slice(-2) + '-' + ('0' + d.getDate()).slice(-2)
   }
-  function avatar(name, url, size) {
+  function avatar(name, url, size, role) {
     var cls = 'sqc-mom-av' + (size ? ' sqc-mom-av-lg' : '')
+    var inner
     if (url && /^(https?:\/\/|data:image\/)/.test(url)) {
-      return '<img class="' + cls + ' sqc-mom-av-img" src="' + esc(url) + '" alt="">'
+      inner = '<img class="' + cls + ' sqc-mom-av-img" src="' + esc(url) + '" alt="">'
+    } else {
+      var ch = (name || '读').trim().slice(0, 1) || '读'
+      inner = '<span class="' + cls + '">' + esc(ch) + '</span>'
     }
-    var ch = (name || '读').trim().slice(0, 1) || '读'
-    return '<span class="' + cls + '">' + esc(ch) + '</span>'
+    // 博主金★、编辑紫★：和 App 端同一套角标
+    var badge = role === 'admin' ? ' is-admin' : (role === 'editor' ? ' is-editor' : '')
+    if (!badge) return inner
+    return '<span class="sqc-av-wrap' + badge + '">' + inner + '</span>'
+  }
+  function canManage() {
+    return !!(state.user && (state.user.role === 'admin' || state.user.role === 'editor'))
   }
   function userLink(uid, name) {
     if (!uid) return '/moments/'
@@ -94,7 +103,7 @@
     return '<article class="sqc-mom-card" data-id="' + esc(m.id) + '" data-mid="' + esc(m.mid || m.id) + '">' +
       '<header class="sqc-mom-head">' +
         '<a class="sqc-mom-who" href="' + userLink(m.uid, m.name) + '">' +
-          avatar(m.name, m.avatar) +
+          avatar(m.name, m.avatar, 0, m.role) +
           '<span class="sqc-mom-name">' + esc(m.name || '读者') + '</span>' +
         '</a>' +
         (vis ? '<span class="sqc-mom-vis">' + esc(vis) + '</span>' : '') +
@@ -153,7 +162,7 @@
         if (!items.length) { list.innerHTML = '<p class="sqc-empty-desc">还没有评论，说第一句。</p>'; return }
         list.innerHTML = items.map(function (c) {
           var mine = state.user && c.uid && state.user.uid === c.uid
-          var canDel = state.user && (state.user.role === 'admin' || mine)
+          var canDel = state.user && (canManage() || mine)
           return '<div class="sqc-cmt" data-cid="' + esc(c.id) + '">' +
             '<div class="sqc-cmt-head"><b>' + esc(c.name || '读者') + '</b>' +
             '<span>' + esc(when(c.createdAt)) + '</span>' +
@@ -235,10 +244,10 @@
       state.busy = false
       var d = (res && res.data) || { items: [], total: 0, hasMore: false }
       state.total = d.total || 0
-      var isAdmin = !!(state.user && state.user.role === 'admin')
+      var manage = canManage()
       var html = (d.items || []).map(function (m) {
-        // 动态流里只有博主能给删除按钮；读者自己的说说回个人主页去删
-        return card(m, isAdmin)
+        // 动态流里只有博主与编辑能给删除按钮；读者自己的说说回个人主页去删
+        return card(m, manage)
       }).join('')
       if (!more) list.innerHTML = ''
       if (!html && !more) {
@@ -503,6 +512,12 @@
       var d = res.data
       var u = d.user
       var upAv = el('up-av')
+      var upWrap = upAv.parentNode
+      if (upWrap && upWrap.classList) {
+        upWrap.classList.remove('is-admin', 'is-editor')
+        if (u.role === 'admin') upWrap.classList.add('is-admin')
+        else if (u.role === 'editor') upWrap.classList.add('is-editor')
+      }
       if (u.avatar && /^(https?:\/\/|data:image\/)/.test(u.avatar)) {
         upAv.outerHTML = '<img class="sqc-up-av sqc-up-av-img" id="up-av" src="' + esc(u.avatar) + '" alt="">'
       } else {
@@ -513,6 +528,7 @@
       var days = u.createdAt ? Math.max(1, Math.floor((Date.now() - u.createdAt) / 86400000) + 1) : 0
       var bits = []
       if (u.role === 'admin') bits.push('博主')
+      else if (u.role === 'editor') bits.push('编辑')
       if (days) bits.push('加入第 ' + days + ' 天')
       if (u.createdAt) bits.push(day(u.createdAt) + ' 注册')
       bits.push('文章 ' + d.posts.length + ' 篇')
@@ -558,7 +574,7 @@
       ]
       var isAdmin = !!(state.user && state.user.role === 'admin')
       var isSelf = !!(state.user && u.uid && state.user.uid === u.uid)
-      var canDel = isAdmin || isSelf
+      var canDel = canManage() || isSelf
 
       tabs.forEach(function (t) {
         var btn = el(t.el)

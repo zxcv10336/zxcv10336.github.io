@@ -1351,6 +1351,10 @@ html.dark .sqc-viewtag { color: #d7a765; border-color: rgba(215,167,101,.45); }
 .sqc-ghost-danger { color: #9e3b2e; border-color: rgba(158,59,46,.45); }
 .sqc-ghost-danger:hover { background: rgba(158,59,46,.1); }
 .adm-pill-danger { border-color: rgba(158,59,46,.7); color: #9e3b2e; }
+.adm-pill-role { border-color: rgba(124,77,255,.75); color: #6a3cd8; }
+html.dark .adm-pill-role { color: #b49bff; border-color: rgba(180,155,255,.6); }
+.adm-pill-warn { border-color: rgba(212,160,23,.8); color: #9a7410; }
+html.dark .adm-pill-warn { color: #e6c266; border-color: rgba(230,194,102,.55); }
 html.dark .sqc-ghost-danger { color: #e08a7c; border-color: rgba(224,138,124,.45); }
 html.dark .adm-pill-danger { color: #e08a7c; border-color: rgba(224,138,124,.6); }
 
@@ -2160,3 +2164,16 @@ html.dark body.has-friends-tint::before {
   font-size: .68rem;
   line-height: 1.6;
 }
+
+/* 级职角标：博主金★、编辑紫★，位置钉在头像右下角 */
+.sqc-av-wrap, .sqc-up-avwrap { position: relative; display: inline-block; line-height: 0; }
+.sqc-av-wrap::after, .sqc-up-avwrap::after {
+  position: absolute; right: -2px; bottom: -2px; width: .92rem; height: .92rem;
+  display: grid; place-items: center; border-radius: 999px;
+  font-size: .56rem; line-height: 1; color: #fff;
+  background: #D4A017; box-shadow: 0 0 0 2px rgba(255, 255, 255, .9);
+}
+.sqc-av-wrap.is-admin::after, .sqc-up-avwrap.is-admin::after { content: "★"; }
+.sqc-up-avwrap::after { width: 1.2rem; height: 1.2rem; font-size: .72rem; }
+.sqc-av-wrap.is-editor::after, .sqc-up-avwrap.is-editor::after { content: "★"; background: #7C4DFF; }
+.sqc-mom-av-lg + .sqc-av-badge { display: none; }

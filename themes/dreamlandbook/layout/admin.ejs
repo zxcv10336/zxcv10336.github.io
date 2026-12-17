@@ -311,6 +311,8 @@
     }).then(function (r) { return r.json(); });
   }
   function isAdmin() { return !!(user && user.role === 'admin'); }
+  function isEditor() { return !!(user && user.role === 'editor'); }
+  function isStaff() { return isAdmin() || isEditor(); }
 
   /** 管理动作统一入口：失败要显性提示，成功后刷新。之前失败是静默的，看着像按钮没反应。 */
   function adminAct(payload, doing) {
@@ -1160,7 +1162,8 @@
       try { if (user.role) localStorage.setItem('sqc_role', user.role); } catch (e) {}
       whoText.textContent = user.name ? ('已登录 · ' + user.name) : '已登录';
       try { localStorage.setItem(USER_KEY, JSON.stringify(user)); } catch (e) {}
-      rolePill.hidden = !isAdmin();
+      rolePill.hidden = !isStaff();
+      if (isStaff()) rolePill.textContent = isAdmin() ? '博主' : '编辑';
       el('adm-login').hidden = true;
       el('adm-register').hidden = true;
       el('adm-pass').hidden = false;
@@ -1175,18 +1178,20 @@
           '&name=' + encodeURIComponent(user.name || '');
       }
       loadPrivacy();
-      panel.hidden = !isAdmin();
+      panel.hidden = !isStaff();
       subsBox.hidden = false;
       el('subs-title').textContent = isAdmin() ? '投稿审核' : '我的投稿';
       subsLoad();
-      el('adm-title').textContent = isAdmin() ? '后台' : '个人中心';
+      el('adm-title').textContent = isAdmin() ? '后台' : (isEditor() ? '编辑后台' : '个人中心');
       syncNavLabel();
       paintProfile();
       loadMsgs();
       loadDm();
       loadDmPeers();
       setTimeout(openFromHash, 260);
-      if (isAdmin()) loadAll();
+      var friendsBlock = el('adm-friends-block');
+      if (friendsBlock) friendsBlock.hidden = !isAdmin();
+      if (isStaff()) loadAll();
     } else {
       whoText.textContent = '未登录';
       rolePill.hidden = true;
@@ -1376,6 +1381,7 @@
         + (anons.length ? ' · 匿名 ' + anons.length + ' 位' : '');
       box.innerHTML = rows.map(function (u) {
         var isAdmin = u.role === 'admin';
+        var self = !!(user && user.uid && user.uid === u.uid);
         var regGeo = [u.regCountry, u.regRegion, u.regCity].filter(Boolean).join(' · ');
         var lastGeo = [u.lastCountry, u.lastRegion, u.lastCity].filter(Boolean).join(' · ');
         var regLine = '注册 ' + fmt(u.createdAt)
@@ -1389,13 +1395,18 @@
             + (lastGeo ? ' · ' + esc(lastGeo) : '')
             + (u.lastClient ? ' · ' + (u.lastClient === 'android' ? 'App' : '网页') : '')
           : '还没有登录记录';
+        var uIsEditor = u.role === 'editor';
+        var muted = u.mutedUntil && u.mutedUntil > Date.now();
+        var roleTag = isAdmin ? '<span class="adm-pill">博主</span>'
+          : (uIsEditor ? '<span class="adm-pill adm-pill-role">编辑</span>' : '');
         var avStyle = u.avatar ? ' style="background-image:url(\'' + esc(u.avatar) + '\')"' : '';
         var avText = u.avatar ? '' : esc((u.name || '?').slice(0, 1));
         return '<div class="adm-user">' +
           '<div class="adm-user-head">' +
             '<span class="sqc-av adm-user-av"' + avStyle + '>' + avText + '</span>' +
             '<div class="adm-user-main"><b>' + esc(u.name) + '</b>' +
-              (isAdmin ? '<span class="adm-pill">博主</span>' : '') +
+              roleTag +
+              (muted ? '<span class="adm-pill adm-pill-warn">已禁言</span>' : '') +
               (u.blocked ? '<span class="adm-pill adm-pill-danger">已拉黑</span>' : '') +
               '<span class="adm-user-mail">' + esc(u.email) + '</span></div>' +
           '</div>' +
@@ -1404,8 +1415,12 @@
           '<div class="adm-user-meta">评论 ' + (u.comments || 0) + ' 条'
             + (u.uid ? ' · ID …' + esc(String(u.uid).slice(-8)) : '') + '</div>' +
           '<div class="adm-user-tools">' +
-            '<button type="button" class="sqc-ghost" data-uid="' + esc(u.uid) + '" data-email="' + esc(u.email) + '" data-role="' + (isAdmin ? 'admin' : 'user') + '">' +
-              (isAdmin ? '取消博主' : '设为博主') + '</button>' +
+            (!isAdmin || self ? '' : '<button type="button" class="sqc-ghost" data-setrole="user" data-uid="' + esc(u.uid) + '"' + (u.role === 'user' ? ' disabled' : '') + '>读者</button>') +
+            (!isAdmin || self ? '' : '<button type="button" class="sqc-ghost" data-setrole="editor" data-uid="' + esc(u.uid) + '"' + (uIsEditor ? ' disabled' : '') + '>编辑</button>') +
+            (!isAdmin || self ? '' : '<button type="button" class="sqc-ghost" data-uid="' + esc(u.uid) + '" data-email="' + esc(u.email) + '" data-role="' + (isAdmin ? 'admin' : 'user') + '"' + (isAdmin ? ' disabled' : '') + '>' +
+              (isAdmin ? '取消博主' : '设为博主') + '</button>') +
+            (!isAdmin && u.uid ? '<button type="button" class="sqc-ghost' + (muted ? '' : ' sqc-ghost-danger') + '" data-mute="' + (muted ? '0' : '7') + '" data-uid="' + esc(u.uid) + '">' +
+              (muted ? '解除禁言' : '禁言 7 天') + '</button>' : '') +
             (!isAdmin && u.uid ? '<button type="button" class="sqc-ghost" data-dm="' + esc(u.uid) + '" data-dmname="' + esc(u.name) + '">私信</button>' : '') +
             (!isAdmin && u.uid ? '<button type="button" class="sqc-ghost' + (u.blocked ? '' : ' sqc-ghost-danger') + '" data-block="' + (u.blocked ? '0' : '1') + '" data-uid="' + esc(u.uid) + '">' +
               (u.blocked ? '解除拉黑' : '拉黑') + '</button>' : '') +
@@ -1526,6 +1541,39 @@
     if (dmBtn) {
       openDm(dmBtn.getAttribute('data-dm'), dmBtn.getAttribute('data-dmname'));
       dmBox.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      return;
+    }
+    var setr = e.target.closest ? e.target.closest('button[data-setrole]') : null;
+    if (setr) {
+      var sRole = setr.getAttribute('data-setrole');
+      var sUid = setr.getAttribute('data-uid');
+      var sLabel = sRole === 'editor' ? '编辑' : (sRole === 'admin' ? '博主' : '读者');
+      if (!sUid) return;
+      askConfirm('设为' + sLabel + '？',
+        sRole === 'editor' ? '编辑能审稿、删文章和说说、拉黑禁言，但进不了账号库和站点设置。'
+          : (sRole === 'admin' ? '将获得全部后台权限。' : '只能发说说、评论、私信和投稿。'),
+        '设为' + sLabel, function () {
+          setr.disabled = true;
+          adminAct({ action: 'setrole', token: token, uid: sUid, role: sRole }, '正在调整等级')
+            .then(loadUsers)
+            .catch(function () { setr.disabled = false; });
+        });
+      return;
+    }
+    var muteBtn = e.target.closest ? e.target.closest('button[data-mute]') : null;
+    if (muteBtn) {
+      var mUid = muteBtn.getAttribute('data-uid');
+      var days = parseInt(muteBtn.getAttribute('data-mute'), 10) || 0;
+      if (!mUid) return;
+      askConfirm(days ? '禁言 7 天？' : '解除禁言？',
+        days ? '禁言期间不能发说说、评论、私信和投稿，已发布内容不受影响。'
+          : '解除后可以正常发说说、评论、私信和投稿。',
+        days ? '禁言' : '解除', function () {
+          muteBtn.disabled = true;
+          adminAct({ action: 'mute', token: token, uid: mUid, days: days }, '正在处理')
+            .then(loadUsers)
+            .catch(function () { muteBtn.disabled = false; });
+        });
       return;
     }
     var blk = e.target.closest ? e.target.closest('button[data-block]') : null;
