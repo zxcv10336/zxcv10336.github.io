@@ -1244,6 +1244,11 @@ public final class Comments {
      * 所有业务请求都从这里出去。按「当前在用 → 备用」的顺序试，
      * 哪套停服或者连不上就自动换下一套，换成功了就把它记成当前在用的。
      */
+    /** 管理端统计：评论、今日、注册账号、匿名读者、覆盖页面、热门页与城市。 */
+    public static JSONObject adminStats() throws Exception {
+        return call(new JSONObject().put("action", "stats").put("token", authToken()));
+    }
+
     static JSONObject call(JSONObject body) throws Exception {
         java.util.List<Backends.B> list = Backends.candidates(App.ctx());
         if (list.isEmpty()) {

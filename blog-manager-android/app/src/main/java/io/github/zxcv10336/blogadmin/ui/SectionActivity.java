@@ -211,9 +211,24 @@ public class SectionActivity extends BaseActivity {
 
         LinearLayout duties = new LinearLayout(this);
         duties.setOrientation(LinearLayout.VERTICAL);
-        duties.setPadding(0, dp(14), 0, 0);
+        duties.setPadding(0, dp(12), 0, 0);
         card.addView(duties);
-        for (String d : dutiesOf(b)) addKv(duties, d, "");
+
+        // 和腾讯云那张卡一样，给足明细：指标先占位，网络回来再填
+        final LinearLayout statTotal = new LinearLayout(this);
+        statTotal.setOrientation(LinearLayout.VERTICAL);
+        addKv(statTotal, "评论总数", "…");
+        addKv(statTotal, "今日新增", "…");
+        addKv(statTotal, "注册账号", "…");
+        addKv(statTotal, "匿名读者", "…");
+        addKv(statTotal, "覆盖页面", "…");
+        addKv(statTotal, "置顶评论", "…");
+        card.addView(statTotal);
+
+        final LinearLayout statExtra = new LinearLayout(this);
+        statExtra.setOrientation(LinearLayout.VERTICAL);
+        card.addView(statExtra);
+        for (String d : dutiesOf(b)) addKv(statExtra, d, "");
 
         LinearLayout acts = new LinearLayout(this);
         acts.setOrientation(LinearLayout.HORIZONTAL);
@@ -275,6 +290,9 @@ public class SectionActivity extends BaseActivity {
                 pillBg.setColor((tone & 0x00FFFFFF) | 0x22000000);
                 if (b.status == io.github.zxcv10336.blogadmin.Backends.OK) {
                     sub.setText(hostOf(b.url) + " · 响应 " + ms + " ms");
+                    loadStats(b, statTotal, statExtra);
+                } else if (b.status == io.github.zxcv10336.blogadmin.Backends.DOWN) {
+                    loadStats(b, statTotal, statExtra);
                 }
             });
         };
@@ -285,6 +303,113 @@ public class SectionActivity extends BaseActivity {
                 new Intent(this, io.github.zxcv10336.blogadmin.BackendsActivity.class)));
 
         probe.run();
+    }
+
+    /** 拉这套后端自己的数据：能拉的填满，拉不到的把原因写在卡上。 */
+    private void loadStats(io.github.zxcv10336.blogadmin.Backends.B b,
+                           LinearLayout total, LinearLayout extra) {
+        new Thread(() -> {
+            String[][] rows = null;
+            String note = null;
+            try {
+                if ("abacus".equals(b.id)) {
+                    long views = abacusTotal(b.url);
+                    rows = new String[][]{
+                            {"全站浏览量", views < 0 ? "—" : String.valueOf(views)},
+                            {"服务地址", hostOf(b.url)},
+                            {"命名空间", "zxcv10336"},
+                            {"计数键", "blog-<分类>-<文章>，另有 site-total"},
+                    };
+                    note = "公共无服务器计数器，只存浏览量，不碰账号与评论";
+                } else if ("worker".equals(b.id)) {
+                    rows = new String[][]{
+                            {"接口路径", "/comments（POST，JSON 体带 action）"},
+                            {"承载业务", "评论、浏览量"},
+                            {"账号体系", "不支持 · 账号请在 Supabase 上"},
+                            {"额度", "免费 10 万次/天，超额当天限流"},
+                    };
+                    note = b.configured() ? "已填地址，可直接切过去用" : "还没填地址，填完才能启用";
+                } else {
+                    org.json.JSONObject res = io.github.zxcv10336.blogadmin.Comments.adminStats();
+                    org.json.JSONObject d = res.optJSONObject("data");
+                    if (d == null) throw new Exception("没有返回统计数据");
+                    StringBuilder top = new StringBuilder();
+                    org.json.JSONArray pages = d.optJSONArray("topPages");
+                    if (pages != null) {
+                        for (int i = 0; i < pages.length() && i < 3; i++) {
+                            org.json.JSONObject o = pages.optJSONObject(i);
+                            if (o == null) continue;
+                            if (top.length() > 0) top.append(" · ");
+                            top.append(shortPage(o.optString("key"))).append(" ")
+                                    .append(o.optInt("count"));
+                        }
+                    }
+                    rows = new String[][]{
+                            {"评论总数", String.valueOf(d.optInt("total"))},
+                            {"今日新增", String.valueOf(d.optInt("today"))},
+                            {"注册账号", String.valueOf(d.optInt("accounts"))},
+                            {"匿名读者", String.valueOf(d.optInt("anonPeople"))},
+                            {"覆盖页面", String.valueOf(d.optInt("pages"))},
+                            {"置顶评论", String.valueOf(d.optInt("pinned"))},
+                            {"热门页面", top.length() == 0 ? "—" : top.toString()},
+                    };
+                    note = "数据库 Postgres 单表 docs，免费额度 500MB";
+                }
+            } catch (Throwable e) {
+                note = "统计拉不到：" + shortErr(e);
+            }
+            final String[][] out = rows;
+            final String tip = note;
+            runOnUiThread(() -> {
+                if (isFinishing() || total == null) return;
+                if (out != null) fillKv(total, out);
+                if (tip != null && extra != null) {
+                    extra.removeAllViews();
+                    addKv(extra, "说明", tip);
+                }
+            });
+        }, "backend-stats").start();
+    }
+
+    private static String shortPage(String key) {
+        if (key == null) return "";
+        String k = key;
+        int i = k.indexOf("blog/");
+        if (i >= 0) k = k.substring(i + 5);
+        if (k.endsWith("/")) k = k.substring(0, k.length() - 1);
+        return k.isEmpty() ? "首页" : k;
+    }
+
+    private static String shortErr(Throwable e) {
+        String m = e == null ? "" : String.valueOf(e.getMessage());
+        if (m.length() > 40) m = m.substring(0, 40) + "…";
+        return m.isEmpty() ? "网络异常" : m;
+    }
+
+    private void fillKv(LinearLayout box, String[][] rows) {
+        box.removeAllViews();
+        for (String[] r : rows) addKv(box, r[0], r[1]);
+    }
+
+    /** abacus：GET /get/zxcv10336/site-total，拿全站累计浏览量。 */
+    private long abacusTotal(String base) {
+        try {
+            java.net.HttpURLConnection c = (java.net.HttpURLConnection)
+                    new java.net.URL(base + "/get/zxcv10336/site-total").openConnection();
+            c.setConnectTimeout(8000);
+            c.setReadTimeout(8000);
+            c.setRequestProperty("User-Agent", "Yunshangyi-BlogAdmin");
+            java.io.InputStream in = c.getInputStream();
+            java.io.ByteArrayOutputStream bos = new java.io.ByteArrayOutputStream();
+            byte[] buf = new byte[512];
+            int n;
+            while ((n = in.read(buf)) > 0) bos.write(buf, 0, n);
+            in.close();
+            org.json.JSONObject o = new org.json.JSONObject(bos.toString("UTF-8"));
+            return o.optLong("value", -1);
+        } catch (Throwable e) {
+            return -1;
+        }
     }
 
     /** 一行左标题右数值，CloudBase 的用量明细和别的后端共用同一套排法。 */
@@ -477,6 +602,24 @@ public class SectionActivity extends BaseActivity {
         usageBox.setPadding(0, dp(16), 0, 0);
         card.addView(usageBox);
         fillUsage(io.github.zxcv10336.blogadmin.CloudStatus.cached(this), null);
+
+        // 和别的后端一样，也把评论/账号这套数据摊开
+        final LinearLayout statTotal = new LinearLayout(this);
+        statTotal.setOrientation(LinearLayout.VERTICAL);
+        statTotal.setPadding(0, dp(12), 0, 0);
+        addKv(statTotal, "评论总数", "…");
+        addKv(statTotal, "今日新增", "…");
+        addKv(statTotal, "注册账号", "…");
+        addKv(statTotal, "匿名读者", "…");
+        addKv(statTotal, "覆盖页面", "…");
+        addKv(statTotal, "置顶评论", "…");
+        card.addView(statTotal);
+        final LinearLayout statExtra = new LinearLayout(this);
+        statExtra.setOrientation(LinearLayout.VERTICAL);
+        card.addView(statExtra);
+        io.github.zxcv10336.blogadmin.Backends.B cb =
+                io.github.zxcv10336.blogadmin.Backends.byId(this, "cloudbase");
+        loadStats(cb, statTotal, statExtra);
 
         LinearLayout acts = new LinearLayout(this);
         acts.setOrientation(LinearLayout.HORIZONTAL);

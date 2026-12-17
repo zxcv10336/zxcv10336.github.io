@@ -51,8 +51,7 @@ public class MainActivity extends BaseActivity {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_main);
 
-        View header = findViewById(R.id.header);
-        padTop(header);
+        padTop(findViewById(R.id.header_shell));
         padBottom(findViewById(R.id.nav));
 
         headerName = findViewById(R.id.header_name);
@@ -94,10 +93,9 @@ public class MainActivity extends BaseActivity {
         paintNav();
         glassBar = GlassBar.install(this);
         View navBar = findViewById(R.id.nav_bar);
-        if (navBar != null) navBar.post(() -> {
-            if (glassBar != null) glassBar.select(findViewById(
-                    tab == TAB_POSTS ? R.id.nav_posts : tab == TAB_DM ? R.id.nav_dm : R.id.nav_me));
-        });
+        if (navBar instanceof GlassNavBar) {
+            navBar.post(() -> paintNav());
+        }
         LiquidGlass.spring(findViewById(R.id.nav_posts));
         LiquidGlass.spring(findViewById(R.id.nav_dm));
         LiquidGlass.spring(findViewById(R.id.nav_me));
@@ -155,8 +153,9 @@ public class MainActivity extends BaseActivity {
         int on = Skin.brand(this);
         int off = Skin.inkSoft(this);
         // 选中的页签由一颗会滑动的玻璃镜片表示，位置照抄那一格自己的实测布局
-        if (glassBar != null) {
-            glassBar.select(findViewById(tab == TAB_POSTS ? R.id.nav_posts
+        View nav = findViewById(R.id.nav_bar);
+        if (nav instanceof GlassNavBar) {
+            ((GlassNavBar) nav).select(findViewById(tab == TAB_POSTS ? R.id.nav_posts
                     : tab == TAB_DM ? R.id.nav_dm : R.id.nav_me));
         }
         tint(R.id.iv_posts, R.id.tv_posts, tab == TAB_POSTS, on, off);
