@@ -776,6 +776,11 @@ public final class Comments {
     public interface ThreadCb {
         void ok(String peerName, String peerAvatar, List<DmMsg> items);
         void fail(String message);
+
+        /** 会话关系：是否已关注、是否互关（好友）、陌生人限一条时还能不能发。 */
+        default void relation(boolean following, boolean followedBy, boolean mutual,
+                              boolean limited, boolean canSend) {
+        }
     }
 
     /** 会话列表（含未读数）。 */
@@ -850,7 +855,16 @@ public final class Comments {
                 }
                 final String name = peer == null ? "" : peer.optString("name", "");
                 final String avatar = peer == null ? "" : peer.optString("avatar", "");
-                MAIN.post(() -> cb.ok(name, avatar, out));
+                JSONObject rel = data == null ? null : data.optJSONObject("relation");
+                final boolean following = rel != null && rel.optBoolean("following", false);
+                final boolean followedBy = rel != null && rel.optBoolean("followedBy", false);
+                final boolean mutual = rel != null && rel.optBoolean("mutual", false);
+                final boolean limited = rel != null && rel.optBoolean("limited", false);
+                final boolean canSend = rel == null || rel.optBoolean("canSend", true);
+                MAIN.post(() -> {
+                    cb.ok(name, avatar, out);
+                    cb.relation(following, followedBy, mutual, limited, canSend);
+                });
             } catch (Exception e) {
                 MAIN.post(() -> cb.fail(msg(e)));
             }
@@ -1452,6 +1466,8 @@ public final class Comments {
                 }
                 return json;
             } catch (Exception e) {
+                // 业务性拒绝（比如没互关不让继续发私信）不能触发换后端，也不能算后端掉线
+                if (e instanceof NeedFollow) throw e;
                 last = e;
                 if (isChosen) chosenErr = msg(e);
                 DOWN_UNTIL.put(b.id, System.currentTimeMillis()
@@ -1495,6 +1511,7 @@ public final class Comments {
                 if ("bad_name".equals(err)) throw new Exception("昵称至少 2 个字");
                 if ("bad_old_password".equals(err)) throw new Exception("当前密码不对");
                 if ("session_expired".equals(err)) throw new Exception("登录已过期，请重新登录");
+                if ("need_follow".equals(err)) throw new NeedFollow();
                 throw new Exception(json.optString("message", err));
             }
             return json;
@@ -1981,5 +1998,12 @@ public final class Comments {
     private static String msg(Exception e) {
         String m = e.getMessage();
         return m == null || m.isEmpty() ? e.getClass().getSimpleName() : m;
+    }
+
+    /** 陌生人只准发一条：要继续聊得先互相关注。 */
+    public static class NeedFollow extends Exception {
+        public NeedFollow() {
+            super("对方还没关注你，互关之后才能继续发消息");
+        }
     }
 }

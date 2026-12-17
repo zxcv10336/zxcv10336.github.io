@@ -713,7 +713,7 @@
         loadDm();
       });
     }).catch(function (e) {
-      dmStatus.textContent = '发送失败：' + (e.message === 'no_user' ? '找不到这位读者' : e.message);
+      dmStatus.textContent = '发送失败：' + (e.message === 'no_user' ? '找不到这位读者' : (e.message === 'need_follow' ? '对方还没关注你，互关之后才能继续发消息' : e.message));
     }).then(function () { dmSend.disabled = false; });
   }
 

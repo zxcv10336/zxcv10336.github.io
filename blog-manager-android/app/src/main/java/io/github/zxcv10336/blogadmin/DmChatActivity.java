@@ -72,7 +72,11 @@ public class DmChatActivity extends BaseActivity {
     private EditText input;
     private TextView send;
     private TextView status;
+    private TextView relationBar;
     private View emojiPanel;
+    private boolean mutual = false;
+    private boolean following = false;
+    private boolean limited = false;
 
     public static void open(Context ctx, String uid, String name) {
         Intent i = new Intent(ctx, DmChatActivity.class);
@@ -100,6 +104,7 @@ public class DmChatActivity extends BaseActivity {
         input = findViewById(R.id.dc_input);
         send = findViewById(R.id.dc_send);
         status = findViewById(R.id.dc_status);
+        relationBar = findViewById(R.id.dc_relation);
         emojiPanel = findViewById(R.id.dc_emoji_panel);
         // 底部停靠面板自己吞掉系统导航栏的高度，列表就不再垫一层，避免两段底色
 
@@ -127,6 +132,7 @@ public class DmChatActivity extends BaseActivity {
                     return insets;
                 });
         send.setOnClickListener(v -> doSend());
+        relationBar.setOnClickListener(v -> followPeer());
         bindTools();
         Account.init(this);
         load();
@@ -206,6 +212,69 @@ public class DmChatActivity extends BaseActivity {
             @Override public void fail(String message) {
                 status.setText("读取失败：" + message);
             }
+
+            @Override public void relation(boolean isFollowing, boolean followedBy, boolean isMutual,
+                                           boolean isLimited, boolean canSend) {
+                following = isFollowing;
+                mutual = isMutual;
+                limited = isLimited;
+                paintRelation(canSend);
+            }
+        });
+    }
+
+    /** 顶部那条「互关才能继续」的提示：陌生人还有一条额度，或者已经用完。 */
+    private void paintRelation(boolean canSend) {
+        if (relationBar == null) return;
+        if (mutual || !limited) {
+            relationBar.setVisibility(View.GONE);
+            setInputEnabled(true);
+            return;
+        }
+        relationBar.setVisibility(View.VISIBLE);
+        if (canSend) {
+            relationBar.setText(following
+                    ? "已关注 TA，但对方还没回关 · 陌生人间只能发一条消息"
+                    : "你们还没互关 · 陌生人之间只能发一条消息，点这里关注 TA");
+        } else {
+            relationBar.setText(following
+                    ? "已关注，等对方回关就能继续聊 · 点这里再看一眼"
+                    : "陌生人额度已用完 · 点这里关注 TA，互关后不限条数");
+        }
+        setInputEnabled(canSend);
+    }
+
+    private void setInputEnabled(boolean on) {
+        if (input != null) input.setEnabled(on);
+        if (send != null) {
+            send.setEnabled(on);
+            send.setAlpha(on ? 1f : 0.45f);
+        }
+        if (input != null) input.setHint(on ? "说点什么…" : "互关后才能继续发消息");
+    }
+
+    /** 点提示条就关注对方；已关注则刷新关系。 */
+    private void followPeer() {
+        if (!Account.loggedIn()) {
+            Toast.makeText(this, "请先登录", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        if (following) {
+            load();
+            Toast.makeText(this, "已关注，等对方回关", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        Comments.follow(uid, true, new Comments.DoneCb() {
+            @Override public void ok() {
+                following = true;
+                Toast.makeText(DmChatActivity.this,
+                        "已关注，对方回关后就能继续聊", Toast.LENGTH_SHORT).show();
+                load();
+            }
+
+            @Override public void fail(String message) {
+                Toast.makeText(DmChatActivity.this, "关注失败：" + message, Toast.LENGTH_SHORT).show();
+            }
         });
     }
 
@@ -255,9 +324,27 @@ public class DmChatActivity extends BaseActivity {
                 mine.failed = true;
                 adapter.failPending(mine);
                 send.setEnabled(true);
+                if (message != null && (message.contains("互关") || message.contains("need_follow"))) {
+                    status.setText("");
+                    askFollow(message);
+                    return;
+                }
                 status.setText("没发出去：" + message);
             }
         });
+    }
+
+    /** 陌生人只能发一条：第二条被后端拦下时，直接给一个关注入口。 */
+    private void askFollow(String message) {
+        setInputEnabled(false);
+        relationBar.setVisibility(View.VISIBLE);
+        relationBar.setText("点这里关注 TA · 互关之后不限条数");
+        new com.google.android.material.dialog.MaterialAlertDialogBuilder(this)
+                .setTitle("还差一步")
+                .setMessage(message + "\n\n关注 TA，等对方回关，就能一直聊下去。")
+                .setPositiveButton("关注 TA", (d, w) -> followPeer())
+                .setNegativeButton("知道了", null)
+                .show();
     }
 
     @Override
