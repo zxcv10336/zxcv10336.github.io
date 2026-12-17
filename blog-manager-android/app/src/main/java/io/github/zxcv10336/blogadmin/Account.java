@@ -25,6 +25,7 @@ public final class Account {
     private static String role = "user";
     private static String avatar = "";
     private static String bio = "";
+    private static String uid = "";
 
     private Account() {}
 
@@ -36,6 +37,7 @@ public final class Account {
         role = p.accountRole();
         avatar = p.accountAvatar();
         bio = p.accountBio();
+        uid = p.accountUid();
     }
 
     public static boolean loggedIn() { return !token.isEmpty(); }
@@ -49,6 +51,8 @@ public final class Account {
     public static String email() { return email.isEmpty() ? Prefs.get(App.ctx()).commentEmail() : email; }
 
     public static String displayName() { return loggedIn() ? name : ""; }
+
+    public static String uid() { init(App.ctx()); return uid; }
 
     public static String avatar() { init(App.ctx()); return avatar; }
 
@@ -114,7 +118,8 @@ public final class Account {
                 email = user.optString("email", email);
                 avatar = user.optString("avatar", avatar);
                 bio = user.optString("bio", bio);
-                Prefs.get(ctx).saveAccount(token, name, email, role, avatar, bio);
+                uid = user.optString("uid", uid);
+                Prefs.get(ctx).saveAccount(token, name, email, role, avatar, bio, uid);
                 MAIN.post(cb::ok);
             } catch (Exception e) {
                 Prefs.get(ctx).clearAccount();
@@ -201,7 +206,8 @@ public final class Account {
         role = user.optString("role", "user");
         avatar = user.optString("avatar", "");
         bio = user.optString("bio", "");
-        Prefs.get(ctx).saveAccount(token, name, email, role, avatar, bio);
+        uid = user.optString("uid", "");
+        Prefs.get(ctx).saveAccount(token, name, email, role, avatar, bio, uid);
     }
 
     /** 把设备来源（IP/归属地/时区/UA）合并进请求体，后台账号里就能看到注册与登录位置。 */

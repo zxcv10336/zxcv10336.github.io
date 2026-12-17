@@ -105,18 +105,25 @@ public final class Prefs {
     public String accountRole() { return sp.getString("acct_role", "user"); }
     public String accountAvatar() { return sp.getString("acct_avatar", ""); }
     public String accountBio() { return sp.getString("acct_bio", ""); }
+    public String accountUid() { return sp.getString("acct_uid", ""); }
     public long lastNoticeAt() { return sp.getLong("last_notice_at", 0L); }
     public long lastDmAt() { return sp.getLong("last_dm_at", 0L); }
     public void saveLastDmAt(long t) { sp.edit().putLong("last_dm_at", t).apply(); }
     public void saveLastNoticeAt(long t) { sp.edit().putLong("last_notice_at", t).apply(); }
 
     public void saveAccount(String token, String name, String email, String role) {
-        saveAccount(token, name, email, role, accountAvatar(), accountBio());
+        saveAccount(token, name, email, role, accountAvatar(), accountBio(), accountUid());
     }
 
     public void saveAccount(String token, String name, String email, String role,
                             String avatar, String bio) {
+        saveAccount(token, name, email, role, avatar, bio, accountUid());
+    }
+
+    public void saveAccount(String token, String name, String email, String role,
+                            String avatar, String bio, String uid) {
         sp.edit()
+                .putString("acct_uid", uid == null ? "" : uid)
                 .putString("acct_token_enc", Crypto.encrypt(token == null ? "" : token))
                 .putString("acct_name", name == null ? "" : name)
                 .putString("acct_email", email == null ? "" : email)
@@ -129,7 +136,7 @@ public final class Prefs {
     public void clearAccount() {
         sp.edit().remove("acct_token_enc").remove("acct_name")
                 .remove("acct_email").remove("acct_role")
-                .remove("acct_avatar").remove("acct_bio").apply();
+                .remove("acct_avatar").remove("acct_bio").remove("acct_uid").apply();
     }
 
     // ---------- 软件设置：预置主题 / 字号 / 日夜 ----------

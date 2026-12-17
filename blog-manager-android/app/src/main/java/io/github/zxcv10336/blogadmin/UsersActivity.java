@@ -70,7 +70,7 @@ public class UsersActivity extends BaseActivity {
     private View row(final Comments.User u) {
         LinearLayout box = new LinearLayout(this);
         box.setOrientation(LinearLayout.VERTICAL);
-        box.setBackgroundResource(R.drawable.bg_dialog);
+        box.setBackgroundResource(R.drawable.bg_glass_sheet);
         int pad = dp(14);
         box.setPadding(pad, pad, pad, pad);
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(

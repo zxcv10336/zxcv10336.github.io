@@ -154,7 +154,7 @@ public class MyCommentsActivity extends BaseActivity {
     private View noticeRow(Comments.Notice n) {
         LinearLayout box = new LinearLayout(this);
         box.setOrientation(LinearLayout.VERTICAL);
-        box.setBackgroundResource(R.drawable.bg_dialog);
+        box.setBackgroundResource(R.drawable.bg_glass_sheet);
         box.setPadding(dp(14), dp(12), dp(14), dp(10));
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
@@ -257,7 +257,7 @@ public class MyCommentsActivity extends BaseActivity {
     private View mineRow(Comments.Item it) {
         LinearLayout box = new LinearLayout(this);
         box.setOrientation(LinearLayout.VERTICAL);
-        box.setBackgroundResource(R.drawable.bg_dialog);
+        box.setBackgroundResource(R.drawable.bg_glass_sheet);
         box.setPadding(dp(14), dp(12), dp(14), dp(10));
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);

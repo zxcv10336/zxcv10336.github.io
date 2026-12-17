@@ -75,7 +75,7 @@ public class BackendsActivity extends BaseActivity {
     private void addCard(Backends.B b, boolean active) {
         LinearLayout card = new LinearLayout(this);
         card.setOrientation(LinearLayout.VERTICAL);
-        card.setBackgroundResource(R.drawable.bg_dialog);
+        card.setBackgroundResource(R.drawable.bg_glass_sheet);
         int p = dp(14);
         card.setPadding(p, p, p, p);
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(

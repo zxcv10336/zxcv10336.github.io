@@ -243,7 +243,7 @@ public class CommentsAdminActivity extends BaseActivity {
         Av.bind(av, item.name, item.avatar, 13f);
         LinearLayout.LayoutParams avLp = new LinearLayout.LayoutParams(dp(32), dp(32));
         avLp.rightMargin = dp(9);
-        av.setOnClickListener(v -> UserCard.open(this, item.uid, item.name));
+        av.setOnClickListener(v -> UserPageActivity.open(this, item.uid, item.name));
         headRow.addView(av, avLp);
 
         TextView head = new TextView(this);
@@ -252,7 +252,7 @@ public class CommentsAdminActivity extends BaseActivity {
         head.setTextSize(13f);
         head.setTextColor(Skin.ink(this));
         head.setTypeface(head.getTypeface(), android.graphics.Typeface.BOLD);
-        head.setOnClickListener(v -> UserCard.open(this, item.uid, item.name));
+        head.setOnClickListener(v -> UserPageActivity.open(this, item.uid, item.name));
         headRow.addView(head, new LinearLayout.LayoutParams(0,
                 LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
 

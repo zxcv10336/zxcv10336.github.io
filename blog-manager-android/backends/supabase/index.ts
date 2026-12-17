@@ -1014,6 +1014,9 @@ async function main(event) {
           status: d.status || 'pending',
           reason: d.reason || '',
           publishedPath: d.publishedPath || '',
+          kind: d.kind || 'post',
+          text: d.text || '',
+          images: Array.isArray(d.images) ? d.images : [],
           createdAt: num(d.createdAt),
           reviewedAt: num(d.reviewedAt)
         }))
@@ -1029,12 +1032,17 @@ async function main(event) {
       const reason = clean(body.reason, 200)
       const publishedPath = clean(body.path, 200)
       const now = Date.now()
+      // 说说没有站点路径，通过即上线
+      const oneRow = firstBatch(await api('/commands', {
+        commands: [{ find: 'submissions', filter: { _id: id }, limit: 1 }]
+      }))[0] || {}
+      const isMomentRow = (oneRow.kind || 'post') === 'moment'
       await api('/commands', {
         commands: [{
           update: 'submissions',
           updates: [{
             q: { _id: id },
-            u: { $set: { status: approve ? 'published' : 'rejected', reason: approve ? '' : reason, publishedPath: approve ? publishedPath : '', reviewedAt: now } },
+            u: { $set: { status: approve ? 'published' : 'rejected', reason: approve ? '' : reason, publishedPath: approve && !isMomentRow ? publishedPath : '', reviewedAt: now } },
             multi: false
           }]
         }]
@@ -1058,6 +1066,182 @@ async function main(event) {
       if (!admin && row.uid !== me._id) return out(403, { ok: false, error: 'forbidden' })
       await api('/commands', { commands: [{ delete: 'submissions', deletes: [{ q: { _id: id }, limit: 1 }] }] })
       return out(200, { ok: true })
+    }
+
+
+
+    /* 说说配图：登录用户把图片切片传上来，返回一个公开可访问的地址 */
+    if (action === 'momentimgbegin') {
+      const t = clean(body.token, 120)
+      if (!t) return out(401, { ok: false, error: 'no_token' })
+      const s = await findSession(t)
+      if (!s) return out(401, { ok: false, error: 'session_expired' })
+      const mime = clean(body.mime, 40) || 'image/jpeg'
+      if (mime.indexOf('image/') !== 0) return out(400, { ok: false, error: 'bad_mime' })
+      const size = num(body.size)
+      if (size <= 0 || size > 8 * 1024 * 1024) return out(413, { ok: false, error: 'too_large' })
+      const mineCount = firstBatch(await api('/commands', {
+        commands: [{ find: 'momentimgs', filter: { uid: s.uid }, limit: 60 }]
+      })).filter((x) => Date.now() - num(x.createdAt) < 86400000)
+      if (mineCount.length >= 30) return out(429, { ok: false, error: 'too_many_images' })
+      await ensureCollection('momentimgs')
+      const r = await api('/collections/momentimgs/documents', {
+        data: [{ uid: s.uid, mime, size, total: 0, createdAt: Date.now() }]
+      })
+      return out(200, { ok: true, data: { fileId: (r.insertedIds || [])[0] || '' } })
+    }
+
+    if (action === 'momentimgchunk') {
+      const t = clean(body.token, 120)
+      if (!t) return out(401, { ok: false, error: 'no_token' })
+      const s = await findSession(t)
+      if (!s) return out(401, { ok: false, error: 'session_expired' })
+      const fileId = clean(body.fileId, 60)
+      const idx = num(body.idx)
+      const chunk = String(body.data || '')
+      if (!fileId || idx < 0) return out(400, { ok: false, error: 'bad_chunk' })
+      if (!chunk || chunk.length > 600000) return out(413, { ok: false, error: 'chunk_too_large' })
+      const fr = firstBatch(await api('/commands', { commands: [{ find: 'momentimgs', filter: { _id: fileId }, limit: 1 }] }))[0]
+      if (!fr || fr.uid !== s.uid) return out(403, { ok: false, error: 'forbidden' })
+      await ensureCollection('momentchunks')
+      await api('/collections/momentchunks/documents', {
+        data: [{ fileId, idx, data: chunk, createdAt: Date.now() }]
+      })
+      await api('/commands', {
+        commands: [{ update: 'momentimgs', updates: [{ q: { _id: fileId }, u: { $set: { total: Math.max(num(fr.total), idx + 1) } }, multi: false }] }]
+      })
+      return out(200, { ok: true, data: { idx } })
+    }
+
+    // 公开读图：/comments?action=momentimg&id=xxx 直接吐二进制，带一年缓存
+    if (action === 'momentimg') {
+      const id = clean(body.id, 60)
+      if (!id) return out(400, { ok: false, error: 'missing_id' })
+      const meta = firstBatch(await api('/commands', { commands: [{ find: 'momentimgs', filter: { _id: id }, limit: 1 }] }))[0]
+      if (!meta) return out(404, { ok: false, error: 'no_image' })
+      const total = num(meta.total)
+      if (total <= 0) return out(404, { ok: false, error: 'no_image' })
+      const rows = firstBatch(await api('/commands', {
+        commands: [{ find: 'momentchunks', filter: { fileId: id }, sort: { idx: 1 }, limit: 200 }]
+      }))
+      const merged = rows.map((x) => String(x.data || '')).join('')
+      if (!merged) return out(404, { ok: false, error: 'no_image' })
+      const bin = atob(merged)
+      const bytes = new Uint8Array(bin.length)
+      for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i)
+      return { raw: bytes, mime: meta.mime || 'image/jpeg' }
+    }
+
+    /* ================= 说说（动态）：和文章投稿同一张表、同一条审核流 ================= */
+    if (action === 'momentadd') {
+      const t = clean(body.token, 120)
+      if (!t) return out(401, { ok: false, error: 'no_token' })
+      const s = await findSession(t)
+      if (!s) return out(401, { ok: false, error: 'session_expired' })
+      const me = await userById(s.uid)
+      if (!me) return out(401, { ok: false, error: 'session_expired' })
+      const blk = await blockedOrNull(me)
+      if (blk) return out(403, { ok: false, error: 'blocked', reason: blk.reason })
+      const text = String(body.text || '').slice(0, 2000).trim()
+      if (text.length < 2) return out(400, { ok: false, error: 'too_short' })
+      if (text.length > 800) return out(400, { ok: false, error: 'too_long' })
+      let images = []
+      if (Array.isArray(body.imageIds) && body.imageIds.length) {
+        // 客户端先走 momentimgbegin/chunk 传图，这里只收图 id
+        images = body.imageIds.map((x) => clean(String(x || ''), 60)).filter(Boolean).slice(0, 4)
+          .map((fid) => SUPABASE_URL + '/functions/v1/comments?action=momentimg&id=' + fid)
+      } else if (Array.isArray(body.images)) {
+        images = body.images.map((u) => clean(String(u || ''), 300))
+          .filter((u) => /^https:\/\//i.test(u) || u.indexOf('/images/') === 0)
+          .slice(0, 4)
+      }
+      await ensureCollection('submissions')
+      const mine = await api('/commands', {
+        commands: [{ find: 'submissions', filter: { uid: me._id, status: 'pending' }, limit: 10 }]
+      })
+      if (firstBatch(mine).length >= 5) return out(429, { ok: false, error: 'too_many_pending' })
+      const now = Date.now()
+      const r = await api('/collections/submissions/documents', {
+        data: [{
+          kind: 'moment', uid: me._id, name: me.name || '', avatar: me.avatar || '',
+          email: me.email || '', text, images,
+          status: 'pending', reason: '', publishedPath: '', createdAt: now, reviewedAt: 0
+        }]
+      })
+      return out(200, { ok: true, data: { id: (r.insertedIds || [])[0], createdAt: now, status: 'pending' } })
+    }
+
+    if (action === 'momentlist') {
+      const size = Math.min(30, Math.max(5, Number(body.size) || 20))
+      const skip = Math.max(0, Number(body.skip) || 0)
+      const r = await api('/commands', {
+        commands: [{
+          find: 'submissions',
+          filter: { kind: 'moment', status: 'published' },
+          sort: { createdAt: -1 },
+          limit: 500
+        }]
+      })
+      const rows = firstBatch(r)
+      const items = rows.slice(skip, skip + size).map((m) => ({
+        id: m._id, text: m.text || '', images: Array.isArray(m.images) ? m.images : [],
+        uid: m.uid || '', name: m.name || '读者', avatar: m.avatar || '',
+        createdAt: num(m.createdAt), likes: num(m.likes)
+      }))
+      return out(200, { ok: true, data: { items, total: rows.length, hasMore: skip + size < rows.length } })
+    }
+
+    if (action === 'momentdel') {
+      const t = clean(body.token, 120)
+      if (!t) return out(401, { ok: false, error: 'no_token' })
+      const callerM = await resolveCaller(t)
+      if (!callerM.user && !callerM.admin) return out(401, { ok: false, error: 'session_expired' })
+      const id = clean(body.id, 60)
+      if (!id) return out(400, { ok: false, error: 'missing_id' })
+      const one = await api('/commands', { commands: [{ find: 'submissions', filter: { _id: id }, limit: 1 }] })
+      const row = firstBatch(one)[0]
+      if (!row) return out(404, { ok: false, error: 'missing' })
+      if (!callerM.admin && row.uid !== (callerM.user && callerM.user._id)) return out(403, { ok: false, error: 'forbidden' })
+      await api('/commands', { commands: [{ delete: 'submissions', deletes: [{ q: { _id: id }, limit: 1 }] }] })
+      return out(200, { ok: true })
+    }
+
+    /* 个人主页：某个读者自己发过的文章（投稿已上线）和说说 */
+    if (action === 'userpage') {
+      const uid = clean(body.uid, 60)
+      const name = clean(body.name, 40)
+      if (!uid && !name) return out(400, { ok: false, error: 'missing_user' })
+      let user = null
+      if (uid) user = await userById(uid)
+      if (!user && name) {
+        const us = await findUsers({ name }, 1)
+        user = us[0] || null
+      }
+      if (!user) return out(404, { ok: false, error: 'missing_user' })
+      const r = await api('/commands', {
+        commands: [{ find: 'submissions', filter: { uid: user._id, status: 'published' }, sort: { createdAt: -1 }, limit: 300 }]
+      })
+      const rows = firstBatch(r)
+      const isMoment = (x) => (x.kind || 'post') === 'moment'
+      const posts = rows.filter((x) => !isMoment(x)).map((x) => ({
+        id: x._id, title: x.title || '', intro: x.intro || '',
+        path: x.publishedPath || '', createdAt: num(x.createdAt)
+      }))
+      const moments = rows.filter(isMoment).map((x) => ({
+        id: x._id, text: x.text || '', images: Array.isArray(x.images) ? x.images : [],
+        createdAt: num(x.createdAt), likes: num(x.likes)
+      }))
+      return out(200, {
+        ok: true,
+        data: {
+          user: {
+            uid: user._id, name: user.name || '读者', avatar: user.avatar || '',
+            bio: user.bio || user.sign || '', city: user.city || '',
+            createdAt: num(user.createdAt), role: user.role || 'user'
+          },
+          posts, moments
+        }
+      })
     }
 
     if (action === 'pin') {
@@ -1624,12 +1808,18 @@ async function main(event) {
 
 // 探活：App 的后端仪表盘用它判断这套后端还在不在
 const serve = async (req) => {
-  if (req.method === 'OPTIONS') return new Response('', { status: 204, headers: CORS })
+  // 204 不能带 body：传空字符串会让 Deno 直接抛错，浏览器预检就 500 了
+  if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: CORS })
   let body = {}
   try { body = await req.json() } catch (e) { body = {} }
   if (!body || !body.action) {
-    const q = new URL(req.url).searchParams.get('action')
+    const sp = new URL(req.url).searchParams
+    const q = sp.get('action')
     if (q) body.action = q
+    if (q) {
+      const idq = sp.get('id')
+      if (idq) body.id = idq
+    }
   }
   if (body.action === 'ping') {
     return new Response(JSON.stringify({ ok: true, pong: Date.now(), backend: 'supabase' }),
@@ -1639,6 +1829,16 @@ const serve = async (req) => {
     return new Response(JSON.stringify({ ok: true, backend: 'supabase' }), { status: 200, headers: CORS })
   }
   const r = await main(body)
+  if (r && r.raw) {
+    return new Response(r.raw, {
+      status: 200,
+      headers: {
+        'Content-Type': r.mime || 'image/jpeg',
+        'Cache-Control': 'public, max-age=31536000, immutable',
+        'Access-Control-Allow-Origin': '*'
+      }
+    })
+  }
   return new Response(r.body || '', { status: r.statusCode || 200, headers: CORS })
 }
 

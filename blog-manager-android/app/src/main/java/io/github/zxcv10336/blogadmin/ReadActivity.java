@@ -185,7 +185,7 @@ public class ReadActivity extends BaseActivity {
         Av.bind(av, item.name, item.avatar, item.isReply() ? 12f : 13.5f);
         LinearLayout.LayoutParams avLp = new LinearLayout.LayoutParams(avSize, avSize);
         avLp.rightMargin = dp(9);
-        av.setOnClickListener(v -> UserCard.open(this, item.uid, item.name));
+        av.setOnClickListener(v -> UserPageActivity.open(this, item.uid, item.name));
         headRow.addView(av, avLp);
 
         LinearLayout headCol = new LinearLayout(this);
@@ -204,7 +204,7 @@ public class ReadActivity extends BaseActivity {
         name.setTextColor(Skin.brandDeep(this));
         name.setTypeface(name.getTypeface(), android.graphics.Typeface.BOLD);
         name.setPadding(0, 0, 0, 0);
-        name.setOnClickListener(v -> UserCard.open(this, item.uid, item.name));
+        name.setOnClickListener(v -> UserPageActivity.open(this, item.uid, item.name));
         nameRow.addView(name);
 
         if (item.isReply() && item.replyToName != null && !item.replyToName.isEmpty()) {

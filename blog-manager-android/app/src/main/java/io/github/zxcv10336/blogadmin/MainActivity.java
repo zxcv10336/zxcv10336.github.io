@@ -15,6 +15,7 @@ import com.google.android.material.floatingactionbutton.ExtendedFloatingActionBu
 import io.github.zxcv10336.blogadmin.ui.BaseActivity;
 import io.github.zxcv10336.blogadmin.ui.DmFragment;
 import io.github.zxcv10336.blogadmin.ui.MeFragment;
+import io.github.zxcv10336.blogadmin.ui.MomentsFragment;
 import io.github.zxcv10336.blogadmin.ui.PostsFragment;
 
 /**
@@ -32,6 +33,8 @@ public class MainActivity extends BaseActivity {
     private static final int TAB_ME = 2;
 
     private PostsFragment postsFragment;
+    private MomentsFragment momentsFragment;
+    private boolean feedMoments = false;
     private DmFragment dmFragment;
     private MeFragment meFragment;
     private Fragment shown;
@@ -69,8 +72,25 @@ public class MainActivity extends BaseActivity {
         headerLogin.setOnClickListener(v ->
                 startActivity(new Intent(this, LoginActivity.class)));
 
+        findViewById(R.id.header_who).setOnClickListener(v -> {
+            if (Account.loggedIn() && !Account.uid().isEmpty()) {
+                UserPageActivity.open(this, Account.uid(), Account.name());
+            }
+        });
+
         fab = findViewById(R.id.fab);
-        fab.setOnClickListener(v -> startActivity(new Intent(this, EditActivity.class)));
+        fab.setOnClickListener(v -> {
+            if (feedMoments) {
+                if (!Account.loggedIn()) {
+                    Toast.makeText(this, "登录后才能发说说", Toast.LENGTH_SHORT).show();
+                    startActivity(new Intent(this, LoginActivity.class));
+                    return;
+                }
+                startActivity(new Intent(this, MomentEditActivity.class));
+            } else {
+                startActivity(new Intent(this, EditActivity.class));
+            }
+        });
 
         navBadge = findViewById(R.id.nav_dm_badge);
         Notify.setOnNew(this::refreshDmBadge);
@@ -82,10 +102,12 @@ public class MainActivity extends BaseActivity {
             navBadge.setVisibility(n > 0 ? View.VISIBLE : View.GONE);
             navBadge.setText(n > 99 ? "99+" : String.valueOf(n));
         });
+        momentsFragment = new MomentsFragment();
         meFragment = new MeFragment();
 
         getSupportFragmentManager().beginTransaction()
                 .add(R.id.container, postsFragment, "posts")
+                .add(R.id.container, momentsFragment, "moments").hide(momentsFragment)
                 .add(R.id.container, dmFragment, "dm").hide(dmFragment)
                 .add(R.id.container, meFragment, "me").hide(meFragment)
                 .commit();
@@ -100,6 +122,9 @@ public class MainActivity extends BaseActivity {
         LiquidGlass.spring(findViewById(R.id.nav_dm));
         LiquidGlass.spring(findViewById(R.id.nav_me));
         openFromIntent(getIntent());
+
+        findViewById(R.id.seg_posts).setOnClickListener(v -> setFeed(false));
+        findViewById(R.id.seg_moments).setOnClickListener(v -> setFeed(true));
 
         findViewById(R.id.nav_posts).setOnClickListener(v -> switchTab(TAB_POSTS));
         findViewById(R.id.nav_dm).setOnClickListener(v -> switchTab(TAB_DM));
@@ -128,10 +153,74 @@ public class MainActivity extends BaseActivity {
         openFromIntent(intent);
     }
 
+    /** 顶栏切换：文章 / 动态两个模块。 */
+    private void setFeed(boolean moments) {
+        if (tab != TAB_POSTS) switchTab(TAB_POSTS);
+        if (feedMoments == moments) {
+            if (moments && momentsFragment != null) momentsFragment.refresh();
+            return;
+        }
+        feedMoments = moments;
+        Fragment target = moments ? momentsFragment : postsFragment;
+        Fragment from = moments ? postsFragment : momentsFragment;
+        if (target != null && from != null) {
+            getSupportFragmentManager().beginTransaction().hide(from).show(target).commit();
+            shown = target;
+        }
+        paintFeed();
+    }
+
+    private void paintFeed() {
+        TextView on = findViewById(R.id.seg_posts);
+        TextView mo = findViewById(R.id.seg_moments);
+        if (on == null || mo == null) return;
+        if (feedMoments) {
+            mo.setBackgroundResource(R.drawable.bg_pill_brand);
+            mo.setTextColor(getColor(R.color.on_brand));
+            mo.setTypeface(null, android.graphics.Typeface.BOLD);
+            on.setBackground(null);
+            on.setTextColor(getColor(R.color.ink_faint));
+            on.setTypeface(null, android.graphics.Typeface.NORMAL);
+        } else {
+            on.setBackgroundResource(R.drawable.bg_pill_brand);
+            on.setTextColor(getColor(R.color.on_brand));
+            on.setTypeface(null, android.graphics.Typeface.BOLD);
+            mo.setBackground(null);
+            mo.setTextColor(getColor(R.color.ink_faint));
+            mo.setTypeface(null, android.graphics.Typeface.NORMAL);
+        }
+        View chipsScroll = findViewById(R.id.chips_scroll);
+        if (chipsScroll != null) {
+            chipsScroll.setVisibility(feedMoments ? View.GONE : View.VISIBLE);
+        }
+        if (fab != null) {
+            if (feedMoments) {
+                fab.setText("发说说");
+                fab.setVisibility(Account.loggedIn() ? View.VISIBLE : View.GONE);
+            } else {
+                fab.setText("写文章");
+                boolean canWrite = Account.isAdmin()
+                        && !Prefs.get(this).readerMode()
+                        && !Prefs.get(this).token().isEmpty();
+                fab.setVisibility(canWrite ? View.VISIBLE : View.GONE);
+            }
+        }
+    }
+
     private void switchTab(int next) {
         if (tab == next) {
             if (next == TAB_POSTS && postsFragment != null) postsFragment.refresh();
             if (next == TAB_DM && dmFragment != null) dmFragment.refresh();
+            return;
+        }
+        if (next == TAB_POSTS && shown != null && (shown == momentsFragment || shown == postsFragment)) {
+            Fragment want = feedMoments ? momentsFragment : postsFragment;
+            if (want != null && want != shown) {
+                getSupportFragmentManager().beginTransaction().hide(shown).show(want).commit();
+                shown = want;
+            }
+            paintNav();
+            paintFeed();
             return;
         }
         Fragment target = next == TAB_POSTS ? postsFragment : next == TAB_DM ? dmFragment : meFragment;
@@ -148,7 +237,7 @@ public class MainActivity extends BaseActivity {
         // 分类胶囊只属于文章页，跟着页签一起显隐
         View chipsScroll = findViewById(R.id.chips_scroll);
         if (chipsScroll != null) {
-            chipsScroll.setVisibility(tab == TAB_POSTS ? View.VISIBLE : View.GONE);
+            chipsScroll.setVisibility(tab == TAB_POSTS && !feedMoments ? View.VISIBLE : View.GONE);
         }
         int on = Skin.brand(this);
         int off = Skin.inkSoft(this);
@@ -165,7 +254,7 @@ public class MainActivity extends BaseActivity {
         boolean canWrite = Account.isAdmin()
                 && !Prefs.get(this).readerMode()
                 && !Prefs.get(this).token().isEmpty();
-        if (fab != null) fab.setVisibility(tab == TAB_POSTS && canWrite ? View.VISIBLE : View.GONE);
+        paintFeed();
     }
 
     private void tint(int iconId, int labelId, boolean selected, int on, int off) {

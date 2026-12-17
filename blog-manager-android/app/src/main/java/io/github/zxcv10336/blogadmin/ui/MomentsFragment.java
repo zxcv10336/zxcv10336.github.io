@@ -1,0 +1,225 @@
+package io.github.zxcv10336.blogadmin.ui;
+
+import android.content.Intent;
+import android.os.Bundle;
+import android.view.LayoutInflater;
+import android.view.View;
+import android.view.ViewGroup;
+import android.widget.ImageView;
+import android.widget.LinearLayout;
+import android.widget.TextView;
+import android.widget.Toast;
+
+import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
+import androidx.fragment.app.Fragment;
+import androidx.recyclerview.widget.LinearLayoutManager;
+import androidx.recyclerview.widget.RecyclerView;
+import androidx.swiperefreshlayout.widget.SwipeRefreshLayout;
+
+import java.util.ArrayList;
+import java.util.List;
+
+import io.github.zxcv10336.blogadmin.Account;
+import io.github.zxcv10336.blogadmin.Comments;
+import io.github.zxcv10336.blogadmin.MainActivity;
+import io.github.zxcv10336.blogadmin.R;
+import io.github.zxcv10336.blogadmin.Skin;
+import io.github.zxcv10336.blogadmin.U;
+import io.github.zxcv10336.blogadmin.UserPageActivity;
+
+/** 首页第二页：说说（动态）流，按时间倒序，头像点开是个人主页。 */
+public class MomentsFragment extends Fragment implements MainActivity.Refreshable {
+
+    private RecyclerView list;
+    private SwipeRefreshLayout swipe;
+    private TextView empty;
+    private Adapter adapter;
+    private boolean loading = false;
+
+    @Nullable
+    @Override
+    public View onCreateView(@NonNull LayoutInflater inflater, @Nullable ViewGroup container,
+                             @Nullable Bundle savedInstanceState) {
+        View root = inflater.inflate(R.layout.fragment_moments, container, false);
+        list = root.findViewById(R.id.m_list);
+        swipe = root.findViewById(R.id.m_swipe);
+        empty = root.findViewById(R.id.m_empty);
+
+        adapter = new Adapter();
+        list.setLayoutManager(new LinearLayoutManager(getContext()));
+        list.setAdapter(adapter);
+        swipe.setColorSchemeColors(Skin.brand(requireContext()));
+        swipe.setOnRefreshListener(this::load);
+        load();
+        return root;
+    }
+
+    @Override
+    public void refresh() {
+        load();
+    }
+
+    public void load() {
+        if (loading) return;
+        loading = true;
+        if (adapter.getItemCount() == 0) empty.setVisibility(View.GONE);
+        Comments.momentList(0, new Comments.MomentListCb() {
+            @Override public void ok(Comments.MomentPage page) {
+                loading = false;
+                if (!isAdded()) return;
+                swipe.setRefreshing(false);
+                adapter.set(page.items);
+                boolean none = page.items.isEmpty();
+                empty.setText(Comments.configured()
+                        ? "还没有人发说说\n点右下角「发说说」，说两句就发出去"
+                        : "还没配好后端，进「我的 · 站点设置」填一个地址");
+                empty.setVisibility(none ? View.VISIBLE : View.GONE);
+            }
+
+            @Override public void fail(String message) {
+                loading = false;
+                if (!isAdded()) return;
+                swipe.setRefreshing(false);
+                if (adapter.getItemCount() == 0) {
+                    empty.setText("读取失败：" + message + "\n下拉重试");
+                    empty.setVisibility(View.VISIBLE);
+                } else {
+                    U.toast(getContext(), "刷新失败：" + message);
+                }
+            }
+        });
+    }
+
+    private boolean mine(Comments.Moment m) {
+        return Account.loggedIn() && (m.uid.equals(Account.uid()) || Account.isAdmin());
+    }
+
+    private static String when(long ts) {
+        if (ts <= 0) return "";
+        long d = (System.currentTimeMillis() - ts) / 1000;
+        if (d < 60) return "刚刚";
+        if (d < 3600) return (d / 60) + " 分钟前";
+        if (d < 86400) return (d / 3600) + " 小时前";
+        if (d < 2592000) return (d / 86400) + " 天前";
+        return U.DATE.format(new java.util.Date(ts)).substring(0, 10);
+    }
+
+    private class Adapter extends RecyclerView.Adapter<Holder> {
+
+        private final List<Comments.Moment> items = new ArrayList<>();
+
+        void set(List<Comments.Moment> data) {
+            items.clear();
+            items.addAll(data);
+            notifyDataSetChanged();
+        }
+
+        @NonNull
+        @Override
+        public Holder onCreateViewHolder(@NonNull ViewGroup parent, int viewType) {
+            return new Holder(LayoutInflater.from(parent.getContext())
+                    .inflate(R.layout.item_moment, parent, false));
+        }
+
+        @Override
+        public void onBindViewHolder(@NonNull Holder h, int position) {
+            final Comments.Moment m = items.get(position);
+            Av.bind(h.av, m.name, m.avatar, 13f);
+            h.name.setText(m.name.isEmpty() ? "读者" : m.name);
+            h.time.setText(when(m.createdAt));
+            h.text.setText(m.text);
+            h.text.setVisibility(m.text.isEmpty() ? View.GONE : View.VISIBLE);
+
+            h.images.removeAllViews();
+            if (!m.images.isEmpty()) {
+                float d = h.images.getResources().getDisplayMetrics().density;
+                h.images.removeAllViews();
+                if (m.images.size() == 1) {
+                    ImageView iv = new ImageView(h.images.getContext());
+                    LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                            LinearLayout.LayoutParams.MATCH_PARENT, (int) (230 * d));
+                    lp.topMargin = (int) (12 * d);
+                    iv.setLayoutParams(lp);
+                    iv.setScaleType(ImageView.ScaleType.CENTER_CROP);
+                    Pics.load(iv, m.images.get(0), 10);
+                    h.images.addView(iv);
+                } else {
+                    int rows = (m.images.size() + 1) / 2;
+                    for (int r = 0; r < rows; r++) {
+                        LinearLayout row = new LinearLayout(h.images.getContext());
+                        row.setOrientation(LinearLayout.HORIZONTAL);
+                        LinearLayout.LayoutParams rl = new LinearLayout.LayoutParams(
+                                LinearLayout.LayoutParams.MATCH_PARENT, (int) (126 * d));
+                        rl.topMargin = (int) (12 * d);
+                        row.setLayoutParams(rl);
+                        for (int c = 0; c < 2; c++) {
+                            int at = r * 2 + c;
+                            ImageView iv = new ImageView(h.images.getContext());
+                            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0,
+                                    LinearLayout.LayoutParams.MATCH_PARENT, 1f);
+                            if (c == 1) lp.leftMargin = (int) (6 * d);
+                            iv.setLayoutParams(lp);
+                            iv.setScaleType(ImageView.ScaleType.CENTER_CROP);
+                            if (at < m.images.size()) {
+                                Pics.load(iv, m.images.get(at), 10);
+                            } else {
+                                iv.setAlpha(0f);
+                            }
+                            row.addView(iv);
+                        }
+                        h.images.addView(row);
+                    }
+                }
+            }
+
+            if (mine(m) || (Account.loggedIn() && m.uid.equals(Account.uid()))) {
+                h.del.setVisibility(View.VISIBLE);
+                h.del.setOnClickListener(v -> new androidx.appcompat.app.AlertDialog.Builder(requireContext())
+                        .setTitle("删掉这条说说？")
+                        .setMessage("删除后官网和你的个人主页都会消失。")
+                        .setNegativeButton("留着", null)
+                        .setPositiveButton("删除", (d1, w) -> Comments.momentDelete(m.id, new Comments.DoneCb() {
+                            @Override public void ok() {
+                                load();
+                                U.toast(getContext(), "已删除");
+                            }
+
+                            @Override public void fail(String message) {
+                                U.toast(getContext(), "删除失败：" + message);
+                            }
+                        }))
+                        .show());
+            } else {
+                h.del.setVisibility(View.GONE);
+            }
+
+            h.av.setOnClickListener(v -> UserPageActivity.open(requireContext(), m.uid, m.name));
+            h.name.setOnClickListener(v -> UserPageActivity.open(requireContext(), m.uid, m.name));
+        }
+
+        @Override
+        public int getItemCount() {
+            return items.size();
+        }
+    }
+
+    static class Holder extends RecyclerView.ViewHolder {
+        final TextView av;
+        final TextView name;
+        final TextView time;
+        final TextView text;
+        final TextView del;
+        final LinearLayout images;
+
+        Holder(@NonNull View v) {
+            super(v);
+            av = v.findViewById(R.id.m_av);
+            name = v.findViewById(R.id.m_name);
+            time = v.findViewById(R.id.m_time);
+            text = v.findViewById(R.id.m_text);
+            del = v.findViewById(R.id.m_del);
+            images = v.findViewById(R.id.m_images);
+        }
+    }
+}

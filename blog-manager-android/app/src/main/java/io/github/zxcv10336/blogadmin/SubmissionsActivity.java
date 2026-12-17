@@ -86,7 +86,7 @@ public class SubmissionsActivity extends SubmitActivity {
     private View row(final Comments.Submit s) {
         LinearLayout box = new LinearLayout(this);
         box.setOrientation(LinearLayout.VERTICAL);
-        box.setBackgroundResource(R.drawable.bg_dialog);
+        box.setBackgroundResource(R.drawable.bg_glass_sheet);
         int pad = dp(14);
         box.setPadding(pad, pad, pad, pad);
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
@@ -99,7 +99,7 @@ public class SubmissionsActivity extends SubmitActivity {
         head.setGravity(Gravity.CENTER_VERTICAL);
 
         TextView t = new TextView(this);
-        t.setText(s.title);
+        t.setText(titleOf(s));
         t.setTextSize(13.5f);
         t.setTextColor(getColor(R.color.ink));
         t.setTypeface(t.getTypeface(), Typeface.BOLD);
@@ -116,7 +116,8 @@ public class SubmissionsActivity extends SubmitActivity {
 
         TextView meta = new TextView(this);
         meta.setText("投稿人 " + (s.name.isEmpty() ? "匿名读者" : s.name) + "  ·  "
-                + U.DATE.format(new java.util.Date(s.createdAt)) + "  ·  " + count(s.content) + " 字");
+                + U.DATE.format(new java.util.Date(s.createdAt)) + "  ·  "
+                + (s.isMoment() ? "说说" : count(s.content) + " 字"));
         meta.setTextSize(10f);
         meta.setTextColor(getColor(R.color.ink_soft));
         meta.setPadding(0, dp(4), 0, 0);

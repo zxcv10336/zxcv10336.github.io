@@ -2,7 +2,7 @@
 <androidx.core.widget.NestedScrollView xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="?attr/cPaper"
+    android:background="@drawable/bg_ambient"
     android:clipToPadding="false"
     android:paddingBottom="86dp"
     android:scrollbars="none">
@@ -20,7 +20,7 @@
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:background="@drawable/bg_dialog"
+            android:background="@drawable/bg_glass_sheet"
             android:orientation="vertical"
             android:padding="18dp">
 
@@ -91,7 +91,7 @@
                     android:layout_width="0dp"
                     android:layout_height="42dp"
                     android:layout_weight="1"
-                    android:background="@drawable/bg_dialog_btn_filled"
+                    android:background="@drawable/bg_glass_btn_filled"
                     android:gravity="center"
                     android:text="登录"
                     android:textColor="?attr/cOnBrand"
@@ -104,7 +104,7 @@
                     android:layout_height="42dp"
                     android:layout_marginStart="10dp"
                     android:layout_weight="1"
-                    android:background="@drawable/bg_dialog_btn_outline"
+                    android:background="@drawable/bg_glass_btn_outline"
                     android:gravity="center"
                     android:text="注册账号"
                     android:textColor="?attr/cInk"
@@ -124,7 +124,7 @@
                     android:layout_width="0dp"
                     android:layout_height="40dp"
                     android:layout_weight="1"
-                    android:background="@drawable/bg_dialog_btn_outline"
+                    android:background="@drawable/bg_glass_btn_outline"
                     android:gravity="center"
                     android:text="编辑资料"
                     android:textColor="?attr/cInk"
@@ -136,7 +136,7 @@
                     android:layout_height="40dp"
                     android:layout_marginStart="8dp"
                     android:layout_weight="1"
-                    android:background="@drawable/bg_dialog_btn_outline"
+                    android:background="@drawable/bg_glass_btn_outline"
                     android:gravity="center"
                     android:text="改密码"
                     android:textColor="?attr/cInkSoft"
@@ -148,7 +148,7 @@
                     android:layout_height="40dp"
                     android:layout_marginStart="8dp"
                     android:layout_weight="1"
-                    android:background="@drawable/bg_dialog_btn_outline"
+                    android:background="@drawable/bg_glass_btn_outline"
                     android:gravity="center"
                     android:text="退出"
                     android:textColor="?attr/cBrand"
@@ -162,7 +162,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="12dp"
-            android:background="@drawable/bg_dialog"
+            android:background="@drawable/bg_glass_sheet"
             android:gravity="center_vertical"
             android:orientation="horizontal"
             android:paddingStart="18dp"
@@ -205,7 +205,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="12dp"
-            android:background="@drawable/bg_dialog"
+            android:background="@drawable/bg_glass_sheet"
             android:orientation="vertical" />
     </LinearLayout>
 </androidx.core.widget.NestedScrollView>

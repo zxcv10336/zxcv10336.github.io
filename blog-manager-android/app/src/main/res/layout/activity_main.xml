@@ -122,6 +122,41 @@
                 app:singleLine="true"
                 app:singleSelection="true" />
         </HorizontalScrollView>
+
+        <!-- 文章 / 动态：两个模块的入口，压在同一块顶栏玻璃上 -->
+        <LinearLayout
+            android:id="@+id/seg"
+            android:layout_width="match_parent"
+            android:layout_height="34dp"
+            android:layout_marginStart="18dp"
+            android:layout_marginTop="2dp"
+            android:layout_marginEnd="18dp"
+            android:background="@drawable/bg_glass_outline"
+            android:orientation="horizontal"
+            android:padding="3dp">
+
+            <TextView
+                android:id="@+id/seg_posts"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_weight="1"
+                android:background="@drawable/bg_pill_brand"
+                android:gravity="center"
+                android:text="文章"
+                android:textColor="?attr/cOnBrand"
+                android:textSize="12sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/seg_moments"
+                android:layout_width="0dp"
+                android:layout_height="match_parent"
+                android:layout_weight="1"
+                android:gravity="center"
+                android:text="动态"
+                android:textColor="@color/ink_faint"
+                android:textSize="12sp" />
+        </LinearLayout>
     </LinearLayout>
 
     <!-- 内容与底栏叠在同一层，底栏半透明，能看见下面滚过的内容 -->

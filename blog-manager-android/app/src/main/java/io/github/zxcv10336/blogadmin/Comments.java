@@ -479,6 +479,11 @@ public final class Comments {
         public String publishedPath = "";
         public long createdAt;
         public long reviewedAt;
+        public String kind = "post";
+        public String text = "";
+        public java.util.List<String> images = new ArrayList<>();
+
+        public boolean isMoment() { return "moment".equals(kind); }
     }
 
     public interface SubmitListCb {
@@ -497,6 +502,13 @@ public final class Comments {
         s.status = o.optString("status", "pending");
         s.reason = o.optString("reason");
         s.publishedPath = o.optString("publishedPath");
+        s.kind = o.optString("kind", "post");
+        s.text = o.optString("text", "");
+        JSONArray imgs = o.optJSONArray("images");
+        for (int i = 0; imgs != null && i < imgs.length(); i++) {
+            String u = imgs.optString(i, "");
+            if (!u.isEmpty()) s.images.add(u);
+        }
         s.createdAt = o.optLong("createdAt");
         s.reviewedAt = o.optLong("reviewedAt");
         return s;
@@ -1330,6 +1342,183 @@ public final class Comments {
         it.parentId = o.optString("parentId", "");
         it.replyToName = o.optString("replyToName", "");
         return it;
+    }
+
+
+    // ---------- 说说（动态） ----------
+    public static class Moment {
+        public String id = "";
+        public String text = "";
+        public java.util.List<String> images = new ArrayList<>();
+        public String uid = "";
+        public String name = "";
+        public String avatar = "";
+        public long createdAt;
+        public int likes;
+
+        static Moment parse(JSONObject o) {
+            Moment m = new Moment();
+            if (o == null) return m;
+            m.id = o.optString("id", "");
+            m.text = o.optString("text", "");
+            m.uid = o.optString("uid", "");
+            m.name = o.optString("name", "");
+            m.avatar = o.optString("avatar", "");
+            m.createdAt = o.optLong("createdAt", 0L);
+            m.likes = o.optInt("likes", 0);
+            JSONArray a = o.optJSONArray("images");
+            for (int i = 0; a != null && i < a.length(); i++) {
+                String u = a.optString(i, "");
+                if (!u.isEmpty()) m.images.add(u);
+            }
+            return m;
+        }
+    }
+
+    public static class MomentPage {
+        public java.util.List<Moment> items = new ArrayList<>();
+        public int total = 0;
+        public boolean hasMore = false;
+    }
+
+    public interface MomentListCb {
+        void ok(MomentPage page);
+        void fail(String message);
+    }
+
+    /** 公开说说流，按时间倒序。 */
+    public static void momentList(int skip, MomentListCb cb) {
+        new Thread(() -> {
+            try {
+                JSONObject res = call(new JSONObject().put("action", "momentlist").put("skip", skip).put("size", 20));
+                JSONObject d = res.optJSONObject("data");
+                MomentPage page = new MomentPage();
+                if (d != null) {
+                    page.total = d.optInt("total", 0);
+                    page.hasMore = d.optBoolean("hasMore", false);
+                    JSONArray arr = d.optJSONArray("items");
+                    for (int i = 0; arr != null && i < arr.length(); i++) {
+                        page.items.add(Moment.parse(arr.optJSONObject(i)));
+                    }
+                }
+                MAIN.post(() -> cb.ok(page));
+            } catch (Exception e) {
+                MAIN.post(() -> cb.fail(msg(e)));
+            }
+        }, "moment-list").start();
+    }
+
+    /** 发一条说说：先传图拿 id，再提交审核。 */
+    public static void momentAdd(String text, java.util.List<String> imageIds, DoneCb cb) {
+        final String auth = Account.token();
+        if (auth.isEmpty()) { MAIN.post(() -> cb.fail("登录后才能发说说")); return; }
+        new Thread(() -> {
+            try {
+                JSONArray ids = new JSONArray();
+                for (String id : imageIds) ids.put(id);
+                call(new JSONObject()
+                        .put("action", "momentadd")
+                        .put("token", auth)
+                        .put("text", text)
+                        .put("imageIds", ids));
+                MAIN.post(cb::ok);
+            } catch (Exception e) {
+                MAIN.post(() -> cb.fail(msg(e)));
+            }
+        }, "moment-add").start();
+    }
+
+    public static void momentDelete(String id, DoneCb cb) {
+        final String auth = authToken();
+        if (auth.isEmpty()) { MAIN.post(() -> cb.fail("没有权限")); return; }
+        new Thread(() -> {
+            try {
+                call(new JSONObject().put("action", "momentdel").put("token", auth).put("id", id));
+                MAIN.post(cb::ok);
+            } catch (Exception e) {
+                MAIN.post(() -> cb.fail(msg(e)));
+            }
+        }, "moment-del").start();
+    }
+
+    /** 个人主页：资料 + 已上线文章 + 已上线说说。 */
+    public static class UserPage {
+        public Card user = new Card();
+        public final java.util.List<Submit> posts = new ArrayList<>();
+        public final java.util.List<Moment> moments = new ArrayList<>();
+    }
+
+    public interface UserPageCb {
+        void ok(UserPage page);
+        void fail(String message);
+    }
+
+    public static void userPage(String uid, String name, UserPageCb cb) {
+        new Thread(() -> {
+            try {
+                JSONObject body = new JSONObject().put("action", "userpage");
+                if (uid != null && !uid.isEmpty()) body.put("uid", uid);
+                if (name != null && !name.isEmpty()) body.put("name", name);
+                JSONObject d = call(body).optJSONObject("data");
+                UserPage page = new UserPage();
+                JSONObject u = d == null ? null : d.optJSONObject("user");
+                if (u != null) {
+                    page.user.uid = u.optString("uid", "");
+                    page.user.name = u.optString("name", "");
+                    page.user.avatar = u.optString("avatar", "");
+                    page.user.bio = u.optString("bio", "");
+                    page.user.role = u.optString("role", "user");
+                    page.user.createdAt = u.optLong("createdAt", 0L);
+                }
+                JSONArray ps = d == null ? null : d.optJSONArray("posts");
+                for (int i = 0; ps != null && i < ps.length(); i++) {
+                    JSONObject o = ps.optJSONObject(i);
+                    Submit sp = new Submit();
+                    sp.id = o.optString("id", "");
+                    sp.title = o.optString("title", "");
+                    sp.intro = o.optString("intro", "");
+                    sp.publishedPath = o.optString("path", "");
+                    sp.status = "published";
+                    sp.createdAt = o.optLong("createdAt", 0L);
+                    sp.name = page.user.name;
+                    sp.uid = page.user.uid;
+                    page.posts.add(sp);
+                }
+                JSONArray ms = d == null ? null : d.optJSONArray("moments");
+                for (int i = 0; ms != null && i < ms.length(); i++) {
+                    Moment m = Moment.parse(ms.optJSONObject(i));
+                    m.uid = page.user.uid;
+                    m.name = page.user.name;
+                    m.avatar = page.user.avatar;
+                    page.moments.add(m);
+                }
+                MAIN.post(() -> cb.ok(page));
+            } catch (Exception e) {
+                MAIN.post(() -> cb.fail(msg(e)));
+            }
+        }, "user-page").start();
+    }
+
+    // ---------- 说说配图：切块上传，后端给一个公开地址 ----------
+    public static String momentImageBegin(long size, String mime) throws Exception {
+        JSONObject res = call(new JSONObject()
+                .put("action", "momentimgbegin")
+                .put("token", Account.token())
+                .put("mime", mime)
+                .put("size", size));
+        JSONObject d = res.optJSONObject("data");
+        String id = d == null ? "" : d.optString("fileId", "");
+        if (id.isEmpty()) throw new Exception("图床没有返回文件号");
+        return id;
+    }
+
+    public static void momentImageChunk(String fileId, int idx, String base64) throws Exception {
+        call(new JSONObject()
+                .put("action", "momentimgchunk")
+                .put("token", Account.token())
+                .put("fileId", fileId)
+                .put("idx", idx)
+                .put("data", base64));
     }
 
     static String msgOf(Exception e) { return msg(e); }

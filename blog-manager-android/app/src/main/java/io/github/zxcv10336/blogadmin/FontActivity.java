@@ -61,7 +61,7 @@ public class FontActivity extends BaseActivity {
         card.setTextColor(Skin.inkSoft(this));
         card.setLineSpacing(dp(4), 1f);
         card.setPadding(dp(16), dp(14), dp(16), dp(14));
-        card.setBackgroundResource(R.drawable.bg_dialog);
+        card.setBackgroundResource(R.drawable.bg_glass_sheet);
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         lp.topMargin = dp(14);
@@ -97,7 +97,7 @@ public class FontActivity extends BaseActivity {
         LinearLayout card = new LinearLayout(this);
         card.setOrientation(LinearLayout.HORIZONTAL);
         card.setGravity(Gravity.CENTER_VERTICAL);
-        card.setBackgroundResource(R.drawable.bg_dialog);
+        card.setBackgroundResource(R.drawable.bg_glass_sheet);
         card.setPadding(dp(14), dp(12), dp(14), dp(12));
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);

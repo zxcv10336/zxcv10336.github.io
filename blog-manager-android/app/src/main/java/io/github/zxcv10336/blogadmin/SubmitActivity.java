@@ -128,7 +128,7 @@ public class SubmitActivity extends BaseActivity {
     private View row(final Comments.Submit s) {
         LinearLayout box = new LinearLayout(this);
         box.setOrientation(LinearLayout.VERTICAL);
-        box.setBackgroundResource(R.drawable.bg_dialog);
+        box.setBackgroundResource(R.drawable.bg_glass_sheet);
         int pad = dp(14);
         box.setPadding(pad, pad, pad, pad);
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
@@ -193,9 +193,25 @@ public class SubmitActivity extends BaseActivity {
         return s == null ? 0 : s.replaceAll("\\s", "").length();
     }
 
+    protected String titleOf(Comments.Submit s) {
+        if (s != null && s.isMoment()) {
+            String t = s.text == null ? "" : s.text.replaceAll("\\s+", " ").trim();
+            return t.isEmpty() ? "说说" : "说说 · " + U.ellipsis(t, 18);
+        }
+        return s == null ? "" : s.title;
+    }
+
+    protected String bodyOf(Comments.Submit s) {
+        if (s == null) return "";
+        if (!s.isMoment()) return s.content;
+        StringBuilder sb = new StringBuilder(s.text == null ? "" : s.text);
+        if (!s.images.isEmpty()) sb.append("\n\n[配图 ").append(s.images.size()).append(" 张]");
+        return sb.toString();
+    }
+
     protected void showDetail(Comments.Submit s, boolean review) {
         TextView bodyView = new TextView(this);
-        bodyView.setText(s.content);
+        bodyView.setText(bodyOf(s));
         bodyView.setTextSize(13f);
         bodyView.setTextColor(Skin.ink(this));
         bodyView.setLineSpacing(dp(4), 1f);
@@ -206,12 +222,12 @@ public class SubmitActivity extends BaseActivity {
         scroll.addView(bodyView);
 
         MaterialAlertDialogBuilder b = new MaterialAlertDialogBuilder(this)
-                .setTitle(s.title)
+                .setTitle(titleOf(s))
                 .setView(scroll)
                 .setNegativeButton("关闭", null);
         if (review) {
             b.setNeutralButton("退回", (d, w) -> askReject(s));
-            b.setPositiveButton("发布上线", (d, w) -> confirmPublish(s));
+            b.setPositiveButton(s.isMoment() ? "通过上线" : "发布上线", (d, w) -> confirmPublish(s));
         }
         b.show();
     }
@@ -223,7 +239,7 @@ public class SubmitActivity extends BaseActivity {
         int pad = dp(18);
         input.setPadding(pad, dp(8), pad, 0);
         new MaterialAlertDialogBuilder(this)
-                .setTitle("退回《" + s.title + "》")
+                .setTitle("退回《" + titleOf(s) + "》")
                 .setView(input)
                 .setNegativeButton("取消", null)
                 .setPositiveButton("退回", (d, w) -> review(s, false, input.getText().toString().trim()))
@@ -231,6 +247,15 @@ public class SubmitActivity extends BaseActivity {
     }
 
     protected void confirmPublish(Comments.Submit s) {
+        if (s.isMoment()) {
+            new MaterialAlertDialogBuilder(this)
+                    .setTitle("这条说说过审上线？")
+                    .setMessage("说说不进仓库，通过后立刻出现在官网「动态」和作者个人主页。")
+                    .setNegativeButton("再想想", null)
+                    .setPositiveButton("通过", (d, w) -> review(s, true, ""))
+                    .show();
+            return;
+        }
         new MaterialAlertDialogBuilder(this)
                 .setTitle("发布《" + s.title + "》？")
                 .setMessage("会用你的 GitHub 令牌把它提交到仓库并自动部署。")

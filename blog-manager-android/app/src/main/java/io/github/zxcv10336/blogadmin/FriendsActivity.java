@@ -94,7 +94,7 @@ public class FriendsActivity extends BaseActivity {
             empty.setLineSpacing(dp(4), 1f);
             int pad = dp(14);
             empty.setPadding(pad, pad, pad, pad);
-            empty.setBackgroundResource(R.drawable.bg_dialog);
+            empty.setBackgroundResource(R.drawable.bg_glass_sheet);
             list.addView(empty);
             return;
         }
@@ -104,7 +104,7 @@ public class FriendsActivity extends BaseActivity {
     private View row(final Comments.Friend f) {
         LinearLayout box = new LinearLayout(this);
         box.setOrientation(LinearLayout.VERTICAL);
-        box.setBackgroundResource(R.drawable.bg_dialog);
+        box.setBackgroundResource(R.drawable.bg_glass_sheet);
         int pad = dp(14);
         box.setPadding(pad, pad, pad, pad);
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
