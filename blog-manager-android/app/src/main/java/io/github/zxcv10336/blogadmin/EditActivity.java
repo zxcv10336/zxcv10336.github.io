@@ -81,7 +81,7 @@ public class EditActivity extends BaseActivity {
         setContentView(R.layout.activity_edit);
 
         toolbar = findViewById(R.id.toolbar);
-        padTop(findViewById(R.id.root));
+        padTop(findViewById(R.id.toolbar));
         padBottom(findViewById(R.id.bottom_bar));
         toolbar.setNavigationOnClickListener(v -> finish());
 
