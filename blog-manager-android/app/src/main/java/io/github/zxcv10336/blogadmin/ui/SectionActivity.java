@@ -330,6 +330,23 @@ public class SectionActivity extends BaseActivity {
                     };
                     note = b.configured() ? "已填地址，可直接切过去用" : "还没填地址，填完才能启用";
                 } else {
+                    // Supabase 免费额度按流量算，官方接口又不给这个数，
+                    // 所以流量是后端自己按响应字节攒的（自 2026-12-18 起开始记）。
+                    long usedBytes = -1;
+                    long limitBytes = 5L * 1024 * 1024 * 1024;
+                    int calls = -1;
+                    String month = "";
+                    try {
+                        org.json.JSONObject u = io.github.zxcv10336.blogadmin.Comments.usage();
+                        org.json.JSONObject ud = u.optJSONObject("data");
+                        if (ud != null) {
+                            usedBytes = ud.optLong("bytes", 0);
+                            limitBytes = ud.optLong("limit", limitBytes);
+                            calls = ud.optInt("calls", 0);
+                            month = ud.optString("month", "");
+                        }
+                    } catch (Throwable ignored) {
+                    }
                     org.json.JSONObject res = io.github.zxcv10336.blogadmin.Comments.adminStats();
                     org.json.JSONObject d = res.optJSONObject("data");
                     if (d == null) throw new Exception("没有返回统计数据");
@@ -344,6 +361,10 @@ public class SectionActivity extends BaseActivity {
                                     .append(o.optInt("count"));
                         }
                     }
+                    String flow = usedBytes < 0 ? "—"
+                            : size(usedBytes) + " / " + size(limitBytes);
+                    String left = usedBytes < 0 ? "—"
+                            : size(Math.max(0, limitBytes - usedBytes));
                     rows = new String[][]{
                             {"评论总数", String.valueOf(d.optInt("total"))},
                             {"今日新增", String.valueOf(d.optInt("today"))},
@@ -352,8 +373,14 @@ public class SectionActivity extends BaseActivity {
                             {"覆盖页面", String.valueOf(d.optInt("pages"))},
                             {"置顶评论", String.valueOf(d.optInt("pinned"))},
                             {"热门页面", top.length() == 0 ? "—" : top.toString()},
+                            {"本月流量", flow},
+                            {"剩余流量", left},
+                            {"本月请求", calls < 0 ? "—" : (calls + " / 50 万次")},
                     };
-                    note = "数据库 Postgres 单表 docs，免费额度 500MB";
+                    note = "免费额度：流量 5GB/月（另有 5GB 缓存流量）、数据库 500MB、"
+                            + "文件 1GB、月活 5 万、函数 50 万次/月、2 个项目；"
+                            + "整月流量看 Supabase 控制台，" + (month.isEmpty() ? "本月" : month)
+                            + " 的数按后端响应字节自己量，从 v1.44.9 开始记";
                 }
             } catch (Throwable e) {
                 note = "统计拉不到：" + shortErr(e);
@@ -369,6 +396,17 @@ public class SectionActivity extends BaseActivity {
                 }
             });
         }, "backend-stats").start();
+    }
+
+    /** 字节换成人话：<1MB 给 KB，其余给 MB/GB。 */
+    private static String size(long bytes) {
+        if (bytes < 0) return "—";
+        if (bytes < 1024) return bytes + " B";
+        double kb = bytes / 1024.0;
+        if (kb < 1024) return String.format(java.util.Locale.CHINA, "%.0f KB", kb);
+        double mb = kb / 1024.0;
+        if (mb < 1024) return String.format(java.util.Locale.CHINA, "%.1f MB", mb);
+        return String.format(java.util.Locale.CHINA, "%.2f GB", mb / 1024.0);
     }
 
     private static String shortPage(String key) {

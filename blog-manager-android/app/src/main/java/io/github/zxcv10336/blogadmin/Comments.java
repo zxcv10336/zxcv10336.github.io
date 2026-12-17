@@ -1329,6 +1329,11 @@ public final class Comments {
         return call(new JSONObject().put("action", "stats").put("token", authToken()));
     }
 
+    /** 本月出站流量：后端自己按响应字节攒的，官方接口查不到这个数。 */
+    public static JSONObject usage() throws Exception {
+        return call(new JSONObject().put("action", "usage"));
+    }
+
     static JSONObject call(JSONObject body) throws Exception {
         java.util.List<Backends.B> list = Backends.candidates(App.ctx());
         if (list.isEmpty()) {
