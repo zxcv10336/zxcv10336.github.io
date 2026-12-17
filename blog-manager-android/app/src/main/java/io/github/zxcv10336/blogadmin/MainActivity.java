@@ -208,19 +208,20 @@ public class MainActivity extends BaseActivity {
     }
 
     private void switchTab(int next) {
-        if (tab == next) {
-            if (next == TAB_POSTS && postsFragment != null) postsFragment.refresh();
-            if (next == TAB_DM && dmFragment != null) dmFragment.refresh();
-            return;
-        }
-        if (next == TAB_POSTS && shown != null && (shown == momentsFragment || shown == postsFragment)) {
-            Fragment want = feedMoments ? momentsFragment : postsFragment;
-            if (want != null && want != shown) {
-                getSupportFragmentManager().beginTransaction().hide(shown).show(want).commit();
-                shown = want;
+        // 点底栏「文章」= 回到文章模块，动态页收起来
+        if (next == TAB_POSTS && feedMoments) {
+            feedMoments = false;
+            if (shown == momentsFragment && postsFragment != null) {
+                getSupportFragmentManager().beginTransaction()
+                        .hide(momentsFragment).show(postsFragment).commit();
+                shown = postsFragment;
             }
-            paintNav();
             paintFeed();
+        }
+        if (tab == next) {
+            if (next == TAB_POSTS && shown == postsFragment && postsFragment != null) postsFragment.refresh();
+            else if (next == TAB_POSTS && shown == momentsFragment && momentsFragment != null) momentsFragment.refresh();
+            if (next == TAB_DM && dmFragment != null) dmFragment.refresh();
             return;
         }
         Fragment target = next == TAB_POSTS ? postsFragment : next == TAB_DM ? dmFragment : meFragment;
