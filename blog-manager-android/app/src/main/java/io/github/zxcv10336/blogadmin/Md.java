@@ -83,6 +83,18 @@ public final class Md {
     private static String htmlToMd(String s) {
         if (s == null) return "";
         if (s.indexOf('<') < 0) return s;
+        // 代码块里的尖括号是示例，不能当标签洗掉：按 ``` 切开，只处理正文段
+        String[] parts = s.split("```", -1);
+        StringBuilder sb = new StringBuilder(s.length());
+        for (int i = 0; i < parts.length; i++) {
+            sb.append(i % 2 == 0 ? htmlOne(parts[i]) : parts[i]);
+            if (i < parts.length - 1) sb.append("```");
+        }
+        return sb.toString();
+    }
+
+    private static String htmlOne(String s) {
+        if (s.indexOf('<') < 0) return s;
         s = s.replaceAll("(?is)<!--.*?-->", "");
         s = H_A_IMG.matcher(s).replaceAll("![]($2)");
         s = H_IMG.matcher(s).replaceAll("![]($1)");
@@ -90,8 +102,7 @@ public final class Md {
         s = s.replaceAll("(?i)<br\\s*/?>", "\n");
         s = s.replaceAll("(?i)</(p|div|section|figure|figcaption|h[1-6]|li|tr)>", "\n\n");
         s = s.replaceAll("(?i)<hr\\s*/?>", "\n---\n");
-        s = H_TAG.matcher(s).replaceAll("");
-        return s;
+        return H_TAG.matcher(s).replaceAll("");
     }
 
     private Md() {
