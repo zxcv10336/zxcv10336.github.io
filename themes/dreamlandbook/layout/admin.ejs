@@ -197,6 +197,7 @@
       // 云函数前的网关会缓存 POST 响应，带上时间戳避免拿到旧列表
       function apiUrl() { return API + '?_t=' + Date.now() + Math.floor(Math.random() * 1000); }
   var TOKEN_KEY = 'sqc_user_token';
+  var USER_KEY = 'sqc_user';
   var token = '';
   var user = null;
   var mode = 'login';
@@ -204,6 +205,9 @@
   var scope = 'all';
 
   try { token = localStorage.getItem(TOKEN_KEY) || ''; } catch (e) { token = ''; }
+  // 先把上次登录成功时存下的账号信息画出来，别让页面空等接口
+  try { user = JSON.parse(localStorage.getItem(USER_KEY) || 'null'); } catch (e) { user = null; }
+  try { if (token && !user) { var r = localStorage.getItem('sqc_role'); if (r) user = { name: '', role: r, cached: true }; } } catch (e) {}
 
   var el = function (id) { return document.getElementById(id); };
   var whoText = el('adm-who-text'), rolePill = el('adm-role');
@@ -1026,7 +1030,10 @@
   function refreshMe() {
     if (!token) return Promise.resolve(user);
     return post({ action: 'me', token: token }).then(function (res) {
-      if (res && res.ok && res.data && res.data.user) user = res.data.user;
+      if (res && res.ok && res.data && res.data.user) {
+        user = res.data.user;
+        try { localStorage.setItem(USER_KEY, JSON.stringify(user)); } catch (e) {}
+      }
       return user;
     }).catch(function () { return user; });
   }
@@ -1091,7 +1098,8 @@
   function paint() {
     if (user) {
       try { if (user.role) localStorage.setItem('sqc_role', user.role); } catch (e) {}
-      whoText.textContent = '已登录 · ' + user.name;
+      whoText.textContent = user.name ? ('已登录 · ' + user.name) : '已登录';
+      try { localStorage.setItem(USER_KEY, JSON.stringify(user)); } catch (e) {}
       rolePill.hidden = !isAdmin();
       el('adm-login').hidden = true;
       el('adm-register').hidden = true;
@@ -1160,7 +1168,11 @@
   el('adm-logout').addEventListener('click', function () {
     var t = token;
     token = ''; user = null;
-    try { localStorage.removeItem(TOKEN_KEY); } catch (e) {}
+    try {
+      localStorage.removeItem(TOKEN_KEY);
+      localStorage.removeItem(USER_KEY);
+      localStorage.removeItem('sqc_role');
+    } catch (e) {}
     post({ action: 'logout', token: t }).catch(function () {});
     paint();
   });
@@ -1190,6 +1202,7 @@
         user = res.data.user;
         try {
           localStorage.setItem(TOKEN_KEY, token);
+          if (user) localStorage.setItem(USER_KEY, JSON.stringify(user));
           if (user && user.role) localStorage.setItem('sqc_role', user.role);
         } catch (e) {}
         closeForm();
@@ -1699,6 +1712,9 @@
 
   function boot() {
     if (!token) { paint(); return; }
+    // 有缓存账号就先画出来，接口慢也不至于让人盯着「未登录」
+    if (user) paint();
+    post({ action: 'ping' }).catch(function () {});
     post({ action: 'me', token: token }).then(function (res) {
       if (res && res.ok && res.data && res.data.user) {
         user = res.data.user;
@@ -1706,7 +1722,11 @@
         user = user || null;
       } else {
         token = '';
-        try { localStorage.removeItem(TOKEN_KEY); } catch (e) {}
+        try {
+      localStorage.removeItem(TOKEN_KEY);
+      localStorage.removeItem(USER_KEY);
+      localStorage.removeItem('sqc_role');
+    } catch (e) {}
         user = null;
       }
       paint();

@@ -172,6 +172,37 @@
     }).join('')
   }
 
+  /** 发布框顶部那句身份提示：有登录态就显示是谁，没有才引导去登录。 */
+  function paintWho() {
+    var who = el('mom-who')
+    if (!who) return
+    if (state.user && state.user.name) {
+      who.innerHTML = '以 <b>' + esc(state.user.name) + '</b> 的身份发'
+    } else if (state.token) {
+      who.innerHTML = '以你登录的账号发'
+    } else {
+      who.innerHTML = '先 <a href="/admin/">登录</a>才能发说说，读者账号就行'
+    }
+  }
+
+  /** 只存了 token、没存账号时，去后端问一次是谁。 */
+  function hydrateAuth() {
+    if (!state.token || (state.user && state.user.name)) return Promise.resolve()
+    return post({ action: 'me', token: state.token }).then(function (res) {
+      if (res && res.ok && res.data && res.data.user) {
+        state.user = res.data.user
+        try { localStorage.setItem(USER_KEY, JSON.stringify(state.user)) } catch (e) {}
+        paintWho()
+      } else if (res && (res.error === 'session_expired' || res.error === 'no_token')) {
+        state.token = ''
+        state.user = null
+        try { localStorage.removeItem(TOKEN_KEY); localStorage.removeItem(USER_KEY) } catch (e) {}
+        paintWho()
+      }
+      return null
+    }).catch(function () { return null })
+  }
+
   function bindCompose() {
     var who = el('mom-who')
     var text = el('mom-text')
@@ -179,11 +210,7 @@
     var msg = el('mom-msg')
     var len = el('mom-len')
     if (!send) return
-    if (state.user && state.user.name) {
-      who.innerHTML = '以 <b>' + esc(state.user.name) + '</b> 的身份发'
-    } else {
-      who.innerHTML = '先 <a href="/admin/">登录</a>才能发说说，读者账号就行'
-    }
+    paintWho()
     text.addEventListener('input', function () {
       if (len) len.textContent = text.value.length
     })
@@ -353,6 +380,7 @@
     readAuth()
     bindCompose()
     bindUserPage()
+    hydrateAuth()
     if (el('mom-list')) loadMoments(false)
   }
 

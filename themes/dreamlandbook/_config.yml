@@ -11,12 +11,6 @@ nav:
   - title: 动态
     icon: ri-chat-smile-2-line
     url: /moments
-  - title: 分类
-    icon: ri-folder-3-line
-    url: /categories
-  - title: 标签
-    icon: ri-price-tag-3-line
-    url: /tags
   - title: 搜索
     icon: ri-search-line
     url: /search
