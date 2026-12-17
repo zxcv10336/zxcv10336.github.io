@@ -101,12 +101,13 @@ public class DmChatActivity extends BaseActivity {
         send = findViewById(R.id.dc_send);
         status = findViewById(R.id.dc_status);
         emojiPanel = findViewById(R.id.dc_emoji_panel);
-        padBottom(findViewById(R.id.dc_list));
+        // 底部停靠面板自己吞掉系统导航栏的高度，列表就不再垫一层，避免两段底色
 
         list.setLayoutManager(new LinearLayoutManager(this));
         adapter = new DmMsgAdapter();
         list.setAdapter(adapter);
 
+        padBottom(findViewById(R.id.dc_dock));
         send.setOnClickListener(v -> doSend());
         bindTools();
         Account.init(this);
@@ -192,22 +193,33 @@ public class DmChatActivity extends BaseActivity {
         }
         send.setEnabled(false);
         final String body = text;
+        // 先把气泡画上去，再等服务器回话：点发送就有反应，不用盯着输入框干等
+        final Comments.DmMsg mine = new Comments.DmMsg();
+        mine.content = body;
+        mine.createdAt = System.currentTimeMillis();
+        mine.mine = true;
+        mine.pending = true;
+        adapter.add(mine);
+        list.scrollToPosition(adapter.getItemCount() - 1);
+        input.setText("");
+        status.setText("");
+
         Comments.sendDm(uid, body, new Comments.DoneCb() {
             @Override public void ok() {
-                input.setText("");
-                status.setText("");
                 Comments.DmMsg m = new Comments.DmMsg();
                 m.content = body;
                 m.createdAt = System.currentTimeMillis();
                 m.mine = true;
-                adapter.add(m);
-                list.scrollToPosition(adapter.getItemCount() - 1);
+                adapter.replacePending(mine, m);
                 send.setEnabled(true);
             }
 
             @Override public void fail(String message) {
+                mine.pending = false;
+                mine.failed = true;
+                adapter.failPending(mine);
                 send.setEnabled(true);
-                status.setText("发送失败：" + message);
+                status.setText("没发出去：" + message);
             }
         });
     }

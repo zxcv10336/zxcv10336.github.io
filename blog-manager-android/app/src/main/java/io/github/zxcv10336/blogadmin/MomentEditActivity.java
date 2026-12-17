@@ -39,6 +39,8 @@ public class MomentEditActivity extends BaseActivity {
     private TextView send;
     private LinearLayout images;
     private final List<Uri> picked = new ArrayList<>();
+    private final List<String> keptImages = new ArrayList<>();
+    private String editingId = "";
     private boolean busy = false;
 
     private ActivityResultLauncher<PickVisualMediaRequest> picker;
@@ -52,6 +54,7 @@ public class MomentEditActivity extends BaseActivity {
         padTop(toolbar);
         toolbar.setNavigationOnClickListener(v -> finish());
 
+        editingId = getIntent().getStringExtra("edit_id") == null ? "" : getIntent().getStringExtra("edit_id");
         input = findViewById(R.id.me_text);
         count = findViewById(R.id.me_count);
         send = findViewById(R.id.me_send);
@@ -59,7 +62,7 @@ public class MomentEditActivity extends BaseActivity {
 
         picker = registerForActivityResult(new ActivityResultContracts.PickVisualMedia(), uri -> {
             if (uri == null) return;
-            if (picked.size() >= MAX_IMAGES) {
+            if (picked.size() + keptImages.size() >= MAX_IMAGES) {
                 Toast.makeText(this, "最多 4 张图", Toast.LENGTH_SHORT).show();
                 return;
             }
@@ -71,6 +74,17 @@ public class MomentEditActivity extends BaseActivity {
                 new PickVisualMediaRequest.Builder()
                         .setMediaType(ActivityResultContracts.PickVisualMedia.ImageOnly.INSTANCE)
                         .build()));
+
+        if (!editingId.isEmpty()) {
+            String old = getIntent().getStringExtra("edit_text");
+            input.setText(old == null ? "" : old);
+            input.setSelection(input.getText() == null ? 0 : input.getText().length());
+            ArrayList<String> imgs = getIntent().getStringArrayListExtra("edit_images");
+            if (imgs != null) keptImages.addAll(imgs);
+            toolbar.setTitle("编辑说说");
+            send.setText("重新提交审核");
+            renderImages();
+        }
 
         input.addTextChangedListener(new TextWatcher() {
             @Override public void beforeTextChanged(CharSequence s, int a, int b, int c) { }
@@ -85,13 +99,29 @@ public class MomentEditActivity extends BaseActivity {
 
     private void renderImages() {
         images.removeAllViews();
-        if (picked.isEmpty()) return;
+        float d = getResources().getDisplayMetrics().density;
+        for (int i = 0; i < keptImages.size(); i++) {
+            final int idx = i;
+            ImageView iv = new ImageView(this);
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT, (int) (150 * d));
+            lp.bottomMargin = (int) (10 * d);
+            iv.setLayoutParams(lp);
+            iv.setBackgroundResource(R.drawable.bg_dm_img);
+            iv.setScaleType(ImageView.ScaleType.CENTER_CROP);
+            io.github.zxcv10336.blogadmin.ui.Pics.load(iv, keptImages.get(idx), 10);
+            iv.setOnClickListener(v -> {
+                keptImages.remove(idx);
+                renderImages();
+            });
+            images.addView(iv);
+        }
         for (int i = 0; i < picked.size(); i++) {
             final int idx = i;
             ImageView iv = new ImageView(this);
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
-                    LinearLayout.LayoutParams.MATCH_PARENT, (int) (150 * getResources().getDisplayMetrics().density));
-            lp.bottomMargin = (int) (10 * getResources().getDisplayMetrics().density);
+                    LinearLayout.LayoutParams.MATCH_PARENT, (int) (150 * d));
+            lp.bottomMargin = (int) (10 * d);
             iv.setLayoutParams(lp);
             iv.setBackgroundResource(R.drawable.bg_dm_img);
             iv.setImageURI(picked.get(idx));
@@ -132,6 +162,28 @@ public class MomentEditActivity extends BaseActivity {
                     ids.add(upload(uris.get(i)));
                 }
                 U.ui(() -> send.setText("提交中…"));
+                if (!editingId.isEmpty()) {
+                    final List<String> keep = new ArrayList<>(keptImages);
+                    Comments.momentUpdate(editingId, text, keep, ids, new Comments.DoneCb() {
+                        @Override public void ok() {
+                            U.ui(() -> {
+                                busy = false;
+                                send.setText("重新提交审核");
+                                Toast.makeText(MomentEditActivity.this, "已重新提交，等博主再审一次", Toast.LENGTH_LONG).show();
+                                finish();
+                            });
+                        }
+
+                        @Override public void fail(String message) {
+                            U.ui(() -> {
+                                busy = false;
+                                send.setText("重新提交审核");
+                                Toast.makeText(MomentEditActivity.this, "提交失败：" + message, Toast.LENGTH_LONG).show();
+                            });
+                        }
+                    });
+                    return;
+                }
                 Comments.momentAdd(text, ids, new Comments.DoneCb() {
                     @Override public void ok() {
                         U.ui(() -> {

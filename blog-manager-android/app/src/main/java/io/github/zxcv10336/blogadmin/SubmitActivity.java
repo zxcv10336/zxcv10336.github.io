@@ -20,6 +20,7 @@ import io.github.zxcv10336.blogadmin.ui.PostsFragment;
 /** 投稿：读者用博客账号把稿子送进站内投稿箱，博主审核后才发布，全程不需要 GitHub。 */
 public class SubmitActivity extends BaseActivity {
 
+    protected String editingId = "";
     private EditText titleInput;
     private EditText introInput;
     private EditText contentInput;
@@ -51,6 +52,17 @@ public class SubmitActivity extends BaseActivity {
         status = findViewById(R.id.sub_status);
         list = findViewById(R.id.sub_list);
 
+        // 撤回后编辑：从列表带 id 进来，表单预填原稿，按钮改成「重新提交」
+        editingId = getIntent().getStringExtra("edit_id") == null ? "" : getIntent().getStringExtra("edit_id");
+        if (!editingId.isEmpty()) {
+            titleInput.setText(getIntent().getStringExtra("edit_title"));
+            introInput.setText(getIntent().getStringExtra("edit_intro"));
+            contentInput.setText(getIntent().getStringExtra("edit_content"));
+            toolbar.setTitle("编辑投稿");
+            send.setText("重新提交审核");
+            status.setText("改完点「重新提交审核」，会重新回到待审队列。");
+        }
+
         send.setOnClickListener(v -> submit());
         // 子类审稿台会覆写 load()，字段在它自己的 onCreate 里才就绪，这里不能抢先调用
         if (getClass() == SubmitActivity.class) load();
@@ -70,6 +82,23 @@ public class SubmitActivity extends BaseActivity {
         }
         send.setEnabled(false);
         status.setText("正在提交…");
+        if (!editingId.isEmpty()) {
+            Comments.submitUpdate(editingId, title, intro, content, new Comments.DoneCb() {
+                @Override public void ok() {
+                    send.setEnabled(true);
+                    U.ui(() -> {
+                        Toast.makeText(SubmitActivity.this, "已重新提交，等博主再看一遍", Toast.LENGTH_SHORT).show();
+                        finish();
+                    });
+                }
+
+                @Override public void fail(String message) {
+                    send.setEnabled(true);
+                    status.setText(hintOf(message));
+                }
+            });
+            return;
+        }
         Comments.submitSend(title, content, intro, new Comments.DoneCb() {
             @Override public void ok() {
                 send.setEnabled(true);
@@ -173,13 +202,69 @@ public class SubmitActivity extends BaseActivity {
             box.addView(why);
         }
 
+        // 自己投的稿子：待审能撤回，被退回或撤回了能接着改
+        if (!"published".equals(s.status)) {
+            boolean pending = "pending".equals(s.status);
+            TextView act = new TextView(this);
+            act.setText(pending ? "撤回并编辑" : "继续编辑");
+            act.setTextSize(11f);
+            act.setTextColor(Skin.brand(this));
+            act.setGravity(Gravity.END);
+            act.setPadding(0, dp(8), 0, 0);
+            act.setOnClickListener(v -> {
+                act.setEnabled(false);
+                act.setText("正在撤回…");
+                if (pending) {
+                    Comments.submitWithdraw(s.id, new Comments.DoneCb() {
+                        @Override public void ok() { openEditor(s); }
+
+                        @Override public void fail(String message) {
+                            act.setEnabled(true);
+                            act.setText(pending ? "撤回并编辑" : "继续编辑");
+                            Toast.makeText(SubmitActivity.this, "撤回失败：" + message, Toast.LENGTH_SHORT).show();
+                        }
+                    });
+                } else {
+                    act.setEnabled(true);
+                    act.setText(pending ? "撤回并编辑" : "继续编辑");
+                    openEditor(s);
+                }
+            });
+            box.addView(act);
+        }
+
         box.setOnClickListener(v -> showDetail(s, false));
         return box;
+    }
+
+    /** 撤回成功后打开编辑：说说进发说说页，文章进投稿页。 */
+    protected void openEditor(Comments.Submit s) {
+        android.content.Intent i;
+        if (isMomentOf(s)) {
+            i = new android.content.Intent(this, MomentEditActivity.class);
+            i.putExtra("edit_id", s.id);
+            i.putExtra("edit_text", s.text == null ? "" : s.text);
+            i.putStringArrayListExtra("edit_images", new java.util.ArrayList<>(s.images));
+        } else {
+            i = new android.content.Intent(this, SubmitActivity.class);
+            i.putExtra("edit_id", s.id);
+            i.putExtra("edit_title", s.title == null ? "" : s.title);
+            i.putExtra("edit_intro", s.intro == null ? "" : s.intro);
+            i.putExtra("edit_content", s.content == null ? "" : s.content);
+        }
+        startActivity(i);
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        if (getClass() == SubmitActivity.class && list != null) load();
     }
 
     protected String stateText(Comments.Submit s) {
         if ("published".equals(s.status)) return "已上线";
         if ("rejected".equals(s.status)) return "已退回";
+        if ("withdrawn".equals(s.status)) return "已撤回";
         return "待审核";
     }
 

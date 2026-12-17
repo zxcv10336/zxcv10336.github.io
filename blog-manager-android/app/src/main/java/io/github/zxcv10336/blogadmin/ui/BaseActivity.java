@@ -135,8 +135,12 @@ public abstract class BaseActivity extends AppCompatActivity implements
         final int r = v.getPaddingRight();
         final int b = v.getPaddingBottom();
         ViewCompat.setOnApplyWindowInsetsListener(v, (view, insets) -> {
-            Insets bars = insets.getInsets(WindowInsetsCompat.Type.systemBars());
-            view.setPadding(l, t, r, b + bars.bottom);
+            // 三键导航的机器上 navigationBars 有时报 0，取三者最大值才压得住
+            Insets nav = insets.getInsets(WindowInsetsCompat.Type.navigationBars());
+            Insets tap = insets.getInsets(WindowInsetsCompat.Type.tappableElement());
+            Insets ime = insets.getInsets(WindowInsetsCompat.Type.ime());
+            int extra = Math.max(nav.bottom, Math.max(tap.bottom, ime.bottom));
+            view.setPadding(l, t, r, b + extra);
             return insets;
         });
         ViewCompat.requestApplyInsets(v);

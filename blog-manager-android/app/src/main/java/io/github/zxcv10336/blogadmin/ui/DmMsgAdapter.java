@@ -64,6 +64,24 @@ public class DmMsgAdapter extends RecyclerView.Adapter<DmMsgAdapter.VH> {
         notifyItemInserted(data.size() - 1);
     }
 
+    /** 服务器回话了：把占位气泡换成真消息。 */
+    public void replacePending(Comments.DmMsg pending, Comments.DmMsg real) {
+        int i = data.indexOf(pending);
+        if (i < 0) {
+            data.add(real);
+            notifyItemInserted(data.size() - 1);
+            return;
+        }
+        data.set(i, real);
+        notifyItemChanged(i);
+    }
+
+    /** 没送出去：气泡留着，标一句「没发出去」，点一下能重发。 */
+    public void failPending(Comments.DmMsg pending) {
+        int i = data.indexOf(pending);
+        if (i >= 0) notifyItemChanged(i);
+    }
+
     @NonNull
     @Override
     public VH onCreateViewHolder(@NonNull ViewGroup parent, int viewType) {
@@ -77,7 +95,8 @@ public class DmMsgAdapter extends RecyclerView.Adapter<DmMsgAdapter.VH> {
         h.media.removeAllViews();
         h.media.setVisibility(View.GONE);
         h.bubble.setVisibility(View.VISIBLE);
-        h.time.setText(new SimpleDateFormat("M月d日 HH:mm", Locale.CHINA).format(new Date(m.createdAt)));
+        String stamp = new SimpleDateFormat("M月d日 HH:mm", Locale.CHINA).format(new Date(m.createdAt));
+        h.time.setText(m.pending ? (stamp + " · 发送中") : m.failed ? (stamp + " · 没发出去") : stamp);
         LinearLayout row = (LinearLayout) h.itemView;
         row.setGravity(m.mine ? Gravity.END : Gravity.START);
         h.bubble.setBackgroundResource(m.mine ? R.drawable.bg_dm_out : R.drawable.bg_dm_in);
@@ -100,6 +119,7 @@ public class DmMsgAdapter extends RecyclerView.Adapter<DmMsgAdapter.VH> {
             return;
         }
         h.bubble.setText(m.content);
+        h.bubble.setAlpha(m.pending ? 0.62f : 1f);
         h.bubble.setClickable(false);
         h.bubble.setOnClickListener(null);
     }

@@ -59,8 +59,9 @@ public class GlassNavBar extends LinearLayout {
         }
         float d = getResources().getDisplayMetrics().density;
         float inset = 3 * d;
-        float toLeft = target.getLeft() + inset;
-        float toWidth = Math.max(1f, target.getWidth() - inset * 2);
+        float[] cell = cellOf(target);
+        float toLeft = cell[0] + inset;
+        float toWidth = Math.max(1f, cell[1] - inset * 2);
         if (lensWidth <= 0) {
             lensLeft = toLeft;
             lensWidth = toWidth;
@@ -83,14 +84,34 @@ public class GlassNavBar extends LinearLayout {
         anim.start();
     }
 
+    /**
+     * 页签在容器坐标系里的位置。
+     *
+     * 中间那个页签裹了一层 FrameLayout 做权重分配，直接取 getLeft() 拿到的是它在
+     * 自己父容器里的 0，镜片就会误判成「位置没变」而不动。这里一路把 left 加到
+     * 直接子 View 上，镜片才能从第一格平滑滑到中间。
+     */
+    private float[] cellOf(android.view.View target) {
+        float left = target.getLeft();
+        int width = target.getWidth();
+        android.view.View v = target;
+        while (v != null && v.getParent() instanceof android.view.View && v.getParent() != this) {
+            v = (android.view.View) v.getParent();
+            left += v.getLeft();
+            width = v.getWidth();
+        }
+        return new float[]{left, Math.max(1, width)};
+    }
+
     @Override protected void onLayout(boolean changed, int l, int t, int r, int b) {
         super.onLayout(changed, l, t, r, b);
         // 布局变了（旋转、字号、首次测量）就重新对一次，不做动画
         if (selected != null && selected.getWidth() > 0) {
             float d = getResources().getDisplayMetrics().density;
             float inset = 3 * d;
-            float toLeft = selected.getLeft() + inset;
-            float toWidth = Math.max(1f, selected.getWidth() - inset * 2);
+            float[] cell = cellOf(selected);
+            float toLeft = cell[0] + inset;
+            float toWidth = Math.max(1f, cell[1] - inset * 2);
             if (Math.abs(toLeft - lensLeft) > 0.5f || Math.abs(toWidth - lensWidth) > 0.5f) {
                 if (anim != null && anim.isRunning()) return;
                 lensLeft = toLeft;

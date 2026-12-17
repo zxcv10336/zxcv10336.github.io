@@ -1018,9 +1018,106 @@ async function main(event) {
           text: d.text || '',
           images: Array.isArray(d.images) ? d.images : [],
           createdAt: num(d.createdAt),
-          reviewedAt: num(d.reviewedAt)
+          reviewedAt: num(d.reviewedAt),
+          updatedAt: num(d.updatedAt),
+          withdrawnAt: num(d.withdrawnAt)
         }))
       })
+    }
+
+
+    /* 作者撤回：把待审/被退回的稿子收回自己手里，改成可编辑状态 */
+    if (action === 'submitwithdraw') {
+      const t = clean(body.token, 120)
+      if (!t) return out(401, { ok: false, error: 'no_token' })
+      const s = await findSession(t)
+      if (!s) return out(401, { ok: false, error: 'session_expired' })
+      const me = await userById(s.uid)
+      if (!me) return out(401, { ok: false, error: 'session_expired' })
+      const id = clean(body.id, 60)
+      if (!id) return out(400, { ok: false, error: 'missing_id' })
+      const row = firstBatch(await api('/commands', {
+        commands: [{ find: 'submissions', filter: { _id: id }, limit: 1 }]
+      }))[0]
+      if (!row) return out(404, { ok: false, error: 'missing' })
+      const admin = (me.role || 'user') === 'admin'
+      if (!admin && row.uid !== me._id) return out(403, { ok: false, error: 'forbidden' })
+      if (row.status === 'published') return out(400, { ok: false, error: 'already_published' })
+      await api('/commands', {
+        commands: [{
+          update: 'submissions',
+          updates: [{
+            q: { _id: id },
+            u: { $set: { status: 'withdrawn', reason: '', reviewedAt: 0, withdrawnAt: Date.now() } },
+            multi: false
+          }]
+        }]
+      })
+      return out(200, { ok: true, status: 'withdrawn' })
+    }
+
+    /* 撤回后重新提交：改完内容直接回到待审队列 */
+    if (action === 'submitupdate') {
+      const t = clean(body.token, 120)
+      if (!t) return out(401, { ok: false, error: 'no_token' })
+      const s = await findSession(t)
+      if (!s) return out(401, { ok: false, error: 'session_expired' })
+      const me = await userById(s.uid)
+      if (!me) return out(401, { ok: false, error: 'session_expired' })
+      const blkMe2 = await blockedOrNull(me)
+      if (blkMe2) return out(403, { ok: false, error: 'blocked', reason: blkMe2.reason })
+      const id = clean(body.id, 60)
+      if (!id) return out(400, { ok: false, error: 'missing_id' })
+      const row = firstBatch(await api('/commands', {
+        commands: [{ find: 'submissions', filter: { _id: id }, limit: 1 }]
+      }))[0]
+      if (!row) return out(404, { ok: false, error: 'missing' })
+      if (row.uid !== me._id) return out(403, { ok: false, error: 'forbidden' })
+      if (row.status === 'published') return out(400, { ok: false, error: 'already_published' })
+      const isMomentRow2 = (row.kind || 'post') === 'moment'
+      const now2 = Date.now()
+      if (isMomentRow2) {
+        const text = String(body.text || '').slice(0, 2000).trim()
+        if (text.length < 2) return out(400, { ok: false, error: 'too_short' })
+        if (text.length > 800) return out(400, { ok: false, error: 'too_long' })
+        let images = Array.isArray(row.images) ? row.images : []
+        if (Array.isArray(body.images)) {
+          const keep = body.images.map((u) => clean(String(u || ''), 300)).filter(Boolean).slice(0, 4)
+          images = keep
+        }
+        if (Array.isArray(body.imageIds) && body.imageIds.length) {
+          const fresh = body.imageIds.map((x) => clean(String(x || ''), 60)).filter(Boolean).slice(0, 4)
+            .map((fid) => SUPABASE_URL + '/functions/v1/comments?action=momentimg&id=' + fid)
+          images = images.concat(fresh).slice(0, 4)
+        }
+        await api('/commands', {
+          commands: [{
+            update: 'submissions',
+            updates: [{
+              q: { _id: id },
+              u: { $set: { text, images, status: 'pending', reason: '', reviewedAt: 0, updatedAt: now2 } },
+              multi: false
+            }]
+          }]
+        })
+        return out(200, { ok: true, status: 'pending', kind: 'moment' })
+      }
+      const title = clean(body.title, 120)
+      const content = String(body.content || '').slice(0, 60000).trim()
+      const intro = clean(body.intro, 200)
+      if (!title) return out(400, { ok: false, error: 'missing_title' })
+      if (content.length < 20) return out(400, { ok: false, error: 'too_short' })
+      await api('/commands', {
+        commands: [{
+          update: 'submissions',
+          updates: [{
+            q: { _id: id },
+            u: { $set: { title, content, intro, status: 'pending', reason: '', reviewedAt: 0, updatedAt: now2 } },
+            multi: false
+          }]
+        }]
+      })
+      return out(200, { ok: true, status: 'pending', kind: 'post' })
     }
 
     if (action === 'submitreview') {

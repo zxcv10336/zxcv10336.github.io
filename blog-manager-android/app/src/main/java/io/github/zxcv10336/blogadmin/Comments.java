@@ -466,6 +466,66 @@ public final class Comments {
     }
 
     /** 拉取自己的消息（回复 / 新评论），返回列表与未读数。 */
+
+    /** 撤回：把自己的待审/被退回稿子收回，改成可编辑状态。 */
+    public static void submitWithdraw(String id, DoneCb cb) {
+        final String auth = Account.token();
+        if (auth.isEmpty()) { MAIN.post(() -> cb.fail("未登录")); return; }
+        new Thread(() -> {
+            try {
+                call(new JSONObject().put("action", "submitwithdraw").put("token", auth).put("id", id));
+                MAIN.post(cb::ok);
+            } catch (Exception e) {
+                MAIN.post(() -> cb.fail(msg(e)));
+            }
+        }, "submit-withdraw").start();
+    }
+
+    /** 撤回改完重新提交：回到待审队列。 */
+    public static void submitUpdate(String id, String title, String intro, String content, DoneCb cb) {
+        final String auth = Account.token();
+        if (auth.isEmpty()) { MAIN.post(() -> cb.fail("未登录")); return; }
+        new Thread(() -> {
+            try {
+                call(new JSONObject()
+                        .put("action", "submitupdate")
+                        .put("token", auth)
+                        .put("id", id)
+                        .put("title", title == null ? "" : title)
+                        .put("intro", intro == null ? "" : intro)
+                        .put("content", content == null ? "" : content));
+                MAIN.post(cb::ok);
+            } catch (Exception e) {
+                MAIN.post(() -> cb.fail(msg(e)));
+            }
+        }, "submit-update").start();
+    }
+
+    /** 说说撤回后改文字/删图重提：images 传保留下来的图片地址。 */
+    public static void momentUpdate(String id, String text, java.util.List<String> images,
+                                    java.util.List<String> newImageIds, DoneCb cb) {
+        final String auth = Account.token();
+        if (auth.isEmpty()) { MAIN.post(() -> cb.fail("未登录")); return; }
+        new Thread(() -> {
+            try {
+                JSONArray arr = new JSONArray();
+                for (String u : images) arr.put(u);
+                JSONArray arr2 = new JSONArray();
+                for (String u : newImageIds) arr2.put(u);
+                call(new JSONObject()
+                        .put("action", "submitupdate")
+                        .put("token", auth)
+                        .put("id", id)
+                        .put("text", text == null ? "" : text)
+                        .put("images", arr)
+                        .put("imageIds", arr2));
+                MAIN.post(cb::ok);
+            } catch (Exception e) {
+                MAIN.post(() -> cb.fail(msg(e)));
+            }
+        }, "moment-update").start();
+    }
+
     // ---------- 站内投稿箱 ----------
     public static class Submit {
         public String id = "";
@@ -482,6 +542,8 @@ public final class Comments {
         public String kind = "post";
         public String text = "";
         public java.util.List<String> images = new ArrayList<>();
+        public long updatedAt;
+        public long withdrawnAt;
 
         public boolean isMoment() { return "moment".equals(kind); }
     }
@@ -511,6 +573,8 @@ public final class Comments {
         }
         s.createdAt = o.optLong("createdAt");
         s.reviewedAt = o.optLong("reviewedAt");
+        s.updatedAt = o.optLong("updatedAt");
+        s.withdrawnAt = o.optLong("withdrawnAt");
         return s;
     }
 
@@ -680,6 +744,10 @@ public final class Comments {
         public String place = "";
         /** 刚发出去、还没从服务器取回来的本地 data URL，用来立刻显示图片 */
         public String local = "";
+        /** 已经画在列表里、还在往服务器送 */
+        public boolean pending;
+        /** 送失败了，气泡旁边标一句 */
+        public boolean failed;
     }
 
     public static class DmConv {

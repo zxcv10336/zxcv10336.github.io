@@ -40,11 +40,18 @@
         android:textColor="@color/ink_faint"
         android:textSize="11sp" />
 
+    <LinearLayout
+        android:id="@+id/dc_dock"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:background="@drawable/bg_glass_dock"
+        android:orientation="vertical"
+        android:paddingTop="4dp">
+
     <HorizontalScrollView
         android:id="@+id/dc_emoji_panel"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:background="@drawable/bg_ambient"
         android:scrollbars="none"
         android:visibility="gone">
 
@@ -171,13 +178,12 @@
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:background="@drawable/bg_ambient"
         android:gravity="bottom"
         android:orientation="horizontal"
         android:paddingStart="16dp"
         android:paddingTop="6dp"
         android:paddingEnd="16dp"
-        android:paddingBottom="10dp">
+        android:paddingBottom="14dp">
 
         <EditText
             android:id="@+id/dc_input"
@@ -209,5 +215,6 @@
             android:textColor="?attr/cOnBrand"
             android:textSize="13sp"
             android:textStyle="bold" />
+    </LinearLayout>
     </LinearLayout>
 </LinearLayout>

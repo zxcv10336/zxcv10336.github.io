@@ -191,9 +191,12 @@ public class MainActivity extends BaseActivity {
         }
         View chipsScroll = findViewById(R.id.chips_scroll);
         if (chipsScroll != null) {
-            chipsScroll.setVisibility(feedMoments ? View.GONE : View.VISIBLE);
+            chipsScroll.setVisibility(tab == TAB_POSTS && !feedMoments ? View.VISIBLE : View.GONE);
         }
-        if (fab != null) {
+        if (fab != null && tab != TAB_POSTS) {
+            // 消息、我的这两页没有发布入口，按钮得跟着页签一起收起来
+            fab.setVisibility(View.GONE);
+        } else if (fab != null) {
             if (feedMoments) {
                 fab.setText("发说说");
                 fab.setVisibility(Account.loggedIn() ? View.VISIBLE : View.GONE);
@@ -235,6 +238,18 @@ public class MainActivity extends BaseActivity {
     }
 
     private void paintNav() {
+        // 头像行、文章/动态切换、分类胶囊都只属于首页，切到消息和我的就收起来
+        View headerBody = findViewById(R.id.header_body);
+        if (headerBody != null) {
+            boolean home = tab == TAB_POSTS;
+            headerBody.setVisibility(home ? View.VISIBLE : View.GONE);
+            View shell = findViewById(R.id.header_shell);
+            if (shell != null) {
+                int b = (int) (6 * getResources().getDisplayMetrics().density);
+                shell.setPadding(shell.getPaddingLeft(), shell.getPaddingTop(),
+                        shell.getPaddingRight(), home ? b : 0);
+            }
+        }
         // 分类胶囊只属于文章页，跟着页签一起显隐
         View chipsScroll = findViewById(R.id.chips_scroll);
         if (chipsScroll != null) {
