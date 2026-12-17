@@ -40,7 +40,8 @@ jobs:
           gh release download "$TAG" --pattern "*.apk" --dir /tmp/apk --clobber
           FILE=$(ls /tmp/apk/*with-backend.apk 2>/dev/null | head -1)
           if [ -z "$FILE" ]; then
-            FILE=$(ls /tmp/apk/*.apk 2>/dev/null | head -1)
+            # 跳过「去后端版」，只取内置后端的主安装包
+            FILE=$(ls /tmp/apk/*.apk 2>/dev/null | grep -viE "nobackend|no-backend|去后端" | head -1)
           fi
           test -n "$FILE"
           cp "$FILE" source/downloads/BlogManager-latest.apk
