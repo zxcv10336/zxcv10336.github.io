@@ -2183,3 +2183,57 @@ html.dark body.has-friends-tint::before {
 .adm-be-select { min-width: 10.5rem; height: 2.1rem; padding: 0 .6rem; font-size: .82rem; }
 .adm-be-select[hidden], .adm-be .adm-mini[hidden] { display: none; }
 .adm-be .adm-mini { margin: 0; }
+
+/* 关注 / 粉丝：主页上的两个数字入口，以及点开后的名单行 */
+.sqc-up-stats {
+  display: flex;
+  gap: .5rem;
+  margin-top: .7rem;
+}
+.sqc-up-stat {
+  padding: .3rem .85rem;
+  border-radius: 999px;
+  border: 1px solid rgba(158, 59, 46, .3);
+  background: rgba(255, 255, 255, .6);
+  color: #6b5b4e;
+  font-size: .76rem;
+  font-family: inherit;
+  cursor: pointer;
+}
+.sqc-up-stat b { color: #9e3b2e; font-weight: 600; margin-left: .15rem; }
+.sqc-up-stat:hover { border-color: #9e3b2e; }
+.sqc-fl-row { display: flex; align-items: center; gap: .6rem; }
+.sqc-fl-id {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: .6rem;
+  text-decoration: none;
+  color: inherit;
+}
+.sqc-fl-av, .sqc-fl-av-img {
+  width: 2.1rem;
+  height: 2.1rem;
+  border-radius: 50%;
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(158, 59, 46, .1);
+  color: #9e3b2e;
+  font-size: .85rem;
+  font-weight: 600;
+  object-fit: cover;
+}
+.sqc-fl-col { display: flex; flex-direction: column; min-width: 0; }
+.sqc-fl-col b { font-size: .86rem; color: #2f2620; }
+.sqc-fl-col em {
+  font-style: normal;
+  font-size: .72rem;
+  color: #8a7869;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sqc-fl-btn { flex: none; font-size: .72rem; padding: .28rem .8rem; }

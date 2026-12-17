@@ -564,6 +564,64 @@
         follow.classList.toggle('is-on', !!u.following)
       }
 
+      // 关注 / 粉丝：数字入口 + 点开就是名单，名单里可以直接关注或回关
+      var statF = el('up-stat-following')
+      var statN = el('up-stat-fans')
+      if (statF && statN && u.uid) {
+        statF.innerHTML = '关注 <b>' + (u.followCount || 0) + '</b>'
+        statN.innerHTML = '粉丝 <b>' + (u.fansCount || 0) + '</b>'
+        el('up-stats').hidden = false
+        statF.addEventListener('click', function () { paintFollowList('following') })
+        statN.addEventListener('click', function () { paintFollowList('followers') })
+      }
+
+      function paintFollowList(kind) {
+        list.innerHTML = '<p class="sqc-empty-desc">正在读取…</p>'
+        post({ action: 'followlist', uid: u.uid, kind: kind, token: state.token || '' }).then(function (r) {
+          if (!r || !r.ok) {
+            list.innerHTML = '<p class="sqc-empty-desc">名单读取失败，过一会再试。</p>'
+            return
+          }
+          var items = (r.data && r.data.items) || []
+          if (!items.length) {
+            list.innerHTML = '<p class="sqc-empty-desc">' + (kind === 'followers' ? '还没有粉丝。' : '还没有关注任何人。') + '</p>'
+            return
+          }
+          list.innerHTML = items.map(function (f) {
+            var av = f.avatar && /^(https?:\/\/|data:image\/)/.test(f.avatar)
+              ? '<img class="sqc-fl-av-img" src="' + esc(f.avatar) + '" alt="">'
+              : '<span class="sqc-fl-av">' + esc((f.name || '读').slice(0, 1)) + '</span>'
+            var rel = f.mutual ? '互关' : (f.following ? '已关注' : (f.followedBy ? '回关' : '关注'))
+            var btn = (!f.self && state.token)
+              ? '<button type="button" class="sqc-up-follow sqc-fl-btn' + (f.following ? ' is-on' : '') +
+                '" data-uid="' + esc(f.uid) + '" data-on="' + (f.following ? '1' : '0') +
+                '" data-back="' + (f.followedBy ? '1' : '0') + '">' + rel + '</button>'
+              : ''
+            return '<article class="sqc-mom-card sqc-mom-card-flat sqc-fl-row">' +
+              '<a class="sqc-fl-id" href="/user/?uid=' + encodeURIComponent(f.uid) + '">' + av +
+              '<span class="sqc-fl-col"><b>' + esc(f.name || '读者') + '</b><em>' +
+              esc(f.bio || (f.mutual ? '互相关注' : '')) + '</em></span></a>' + btn + '</article>'
+          }).join('')
+          Array.prototype.forEach.call(list.querySelectorAll('.sqc-fl-btn'), function (b) {
+            b.addEventListener('click', function () {
+              var on = b.getAttribute('data-on') !== '1'
+              b.disabled = true
+              post({ action: 'follow', token: state.token, uid: b.getAttribute('data-uid'), on: on }).then(function (rr) {
+                b.disabled = false
+                if (!rr || !rr.ok) { window.alert('操作失败，请重试'); return }
+                var back = b.getAttribute('data-back') === '1'
+                b.setAttribute('data-on', on ? '1' : '0')
+                b.textContent = on ? (back ? '互关' : '已关注') : (back ? '回关' : '关注')
+                b.classList.toggle('is-on', on)
+                if (on) u.followCount = (u.followCount || 0) + 1
+                else u.followCount = Math.max(0, (u.followCount || 0) - 1)
+                statF.innerHTML = '关注 <b>' + u.followCount + '</b>'
+              })
+            })
+          })
+        })
+      }
+
       var tabs = [
         { key: 'posts', el: 'up-tab-posts', label: '文章', n: d.posts.length, show: true },
         { key: 'moments', el: 'up-tab-moments', label: '说说', n: d.moments.length, show: true },
