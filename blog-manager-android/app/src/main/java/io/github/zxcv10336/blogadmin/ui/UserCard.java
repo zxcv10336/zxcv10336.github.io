@@ -43,11 +43,13 @@ public final class UserCard {
             dm.setVisibility(View.GONE);
         } else {
             Av.bindLarge(av, card.name, card.avatar);
+            Av.role(av, card.role);
             name.setText(card.name.isEmpty() ? "读者" : card.name);
             StringBuilder sb = new StringBuilder();
             long days = card.createdAt > 0
                     ? Math.max(1, (System.currentTimeMillis() - card.createdAt) / 86400000L + 1) : 0;
             if (card.isAdmin()) sb.append("博主 · ");
+            else if (card.isEditor()) sb.append("编辑 · ");
             if (days > 0) sb.append("加入第 ").append(days).append(" 天 · ");
             if (card.createdAt > 0) sb.append(fmt(card.createdAt)).append(" 注册 · ");
             sb.append("评论 ").append(card.comments).append(" 条");

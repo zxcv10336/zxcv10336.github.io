@@ -66,7 +66,9 @@ public class BackendsActivity extends BaseActivity {
             }
         }
         if (act != null) {
-            state.setText("共 " + all.size() + " 套 · 正在用 " + act.name + " · 点一下换用，长按改地址");
+            String fb = io.github.zxcv10336.blogadmin.Comments.fallbackNote();
+            state.setText("共 " + all.size() + " 套 · 已选 " + act.name
+                    + (fb == null || fb.isEmpty() ? " · 点一下换用，长按改地址" : " · " + fb));
         } else {
             state.setText("共 " + all.size() + " 套 · 都还没填地址，点一张填上就能用");
         }
@@ -140,8 +142,12 @@ public class BackendsActivity extends BaseActivity {
                 return;
             }
             Backends.setActive(this, b.id);
-            U.toast(this, "已换用 " + b.name);
+            io.github.zxcv10336.blogadmin.Comments.clearDown(b.id);
+            U.toast(this, b.status == Backends.DOWN
+                    ? "已设为在用；它现在连不上，请求会临时兜底，选择不会自己变"
+                    : "已换用 " + b.name);
             paint();
+            probe();
         });
         card.setOnLongClickListener(v -> {
             edit(b, false);
@@ -157,7 +163,8 @@ public class BackendsActivity extends BaseActivity {
             return "运行正常" + ("abacus".equals(b.kind) ? " · 无服务器计数，用不完" : "");
         }
         if (b.status == Backends.DOWN) {
-            return "不可用：" + (b.note.isEmpty() ? "连不上" : b.note) + " · 请求会自动跳到下一套";
+            return "不可用：" + (b.note.isEmpty() ? "连不上" : b.note)
+                    + " · 会自动兜底，但不会改你的选择";
         }
         return "还没测";
     }

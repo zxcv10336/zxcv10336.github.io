@@ -75,7 +75,7 @@ public class SectionActivity extends BaseActivity {
         if (box == null) return;
         box.removeAllViews();
         // 站点设置最上面给一张卡：里面画的是「当前在用的那套后端」自己的仪表盘
-        if (SITE.equals(section)) addServiceCard();
+        if (SITE.equals(section)) addServiceCards();
         LinearLayout card = new LinearLayout(this);
         card.setOrientation(LinearLayout.VERTICAL);
         card.setBackgroundResource(R.drawable.bg_glass_sheet);
@@ -139,13 +139,57 @@ public class SectionActivity extends BaseActivity {
     private LinearLayout usageBox;
     private TextView serviceGo;
 
-    private void addServiceCard() {
-        io.github.zxcv10336.blogadmin.Backends.B b =
+    /**
+     * 每套后端一张卡，各读各的数据。以前只画「当前在用」那一套，
+     * 切后端时数字会跟着换皮，看着像同一份统计，这里彻底分开。
+     */
+    private void addServiceCards() {
+        java.util.List<io.github.zxcv10336.blogadmin.Backends.B> all =
+                io.github.zxcv10336.blogadmin.Backends.list(this);
+        io.github.zxcv10336.blogadmin.Backends.B act =
                 io.github.zxcv10336.blogadmin.Backends.active(this);
-        if ("cloudbase".equals(b.id)) {
-            addCloudBaseCard();
-        } else {
-            addEdgeCard(b);
+
+        TextView head = new TextView(this);
+        head.setText("各后端仪表盘");
+        head.setTextSize(11f);
+        head.setLetterSpacing(0.14f);
+        head.setTypeface(head.getTypeface(), android.graphics.Typeface.BOLD);
+        head.setTextColor(Skin.inkFaint(this));
+        head.setPadding(dp(4), 0, dp(4), dp(2));
+        box.addView(head);
+
+        TextView tip = new TextView(this);
+        tip.setText("每张卡只读自己那套后端的接口，数字不合并、不互相顶替；"
+                + "哪套没登录就只显示它自己的公开用量。");
+        tip.setTextSize(10.5f);
+        tip.setTextColor(Skin.inkFaint(this));
+        tip.setPadding(dp(4), 0, dp(4), dp(12));
+        box.addView(tip);
+
+        String fb = io.github.zxcv10336.blogadmin.Comments.fallbackNote();
+        if (fb != null && !fb.isEmpty()) {
+            TextView warn = new TextView(this);
+            warn.setText(fb);
+            warn.setTextSize(10.5f);
+            warn.setTextColor(Skin.warn(this));
+            warn.setPadding(dp(4), 0, dp(4), dp(12));
+            box.addView(warn);
+        }
+
+        int shown = 0;
+        for (io.github.zxcv10336.blogadmin.Backends.B b : all) {
+            if (!b.configured()) continue;
+            if ("cloudbase".equals(b.id)) addCloudBaseCard(b);
+            else addEdgeCard(b);
+            shown++;
+        }
+        if (shown == 0) {
+            TextView none = new TextView(this);
+            none.setText("还没有可用后端，进「后端与仪表盘」填地址。");
+            none.setTextSize(12f);
+            none.setTextColor(Skin.inkSoft(this));
+            none.setPadding(dp(4), 0, dp(4), dp(14));
+            box.addView(none);
         }
     }
 
@@ -164,10 +208,12 @@ public class SectionActivity extends BaseActivity {
         head.setOrientation(LinearLayout.HORIZONTAL);
         head.setGravity(Gravity.CENTER_VERTICAL);
 
+        final boolean inUse = io.github.zxcv10336.blogadmin.Backends.active(this) != null
+                && b.id.equals(io.github.zxcv10336.blogadmin.Backends.active(this).id);
         TextView name = new TextView(this);
-        name.setText(titleOfBackend(b));
+        name.setText(titleOfBackend(b) + (inUse ? " · 在用" : " · 备用"));
         name.setTextSize(12f);
-        name.setTextColor(Skin.inkSoft(this));
+        name.setTextColor(inUse ? Skin.brand(this) : Skin.inkSoft(this));
         head.addView(name, new LinearLayout.LayoutParams(0,
                 ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 
@@ -305,12 +351,19 @@ public class SectionActivity extends BaseActivity {
         probe.run();
     }
 
-    /** 拉这套后端自己的数据：能拉的填满，拉不到的把原因写在卡上。 */
+    /**
+     * 每张卡只跟自己的后端说话：Supabase 的流量、CloudBase 的套餐、abacus 的浏览量
+     * 各读各的，不经过「当前在用 → 备用」的自动换，避免一套停了把另一套的数字顶上来。
+     */
     private void loadStats(io.github.zxcv10336.blogadmin.Backends.B b,
                            LinearLayout total, LinearLayout extra) {
+        final boolean inUse = b != null
+                && io.github.zxcv10336.blogadmin.Backends.active(this) != null
+                && b.id.equals(io.github.zxcv10336.blogadmin.Backends.active(this).id);
+        final String own = "本卡数据只来自 " + titleOfBackend(b) + "，与其它后端不相通。";
         new Thread(() -> {
             String[][] rows = null;
-            String note = null;
+            String note = own;
             try {
                 if ("abacus".equals(b.id)) {
                     long views = abacusTotal(b.url);
@@ -319,71 +372,121 @@ public class SectionActivity extends BaseActivity {
                             {"服务地址", hostOf(b.url)},
                             {"命名空间", "zxcv10336"},
                             {"计数键", "blog-<分类>-<文章>，另有 site-total"},
+                            {"预计使用", "免费无上限，长期可用"},
                     };
-                    note = "公共无服务器计数器，只存浏览量，不碰账号与评论";
+                    note = own + " 公共无服务器计数器，只存浏览量，不碰账号与评论。";
                 } else if ("worker".equals(b.id)) {
                     rows = new String[][]{
                             {"接口路径", "/comments（POST，JSON 体带 action）"},
                             {"承载业务", "评论、浏览量"},
                             {"账号体系", "不支持 · 账号请在 Supabase 上"},
                             {"额度", "免费 10 万次/天，超额当天限流"},
+                            {"预计使用", "每天重置、不累计，长期可用"},
                     };
-                    note = b.configured() ? "已填地址，可直接切过去用" : "还没填地址，填完才能启用";
+                    note = own + (b.configured() ? " 已填地址，可直接切过去用。" : " 还没填地址。");
                 } else {
-                    // Supabase 免费额度按流量算，官方接口又不给这个数，
-                    // 所以流量是后端自己按响应字节攒的（自 2026-12-18 起开始记）。
                     long usedBytes = -1;
                     long limitBytes = 5L * 1024 * 1024 * 1024;
+                    long todayBytes = -1;
+                    long avgBytes = -1;
+                    int etaDays = -1;
+                    long etaAt = 0;
+                    int dayCount = 0;
+                    long lastAt = 0;
+                    int pauseInDays = -1;
                     int calls = -1;
                     String month = "";
+                    String flowErr = "";
                     try {
-                        org.json.JSONObject u = io.github.zxcv10336.blogadmin.Comments.usage();
+                        org.json.JSONObject u = io.github.zxcv10336.blogadmin.Comments.usageOf(b);
                         org.json.JSONObject ud = u.optJSONObject("data");
                         if (ud != null) {
                             usedBytes = ud.optLong("bytes", 0);
                             limitBytes = ud.optLong("limit", limitBytes);
+                            todayBytes = ud.optLong("today", -1);
+                            avgBytes = ud.optLong("avgBytes", -1);
+                            etaDays = ud.optInt("etaDays", -1);
+                            etaAt = ud.optLong("etaAt", 0);
+                            dayCount = ud.optInt("dayCount", 0);
+                            lastAt = ud.optLong("lastAt", 0);
+                            pauseInDays = ud.optInt("pauseInDays", -1);
                             calls = ud.optInt("calls", 0);
                             month = ud.optString("month", "");
                         }
-                    } catch (Throwable ignored) {
+                    } catch (Throwable e) {
+                        flowErr = shortErr(e);
                     }
-                    org.json.JSONObject res = io.github.zxcv10336.blogadmin.Comments.adminStats();
-                    org.json.JSONObject d = res.optJSONObject("data");
-                    if (d == null) throw new Exception("没有返回统计数据");
+
+                    org.json.JSONObject d = null;
+                    String statErr = "";
+                    if (!inUse) {
+                        statErr = "这套不是当前在用的后端，App 的登录会话只属于当前那套，"
+                                + "所以这里不读评论与账号明细，避免把别家的数字画上来。";
+                    } else {
+                        try {
+                            d = io.github.zxcv10336.blogadmin.Comments.statsOf(b)
+                                    .optJSONObject("data");
+                        } catch (Throwable e) {
+                            statErr = "评论统计读取失败：" + shortErr(e);
+                        }
+                    }
+
                     StringBuilder top = new StringBuilder();
-                    org.json.JSONArray pages = d.optJSONArray("topPages");
-                    if (pages != null) {
-                        for (int i = 0; i < pages.length() && i < 3; i++) {
-                            org.json.JSONObject o = pages.optJSONObject(i);
-                            if (o == null) continue;
-                            if (top.length() > 0) top.append(" · ");
-                            top.append(shortPage(o.optString("key"))).append(" ")
-                                    .append(o.optInt("count"));
+                    if (d != null) {
+                        org.json.JSONArray pages = d.optJSONArray("topPages");
+                        if (pages != null) {
+                            for (int i = 0; i < pages.length() && i < 3; i++) {
+                                org.json.JSONObject o = pages.optJSONObject(i);
+                                if (o == null) continue;
+                                if (top.length() > 0) top.append(" · ");
+                                top.append(shortPage(o.optString("key"))).append(" ")
+                                        .append(o.optInt("count"));
+                            }
                         }
                     }
                     String flow = usedBytes < 0 ? "—"
                             : size(usedBytes) + " / " + size(limitBytes);
                     String left = usedBytes < 0 ? "—"
                             : size(Math.max(0, limitBytes - usedBytes));
+                    String callsText = calls < 0 ? "—" : (calls + " / 50 万次");
                     rows = new String[][]{
-                            {"评论总数", String.valueOf(d.optInt("total"))},
-                            {"今日新增", String.valueOf(d.optInt("today"))},
-                            {"注册账号", String.valueOf(d.optInt("accounts"))},
-                            {"匿名读者", String.valueOf(d.optInt("anonPeople"))},
-                            {"覆盖页面", String.valueOf(d.optInt("pages"))},
-                            {"置顶评论", String.valueOf(d.optInt("pinned"))},
-                            {"热门页面", top.length() == 0 ? "—" : top.toString()},
+                            {"评论总数", d == null ? "—" : String.valueOf(d.optInt("total"))},
+                            {"今日新增", d == null ? "—" : String.valueOf(d.optInt("today"))},
+                            {"注册账号", d == null ? "—" : String.valueOf(d.optInt("accounts"))},
+                            {"匿名读者", d == null ? "—" : String.valueOf(d.optInt("anonPeople"))},
+                            {"覆盖页面", d == null ? "—" : String.valueOf(d.optInt("pages"))},
+                            {"置顶评论", d == null ? "—" : String.valueOf(d.optInt("pinned"))},
+                            {"热门页面", d == null || top.length() == 0 ? "—" : top.toString()},
                             {"本月流量", flow},
                             {"剩余流量", left},
-                            {"本月请求", calls < 0 ? "—" : (calls + " / 50 万次")},
+                            {"今日流量", todayBytes < 0 ? "—" : size(todayBytes)},
+                            {"日均流量", avgBytes <= 0 ? "攒数据中" : size(avgBytes)},
+                            {"预计可用", etaText(etaDays, etaAt, dayCount)},
+                            {"最近请求", lastAt <= 0 ? "—"
+                                    : new java.text.SimpleDateFormat("MM-dd HH:mm",
+                                    java.util.Locale.CHINA).format(new java.util.Date(lastAt))},
+                            {"空闲暂停", pauseInDays < 0 ? "—"
+                                    : (pauseInDays <= 0
+                                    ? "已满 7 天没请求，可能被暂停"
+                                    : "还能闲 " + pauseInDays + " 天（免费项目 7 天无请求会暂停）")},
+                            {"本月请求", callsText},
                     };
-                    note = "免费额度：流量 5GB/月（另有 5GB 缓存流量）、数据库 500MB、"
-                            + "文件 1GB、月活 5 万、函数 50 万次/月、2 个项目；"
-                            + "整月流量看 Supabase 控制台，" + (month.isEmpty() ? "本月" : month)
-                            + " 的数按后端响应字节自己量，从 v1.44.9 开始记";
+                    StringBuilder sb = new StringBuilder(own);
+                    if ("supabase".equals(b.id)) {
+                        sb.append(" Supabase 免费额度：出站 5GB/月、数据库 500MB、"
+                                + "文件 1GB、函数 50 万次/月。");
+                    }
+                    if (!flowErr.isEmpty()) sb.append(" 流量读取失败：").append(flowErr).append("。");
+                    if (!statErr.isEmpty()) sb.append(" ").append(statErr);
+                    if (dayCount <= 1) {
+                        sb.append(" 按天流量从 v1.45.5 开始记，之前的只计入本月总量；"
+                                + "满两天后给出预计用完时间。");
+                    }
+                    if (!month.isEmpty()) sb.append(" 流量统计月份：").append(month).append("。");
+                    note = sb.toString();
                 }
             } catch (Throwable e) {
-                note = "统计拉不到：" + shortErr(e);
+                note = own + " 统计拉不到：" + shortErr(e);
             }
             final String[][] out = rows;
             final String tip = note;
@@ -396,6 +499,23 @@ public class SectionActivity extends BaseActivity {
                 }
             });
         }, "backend-stats").start();
+    }
+
+    /**
+     * 预计使用时间：额度按月重置，所以先看能不能撑到月底；
+     * 攒不满两天就先说数据不够，别拿一条请求的量算出几万年。
+     */
+    private static String etaText(int etaDays, long etaAt, int dayCount) {
+        if (dayCount < 2) return "数据还不够（满 2 天后给预计）";
+        if (etaDays < 0) return "按当前用量，额度用不完";
+        java.util.Calendar end = java.util.Calendar.getInstance();
+        int leftDays = end.getActualMaximum(java.util.Calendar.DAY_OF_MONTH)
+                - end.get(java.util.Calendar.DAY_OF_MONTH) + 1;
+        if (etaDays >= leftDays) return "够用到月底（额度每月重置）";
+        if (etaDays == 0) return "今天可能见底";
+        java.text.SimpleDateFormat f =
+                new java.text.SimpleDateFormat("MM-dd", java.util.Locale.CHINA);
+        return etaDays + " 天（约 " + f.format(new java.util.Date(etaAt)) + " 用完）";
     }
 
     /** 字节换成人话：<1MB 给 KB，其余给 MB/GB。 */
@@ -532,7 +652,7 @@ public class SectionActivity extends BaseActivity {
     }
 
     /** CloudBase 专用仪表盘：套餐、到期日、资源点用量、停服原因、续费入口。 */
-    private void addCloudBaseCard() {
+    private void addCloudBaseCard(io.github.zxcv10336.blogadmin.Backends.B cbIn) {
         Prefs p = Prefs.get(this);
         long expire = p.planExpire();
         long start = p.planStart();
@@ -564,8 +684,10 @@ public class SectionActivity extends BaseActivity {
         LinearLayout head = new LinearLayout(this);
         head.setOrientation(LinearLayout.HORIZONTAL);
         head.setGravity(Gravity.CENTER_VERTICAL);
+        final boolean inUseCb = io.github.zxcv10336.blogadmin.Backends.active(this) != null
+                && "cloudbase".equals(io.github.zxcv10336.blogadmin.Backends.active(this).id);
         TextView name = new TextView(this);
-        name.setText("CloudBase 云服务");
+        name.setText("CloudBase 云服务" + (inUseCb ? " · 在用" : " · 备用"));
         name.setTextSize(12f);
         name.setTextColor(Skin.inkSoft(this));
         head.addView(name, new LinearLayout.LayoutParams(0,
@@ -655,9 +777,7 @@ public class SectionActivity extends BaseActivity {
         final LinearLayout statExtra = new LinearLayout(this);
         statExtra.setOrientation(LinearLayout.VERTICAL);
         card.addView(statExtra);
-        io.github.zxcv10336.blogadmin.Backends.B cb =
-                io.github.zxcv10336.blogadmin.Backends.byId(this, "cloudbase");
-        loadStats(cb, statTotal, statExtra);
+        loadStats(cbIn, statTotal, statExtra);
 
         LinearLayout acts = new LinearLayout(this);
         acts.setOrientation(LinearLayout.HORIZONTAL);
@@ -773,6 +893,8 @@ public class SectionActivity extends BaseActivity {
         sum.setPadding(0, dp(6), 0, 0);
         usageBox.addView(sum);
 
+        addKv(usageBox, "预计可用", cloudbaseEta(info));
+
         for (io.github.zxcv10336.blogadmin.CloudStatus.Item it : info.items) {
             LinearLayout row = new LinearLayout(this);
             row.setOrientation(LinearLayout.HORIZONTAL);
@@ -795,6 +917,43 @@ public class SectionActivity extends BaseActivity {
             usageBox.addView(row);
         }
 
+    }
+
+    /**
+     * CloudBase 资源点的预计使用：按本计费周期已经过掉的天数摊出日均消耗，
+     * 再看剩下的点数能撑几天；撑得过周期结束就说够用。
+     */
+    private String cloudbaseEta(io.github.zxcv10336.blogadmin.CloudStatus.Info info) {
+        java.text.SimpleDateFormat f =
+                new java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.CHINA);
+        try {
+            long now = System.currentTimeMillis();
+            long cs = 0, ce = 0;
+            if (info.cycleStart != null && !info.cycleStart.isEmpty()) {
+                java.util.Date d = f.parse(info.cycleStart.substring(0, 10));
+                if (d != null) cs = d.getTime();
+            }
+            if (info.cycleEnd != null && !info.cycleEnd.isEmpty()) {
+                java.util.Date d = f.parse(info.cycleEnd.substring(0, 10));
+                if (d != null) ce = d.getTime() + 86399999L;
+            }
+            double left = Math.max(0, info.quota - info.used);
+            double elapsedDays = cs > 0 ? Math.max(1, (now - cs) / 86400000.0) : 0;
+            double burn = elapsedDays > 0 ? info.used / elapsedDays : 0;
+            if (burn <= 0 || info.quota <= 0) return "还在攒用量，满一天后给预计";
+            double etaDays = left / burn;
+            double cycleLeft = ce > now ? (ce - now) / 86400000.0 : 0;
+            if (cycleLeft > 0 && etaDays >= cycleLeft) {
+                return "够用到本周期结束（还有 " + (int) Math.ceil(cycleLeft) + " 天）";
+            }
+            if (etaDays < 1) return "今天可能就超";
+            long at = now + (long) (etaDays * 86400000L);
+            return (int) etaDays + " 天（约 "
+                    + new java.text.SimpleDateFormat("MM-dd", java.util.Locale.CHINA)
+                    .format(new java.util.Date(at)) + " 超额度）";
+        } catch (Throwable e) {
+            return "—";
+        }
     }
 
     /**

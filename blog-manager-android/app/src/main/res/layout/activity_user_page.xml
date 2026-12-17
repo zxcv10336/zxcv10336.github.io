@@ -129,6 +129,15 @@
                     android:textColor="@color/ink_soft"
                     android:textSize="12sp" />
 
+                <LinearLayout
+                    android:id="@+id/up_mod"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="12dp"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal"
+                    android:visibility="gone" />
+
                 <HorizontalScrollView
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"

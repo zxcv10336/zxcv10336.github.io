@@ -92,7 +92,7 @@ public class ProfileActivity extends BaseActivity {
 
         Account.init(this);
         ((TextView) findViewById(R.id.prf_mail)).setText(
-                Account.email() + (Account.isAdmin() ? " · 博主" : ""));
+                Account.email() + (Account.roleLabel().isEmpty() ? "" : " · " + Account.roleLabel()));
 
         nameInput.setText(Account.name());
         bioInput.setText(Account.bio());

@@ -127,7 +127,7 @@ public class MomentsFragment extends Fragment implements MainActivity.Refreshabl
      * 普通读者发出去的说说，只能回自己的个人主页去删。
      */
     private boolean canManageFeed() {
-        return Account.loggedIn() && Account.isAdmin() && !Prefs.get(App.ctx()).readerMode();
+        return Account.loggedIn() && Account.canModerate() && !Prefs.get(App.ctx()).readerMode();
     }
 
     private static String when(long ts) {
@@ -159,6 +159,7 @@ public class MomentsFragment extends Fragment implements MainActivity.Refreshabl
                 if (me.equals(m.uid)) {
                     m.name = Account.name();
                     m.avatar = Account.avatar();
+                    m.role = Account.role();
                 }
             }
             notifyDataSetChanged();
@@ -174,7 +175,7 @@ public class MomentsFragment extends Fragment implements MainActivity.Refreshabl
         @Override
         public void onBindViewHolder(@NonNull Holder h, int position) {
             final Comments.Moment m = items.get(position);
-            Av.bind(h.av, m.name, m.avatar, 13f);
+            Av.bind(h.av, m.name, m.avatar, 13f, m.role);
             h.name.setText(m.name.isEmpty() ? "读者" : m.name);
             h.time.setText(when(m.createdAt));
             h.text.setText(m.text);

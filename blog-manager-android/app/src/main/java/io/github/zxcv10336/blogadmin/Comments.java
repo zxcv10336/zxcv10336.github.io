@@ -203,9 +203,9 @@ public final class Comments {
     }
 
     public static boolean hasAdmin() {
-        // 单包里没有内置管理令牌，管理动作一律靠博主账号的会话；读者视角下只读
+        // 单包里没有内置管理令牌，管理动作一律靠账号会话；读者视角下只读
         if (Prefs.get(App.ctx()).readerMode()) return false;
-        return Account.isAdmin();
+        return Account.canModerate();
     }
 
     /** 文章路径形如 /blog/novel-writer-android/，与站点 location.pathname 一致。 */
@@ -400,8 +400,12 @@ public final class Comments {
         public String lastClient = "";
         public boolean blocked = false;
         public String blockReason = "";
+        /** 禁言到期，0 表示没禁言 */
+        public long mutedUntil;
 
         public boolean isAdmin() { return "admin".equals(role); }
+        public boolean isEditor() { return "editor".equals(role); }
+        public boolean isStaff() { return isAdmin() || isEditor(); }
     }
 
     /** 读者名片：注册天数、简介、评论数。 */
@@ -413,7 +417,10 @@ public final class Comments {
         public String role = "user";
         public long createdAt;
         public int comments;
+        /** 禁言到期时间戳，0 表示没禁言 */
+        public long mutedUntil;
         public boolean isAdmin() { return "admin".equals(role); }
+        public boolean isEditor() { return "editor".equals(role); }
     }
 
     public interface CardCb {
@@ -442,6 +449,7 @@ public final class Comments {
                 c.role = o.optString("role", "user");
                 c.createdAt = o.optLong("createdAt", 0L);
                 c.comments = o.optInt("comments", 0);
+                c.mutedUntil = o.optLong("mutedUntil", 0L);
                 MAIN.post(() -> cb.ok(c));
             } catch (Exception e) {
                 MAIN.post(() -> cb.fail(msg(e)));
@@ -1138,6 +1146,7 @@ public final class Comments {
                         u.lastClient = o.optString("lastClient", "");
                         u.blocked = o.optBoolean("blocked", false);
                         u.blockReason = o.optString("blockReason", "");
+                        u.mutedUntil = o.optLong("mutedUntil", 0L);
                         out.add(u);
                     }
                 }
@@ -1299,6 +1308,42 @@ public final class Comments {
         }, "user-del").start();
     }
 
+    /** 设等级：user 读者 / editor 编辑 / admin 博主，只有博主能调。 */
+    public static void setRole(String uid, String role, DoneCb cb) {
+        final String auth = authToken();
+        if (auth.isEmpty()) {
+            MAIN.post(() -> cb.fail("请先登录博主账号"));
+            return;
+        }
+        new Thread(() -> {
+            try {
+                call(new JSONObject().put("action", "setrole").put("token", auth)
+                        .put("uid", uid).put("role", role));
+                MAIN.post(cb::ok);
+            } catch (Exception e) {
+                MAIN.post(() -> cb.fail(msg(e)));
+            }
+        }, "users-setrole").start();
+    }
+
+    /** 禁言：days=0 解除；编辑与博主都能用。 */
+    public static void mute(String uid, int days, DoneCb cb) {
+        final String auth = authToken();
+        if (auth.isEmpty()) {
+            MAIN.post(() -> cb.fail("请先登录"));
+            return;
+        }
+        new Thread(() -> {
+            try {
+                call(new JSONObject().put("action", "mute").put("token", auth)
+                        .put("uid", uid).put("days", days));
+                MAIN.post(cb::ok);
+            } catch (Exception e) {
+                MAIN.post(() -> cb.fail(msg(e)));
+            }
+        }, "users-mute").start();
+    }
+
     /** 调整账号角色：admin 为博主，user 为普通读者。 */
     public static void grant(String email, String role, DoneCb cb) {
         final String auth = authToken();
@@ -1334,25 +1379,90 @@ public final class Comments {
         return call(new JSONObject().put("action", "usage"));
     }
 
+    /**
+     * 只问指定的那一套后端，不参与「当前在用 → 备用」的自动换。
+     * 仪表盘必须各算各的，否则一套停了会把另一套的数字画上来，看着像同一份数据。
+     */
+    public static JSONObject usageOf(Backends.B b) throws Exception {
+        if (b == null || !b.configured()) throw new Exception("这套后端还没填地址");
+        return post(b.url, new JSONObject().put("action", "usage"));
+    }
+
+    /** 指定后端的评论/账号统计，同样不走自动换；token 只对这套后端有效。 */
+    public static JSONObject statsOf(Backends.B b) throws Exception {
+        if (b == null || !b.configured()) throw new Exception("这套后端还没填地址");
+        return post(b.url, new JSONObject().put("action", "stats").put("token", authToken()));
+    }
+
+    /**
+     * 用户选中的后端排第一；它连不上就临时用别的兜底，但**绝不改用户的选择**。
+     * 以前兜底成功会把「在用」改成备胎，于是切到 CloudBase 后过一会儿自己跳回 Supabase。
+     */
+    private static final java.util.Map<String, Long> DOWN_UNTIL = new java.util.HashMap<>();
+    private static volatile String fallbackNote = "";
+
+    /** 仪表盘和「我的」页拿来提示：选择的是谁、这次是谁在兜底。 */
+    public static String fallbackNote() { return fallbackNote; }
+
+    /** 重新选中某套后端时清掉它的失败缓存，让下一次请求立刻重试它。 */
+    public static void clearDown(String id) {
+        if (id == null || id.isEmpty()) return;
+        synchronized (DOWN_UNTIL) { DOWN_UNTIL.remove(id); }
+        fallbackNote = "";
+    }
+
     static JSONObject call(JSONObject body) throws Exception {
-        java.util.List<Backends.B> list = Backends.candidates(App.ctx());
+        android.content.Context ctx = App.ctx();
+        Backends.B chosen = Backends.active(ctx);
+        java.util.List<Backends.B> list = Backends.candidates(ctx);
         if (list.isEmpty()) {
             throw new Exception("还没配好后端，进「站点设置 · 后端与仪表盘」填一个地址");
         }
-        Exception last = null;
+        long now = System.currentTimeMillis();
+        java.util.List<Backends.B> order = new java.util.ArrayList<>();
+        if (chosen != null) {
+            long until = DOWN_UNTIL.getOrDefault(chosen.id, 0L);
+            if (until <= now) order.add(chosen);
+        }
         for (Backends.B b : list) {
+            if (chosen != null && b.id.equals(chosen.id)) continue;
+            long until = DOWN_UNTIL.getOrDefault(b.id, 0L);
+            if (until > now) continue;
+            order.add(b);
+        }
+        if (order.isEmpty()) {
+            // 全在冷却里：至少把选中的那套再试一次，别让界面一直没数据
+            if (chosen != null) order.add(chosen);
+            else order.addAll(list);
+        }
+
+        Exception last = null;
+        String chosenErr = "";
+        for (Backends.B b : order) {
+            boolean isChosen = chosen != null && b.id.equals(chosen.id);
             try {
                 JSONObject json = post(b.url, body);
-                if (!b.id.equals(Prefs.get(App.ctx()).activeBackend())
-                        && body.optString("action", "").length() > 0) {
-                    Prefs.get(App.ctx()).setActiveBackend(b.id);
+                if (isChosen) {
+                    fallbackNote = "";
+                    DOWN_UNTIL.remove(b.id);
+                } else if (chosen != null) {
+                    fallbackNote = chosen.name + " 暂时不可用"
+                            + (chosenErr.isEmpty() ? "" : "（" + chosenErr + "）")
+                            + "，本次由 " + b.name + " 兜底，选择没有变";
                 }
                 return json;
             } catch (Exception e) {
                 last = e;
-                if (Backends.isDown(e)) continue;
-                throw e;
+                if (isChosen) chosenErr = msg(e);
+                DOWN_UNTIL.put(b.id, System.currentTimeMillis()
+                        + (Backends.isDown(e) ? 180000 : 60000));
+                if (!Backends.isDown(e) && !isChosen) throw e;
             }
+        }
+        if (chosen != null) {
+            fallbackNote = chosen.name + " 暂时不可用"
+                    + (chosenErr.isEmpty() ? "" : "（" + chosenErr + "）")
+                    + "，本次没有后备可用";
         }
         throw last == null ? new Exception("后端都没响应") : last;
     }
@@ -1429,6 +1539,8 @@ public final class Comments {
         public String uid = "";
         public String name = "";
         public String avatar = "";
+        /** 级职：博主 admin / 编辑 editor / 读者 user，头像角标用 */
+        public String role = "user";
         public long createdAt;
         public int likes;
         public String vis = "public";
@@ -1458,6 +1570,7 @@ public final class Comments {
             m.uid = o.optString("uid", "");
             m.name = o.optString("name", "");
             m.avatar = o.optString("avatar", "");
+            m.role = o.optString("role", "user");
             m.createdAt = o.optLong("createdAt", 0L);
             m.likes = o.optInt("likes", 0);
             m.vis = o.optString("vis", "public");
@@ -1494,6 +1607,7 @@ public final class Comments {
         public String name = "";
         public String avatar = "";
         public String text = "";
+        public String role = "user";
         public long createdAt;
         /** 个人主页「评论」栏用：被评论的那条说说写了什么 */
         public String onText = "";
@@ -1506,6 +1620,7 @@ public final class Comments {
             c.uid = o.optString("uid", "");
             c.name = o.optString("name", "");
             c.avatar = o.optString("avatar", "");
+            c.role = o.optString("role", "user");
             c.text = o.optString("text", "");
             c.createdAt = o.optLong("createdAt", 0L);
             c.onText = o.optString("onText", "");

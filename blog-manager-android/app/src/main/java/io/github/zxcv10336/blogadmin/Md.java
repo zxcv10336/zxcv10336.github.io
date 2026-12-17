@@ -67,12 +67,39 @@ public final class Md {
 
     private static OkHttpClient http;
 
+    /**
+     * 正文里夹生的 HTML（壁纸站的「点击看图 / 存原图」就是一手 &lt;a download&gt;&lt;img&gt;）先翻译成 Markdown。
+     * 否则这些标签会被当普通文字原样打出来，图也出不来。
+     */
+    private static final Pattern H_A_IMG = Pattern.compile(
+            "(?is)<a\\b[^>]*href\\s*=\\s*[\"']([^\"']+)[\"'][^>]*>\\s*<img\\b[^>]*src\\s*=\\s*[\"']([^\"']+)[\"'][^>]*>\\s*</a>");
+    private static final Pattern H_IMG = Pattern.compile(
+            "(?i)<img\\b[^>]*src\\s*=\\s*[\"']([^\"']+)[\"'][^>]*>");
+    private static final Pattern H_ANCHOR = Pattern.compile(
+            "(?is)<a\\b[^>]*href\\s*=\\s*[\"']([^\"']+)[\"'][^>]*>(.*?)</a>");
+    private static final Pattern H_TAG = Pattern.compile(
+            "(?i)</?[a-z][a-z0-9]*(\\s[^<>]*)?/?>");
+
+    private static String htmlToMd(String s) {
+        if (s == null) return "";
+        if (s.indexOf('<') < 0) return s;
+        s = s.replaceAll("(?is)<!--.*?-->", "");
+        s = H_A_IMG.matcher(s).replaceAll("![]($2)");
+        s = H_IMG.matcher(s).replaceAll("![]($1)");
+        s = H_ANCHOR.matcher(s).replaceAll("[$2]($1)");
+        s = s.replaceAll("(?i)<br\\s*/?>", "\n");
+        s = s.replaceAll("(?i)</(p|div|section|figure|figcaption|h[1-6]|li|tr)>", "\n\n");
+        s = s.replaceAll("(?i)<hr\\s*/?>", "\n---\n");
+        s = H_TAG.matcher(s).replaceAll("");
+        return s;
+    }
+
     private Md() {
     }
 
     public static void render(Context ctx, LinearLayout box, String md, String siteBase) {
         box.removeAllViews();
-        if (md == null) md = "";
+        md = htmlToMd(md);
         String[] lines = md.replace("\r\n", "\n").replace("\r", "\n").split("\n", -1);
 
         StringBuilder para = new StringBuilder();

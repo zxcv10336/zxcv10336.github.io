@@ -210,7 +210,7 @@ public class MainActivity extends BaseActivity {
                 fab.setVisibility(Account.loggedIn() ? View.VISIBLE : View.GONE);
             } else {
                 fab.setText("写文章");
-                boolean canWrite = Account.isAdmin()
+                boolean canWrite = Account.canModerate()
                         && !Prefs.get(this).readerMode()
                         && !Prefs.get(this).token().isEmpty();
                 fab.setVisibility(canWrite ? View.VISIBLE : View.GONE);
@@ -274,8 +274,8 @@ public class MainActivity extends BaseActivity {
         tint(R.id.iv_posts, R.id.tv_posts, tab == TAB_POSTS, on, off);
         tint(R.id.iv_dm, R.id.tv_dm, tab == TAB_DM, on, off);
         tint(R.id.iv_me, R.id.tv_me, tab == TAB_ME, on, off);
-        // 只有博主身份、且没切到读者视角、并且授权过 GitHub 才有写权限
-        boolean canWrite = Account.isAdmin()
+        // 博主与编辑、没切到读者视角、并且授权过 GitHub 才有写权限
+        boolean canWrite = Account.canModerate()
                 && !Prefs.get(this).readerMode()
                 && !Prefs.get(this).token().isEmpty();
         paintFeed();
@@ -327,14 +327,17 @@ public class MainActivity extends BaseActivity {
     /** 顶栏换成头像 + 昵称 + 身份小灯：红灯管理端，绿灯读者端。 */
     public void refreshRoleUi() {
         if (headerName == null) return;
-        boolean admin = Account.isAdmin() && !Prefs.get(this).readerMode();
+        boolean admin = Account.canModerate() && !Prefs.get(this).readerMode();
+        boolean boss = Account.isAdmin() && !Prefs.get(this).readerMode();
         boolean in = Account.loggedIn();
         String name = in ? Account.name() : "";
         headerName.setText(in && !name.isEmpty() ? name : "未登录");
-        io.github.zxcv10336.blogadmin.ui.Av.bind(headerAvatar, name, in ? Account.avatar() : "", 14f);
+        io.github.zxcv10336.blogadmin.ui.Av.bind(headerAvatar, name, in ? Account.avatar() : "", 14f,
+                in ? Account.role() : "");
         if (roleDot != null) {
             roleDot.setBackgroundResource(in
-                    ? (admin ? R.drawable.bg_dot_admin : R.drawable.bg_dot_reader)
+                    ? (boss ? R.drawable.bg_dot_admin
+                    : (admin ? R.drawable.bg_dot_editor : R.drawable.bg_dot_reader))
                     : R.drawable.bg_dot_reader);
             roleDot.setAlpha(in ? 1f : 0.35f);
         }

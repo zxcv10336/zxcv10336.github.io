@@ -96,7 +96,7 @@ public class DmActivity extends BaseActivity {
                 String[] labels = new String[users.size()];
                 for (int i = 0; i < users.size(); i++) {
                     Comments.User u = users.get(i);
-                    labels[i] = u.name + (u.isAdmin() ? "（博主）" : "");
+                    labels[i] = u.name + (u.isAdmin() ? "（博主）" : (u.isEditor() ? "（编辑）" : ""));
                 }
                 AppDialog.sheet(DmActivity.this, "给谁发消息", "选一位读者单独聊天", labels, -1, index -> {
                     Comments.User u = users.get(index);

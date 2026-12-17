@@ -118,8 +118,9 @@ public class MeFragment extends Fragment {
         if (name == null) return;
         boolean in = Account.loggedIn();
         if (in) {
-            Av.bind(av, Account.name(), Account.avatar(), 19f);
-            name.setText(Account.isAdmin() ? Account.name() + " · 博主" : Account.name());
+            Av.bind(av, Account.name(), Account.avatar(), 19f, Account.role());
+            name.setText(Account.roleLabel().isEmpty()
+                    ? Account.name() : Account.name() + " · " + Account.roleLabel());
             sub.setText(Account.email());
             String b = Account.bio();
             bio.setVisibility(b == null || b.isEmpty() ? View.GONE : View.VISIBLE);
@@ -162,6 +163,7 @@ public class MeFragment extends Fragment {
         rows.removeAllViews();
         boolean reader = Prefs.get(requireContext()).readerMode();
         boolean admin = Account.isAdmin();
+        boolean editor = Account.isEditor();
 
         if (admin && !reader) {
             addSection("管理");
@@ -171,6 +173,26 @@ public class MeFragment extends Fragment {
                     openSection(SectionActivity.APP), true);
             addRow("隐私设置", "主页的点赞、收藏、评论、转发给谁看", v ->
                     startActivity(new Intent(requireContext(), PrivacyActivity.class)), false);
+            addRow("下载管理", "", v -> openDownloads(), false);
+            return;
+        }
+
+        if (editor && !reader) {
+            // 编辑只开放审稿、评论管理（含拉黑禁言）与写文章，账号库和站点设置不给
+            addSection("编辑后台");
+            addRow("待审稿件", "读稿、通过或退回", v ->
+                    startActivity(new Intent(requireContext(), SubmissionsActivity.class)), true);
+            addRow("评论管理", "删评论、置顶、拉黑与禁言", v ->
+                    startActivity(new Intent(requireContext(), CommentsAdminActivity.class)), true);
+            addRow("读者账号", "拉黑、禁言，改不了等级", v ->
+                    startActivity(new Intent(requireContext(), UsersActivity.class)), false);
+            addSection("我的");
+            addRow("我的主页", "自己发的说说都在这里，可以删", v -> openMyPage(), true);
+            addRow("隐私设置", "主页的点赞、收藏、评论、转发给谁看", v ->
+                    startActivity(new Intent(requireContext(), PrivacyActivity.class)), false);
+            addSection("外观");
+            addRow("软件设置", "", v ->
+                    openSection(SectionActivity.APP), true);
             addRow("下载管理", "", v -> openDownloads(), false);
             return;
         }

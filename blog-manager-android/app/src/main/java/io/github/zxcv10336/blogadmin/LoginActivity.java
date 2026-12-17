@@ -81,7 +81,9 @@ public class LoginActivity extends BaseActivity {
                 busy(false, null);
                 Prefs.get(LoginActivity.this).setLoginSeen(true);
                 Toast.makeText(LoginActivity.this,
-                        Account.isAdmin() ? "已进入管理端" : "已登录 · 读者端", Toast.LENGTH_SHORT).show();
+                        Account.canModerate()
+                                ? "已进入" + Account.roleLabel() + "后台" : "已登录 · 读者端",
+                        Toast.LENGTH_SHORT).show();
                 setResult(RESULT_OK);
                 finish();
             }

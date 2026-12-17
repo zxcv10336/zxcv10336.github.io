@@ -36,8 +36,8 @@ public class UsersActivity extends BaseActivity {
         toolbar.setNavigationOnClickListener(v -> finish());
 
         Account.init(this);
-        if (!Account.isAdmin()) {
-            Toast.makeText(this, "只有博主能看注册用户", Toast.LENGTH_SHORT).show();
+        if (!Account.canModerate()) {
+            Toast.makeText(this, "只有博主和编辑能看注册用户", Toast.LENGTH_SHORT).show();
             finish();
             return;
         }
@@ -85,7 +85,7 @@ public class UsersActivity extends BaseActivity {
         TextView av = new TextView(this);
         av.setGravity(Gravity.CENTER);
         av.setIncludeFontPadding(false);
-        Av.bind(av, u.name, u.avatar, 13f);
+        Av.bind(av, u.name, u.avatar, 13f, u.role);
         head.addView(av, new LinearLayout.LayoutParams(dp(38), dp(38)));
 
         LinearLayout col = new LinearLayout(this);
@@ -96,7 +96,7 @@ public class UsersActivity extends BaseActivity {
         head.addView(col, clp);
 
         TextView name = new TextView(this);
-        name.setText(u.name + (u.isAdmin() ? " · 博主" : ""));
+        name.setText(u.name + (u.isAdmin() ? " · 博主" : (u.isEditor() ? " · 编辑" : "")));
         name.setTextSize(13.5f);
         name.setTextColor(Skin.ink(this));
         name.setTypeface(name.getTypeface(), Typeface.BOLD);
@@ -124,13 +124,24 @@ public class UsersActivity extends BaseActivity {
         LinearLayout actions = new LinearLayout(this);
         actions.setOrientation(LinearLayout.HORIZONTAL);
         actions.setPadding(0, dp(10), 0, 0);
-        actions.addView(chip(u.isAdmin() ? "取消博主" : "设为博主", Skin.brand(this),
-                v -> toggleRole(u)));
-        actions.addView(chip(u.blocked ? "解除拉黑" : "拉黑", u.isAdmin() ? Skin.inkFaint(this) : Skin.warn(this),
-                v -> toggleBlock(u)));
+        boolean self = u.uid.equals(Account.uid());
+        boolean upper = Account.isAdmin() && !self && !u.isAdmin();
+        if (upper) {
+            // 三档等级收进一个入口，点开再选，避免一排按钮把行挤满
+            actions.addView(chip("权限管理", Skin.brand(this), v -> askRole(u)));
+        }
+        if (!u.isAdmin() && !self && (Account.isAdmin() || !u.isEditor())) {
+            final boolean muted = u.mutedUntil > System.currentTimeMillis();
+            actions.addView(chip(muted ? "解除禁言" : "禁言 7 天",
+                    Skin.warn(this), v -> toggleMute(u, muted ? 0 : 7)));
+            actions.addView(chip(u.blocked ? "解除拉黑" : "拉黑",
+                    Skin.warn(this), v -> toggleBlock(u)));
+        }
         actions.addView(chip("发私信", Skin.brandDeep(this),
                 v -> DmChatActivity.open(this, u.uid, u.name)));
-        actions.addView(chip("删除账号", Skin.brand(this), v -> askDelete(u)));
+        if (Account.isAdmin()) {
+            actions.addView(chip("删除账号", Skin.brand(this), v -> askDelete(u)));
+        }
         box.addView(actions);
         return box;
     }
@@ -148,6 +159,66 @@ public class UsersActivity extends BaseActivity {
         t.setLayoutParams(lp);
         t.setOnClickListener(click);
         return t;
+    }
+
+    /** 一个入口选等级：博主 / 编辑 / 读者，当前等级高亮。 */
+    private void askRole(final Comments.User u) {
+        final String[] roles = {"admin", "editor", "user"};
+        final String[] labels = {"博主 · 全部权限", "编辑 · 审稿、删文、拉黑禁言", "读者 · 只能发说说和互动"};
+        int cur = 2;
+        for (int i = 0; i < roles.length; i++) if (roles[i].equals(u.role)) cur = i;
+        new MaterialAlertDialogBuilder(this)
+                .setTitle(u.name + " 的权限")
+                .setSingleChoiceItems(labels, cur, (d, which) -> {
+                    d.dismiss();
+                    if (!roles[which].equals(u.role)) setRole(u, roles[which]);
+                })
+                .setNegativeButton("取消", null)
+                .show();
+    }
+
+    /** 设等级：只有博主能调，读/编/博三档。 */
+    private void setRole(final Comments.User u, final String role) {
+        if (u.role.equals(role)) return;
+        String label = "user".equals(role) ? "读者" : ("editor".equals(role) ? "编辑" : "博主");
+        AppDialog.confirm(this, "设为" + label + "？",
+                "user".equals(role) ? u.name + " 只能发说说、评论、私信和投稿。"
+                        : ("editor".equals(role)
+                        ? u.name + " 可以审稿、删文章和说说、拉黑禁言，但进不了账号库和站点设置。"
+                        : u.name + " 将获得全部后台权限。"),
+                "设为" + label, true, () ->
+                        Comments.setRole(u.uid, role, new Comments.DoneCb() {
+                            @Override public void ok() {
+                                Toast.makeText(UsersActivity.this, "已设为" + label,
+                                        Toast.LENGTH_SHORT).show();
+                                load();
+                            }
+
+                            @Override public void fail(String message) {
+                                Toast.makeText(UsersActivity.this, "操作失败：" + message,
+                                        Toast.LENGTH_SHORT).show();
+                            }
+                        }));
+    }
+
+    /** 禁言 / 解除禁言：days=0 解除。 */
+    private void toggleMute(final Comments.User u, final int days) {
+        AppDialog.confirm(this, days == 0 ? "解除禁言？" : "禁言 " + u.name + " " + days + " 天？",
+                days == 0 ? "解除后可以正常发说说、评论、私信和投稿。"
+                        : "禁言期间不能发说说、评论、私信和投稿，已发布内容不受影响。",
+                days == 0 ? "解除" : "禁言", true, () ->
+                        Comments.mute(u.uid, days, new Comments.DoneCb() {
+                            @Override public void ok() {
+                                Toast.makeText(UsersActivity.this,
+                                        days == 0 ? "已解除禁言" : "已禁言", Toast.LENGTH_SHORT).show();
+                                load();
+                            }
+
+                            @Override public void fail(String message) {
+                                Toast.makeText(UsersActivity.this, "操作失败：" + message,
+                                        Toast.LENGTH_SHORT).show();
+                            }
+                        }));
     }
 
     /** 设为博主 / 取消博主：走后端 grant，按邮箱改角色。 */

@@ -68,6 +68,20 @@ public final class Account {
 
     public static boolean isAdmin() { return loggedIn() && "admin".equals(role); }
 
+    /** 编辑：能审稿、删文章说说、拉黑禁言，但进不了账号库和站点设置。 */
+    public static boolean isEditor() { return loggedIn() && "editor".equals(role); }
+
+    /** 博主与编辑共有的后台动作。 */
+    public static boolean canModerate() { return isAdmin() || isEditor(); }
+
+    public static String role() { init(App.ctx()); return role; }
+
+    public static String roleLabel() {
+        if (isAdmin()) return "博主";
+        if (isEditor()) return "编辑";
+        return loggedIn() ? "读者" : "";
+    }
+
     public static String token() { return token; }
 
     public static String name() { init(App.ctx()); return name.isEmpty() ? Prefs.get(App.ctx()).commentName() : name; }

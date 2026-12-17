@@ -205,7 +205,7 @@ public final class MomentActions {
 
         boolean mine = c.uid != null && c.uid.equals(Account.uid());
         boolean canDel = Account.loggedIn() && !Prefs.get(ctx).readerMode()
-                && (Account.isAdmin() || mine);
+                && (Account.canModerate() || mine);
         if (canDel) {
             TextView del = new TextView(ctx);
             del.setText("删除");

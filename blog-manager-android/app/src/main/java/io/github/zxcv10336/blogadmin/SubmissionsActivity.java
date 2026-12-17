@@ -31,7 +31,7 @@ public class SubmissionsActivity extends SubmitActivity {
         toolbar.setNavigationOnClickListener(v -> finish());
 
         Account.init(this);
-        if (!Account.isAdmin()) {
+        if (!Account.canModerate()) {
             Toast.makeText(this, "只有博主能审稿", Toast.LENGTH_SHORT).show();
             finish();
             return;

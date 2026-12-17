@@ -125,13 +125,18 @@ public class UserPageActivity extends BaseActivity {
         if (page == null) return;
         Comments.Card u = page.user;
         uid = u.uid.isEmpty() ? uid : u.uid;
-        Av.bind(av, u.name, u.avatar, 21f);
+        Av.bind(av, u.name, u.avatar, 21f, u.role);
         name.setText(u.name.isEmpty() ? "读者" : u.name);
         ((MaterialToolbar) findViewById(R.id.toolbar)).setTitle(
                 (u.name.isEmpty() ? "读者" : u.name) + " 的主页");
 
         StringBuilder sb = new StringBuilder();
         if (u.isAdmin()) sb.append("博主");
+        else if (u.isEditor()) sb.append("编辑");
+        if (u.mutedUntil > System.currentTimeMillis()) {
+            sb.append(sb.length() > 0 ? " · " : "").append("已禁言至 ")
+                    .append(new SimpleDateFormat("MM-dd", Locale.CHINA).format(new Date(u.mutedUntil)));
+        }
         long days = u.createdAt > 0
                 ? Math.max(1, (System.currentTimeMillis() - u.createdAt) / 86400000L + 1) : 0;
         if (days > 0) sb.append(sb.length() > 0 ? " · " : "").append("加入第 ").append(days).append(" 天");
@@ -169,6 +174,7 @@ public class UserPageActivity extends BaseActivity {
         tabComments.setVisibility(page.showComments ? View.VISIBLE : View.GONE);
         tabFavs.setVisibility(page.showFavs ? View.VISIBLE : View.GONE);
 
+        paintMod(u);
         boolean showFollow = Account.loggedIn() && !page.self && !u.uid.isEmpty();
         follow.setVisibility(showFollow ? View.VISIBLE : View.GONE);
         if (showFollow) paintFollow();
@@ -182,17 +188,94 @@ public class UserPageActivity extends BaseActivity {
         // 自己主页：从「我的」改完头像回来，这里跟着刷新，不再等退出重进
         if (page != null && self) {
             Account.init(this);
-            Av.bind(av, Account.name(), Account.avatar(), 21f);
+            Av.bind(av, Account.name(), Account.avatar(), 21f, Account.role());
             name.setText(Account.name().isEmpty() ? "读者" : Account.name());
             loadPage();
         }
+    }
+
+    /** 管理条：博主管所有人，编辑只能管普通读者；博主账号不能被禁言拉黑。 */
+    private void paintMod(Comments.Card u) {
+        LinearLayout mod = findViewById(R.id.up_mod);
+        if (mod == null) return;
+        mod.removeAllViews();
+        boolean staff = Account.loggedIn() && Account.canModerate()
+                && !Prefs.get(this).readerMode();
+        if (!staff || self || u.uid.isEmpty() || u.isAdmin()
+                || (u.isEditor() && !Account.isAdmin())) {
+            mod.setVisibility(View.GONE);
+            return;
+        }
+        final boolean muted = u.mutedUntil > System.currentTimeMillis();
+        mod.setVisibility(View.VISIBLE);
+        mod.addView(chip(muted ? "解除禁言" : "禁言 7 天", v -> askMute(u, muted ? 0 : 7)));
+        if (!muted) mod.addView(chip("禁言 1 天", v -> askMute(u, 1)));
+        mod.addView(chip("拉黑", v -> askBlock(u)));
+    }
+
+    private TextView chip(String text, View.OnClickListener click) {
+        TextView t = new TextView(this);
+        t.setText(text);
+        t.setTextSize(11.5f);
+        t.setTextColor(Skin.brand(this));
+        t.setBackgroundResource(R.drawable.bg_glass_btn_outline);
+        int pad = Math.round(getResources().getDisplayMetrics().density * 10);
+        t.setPadding(pad, Math.round(pad * 0.5f), pad, Math.round(pad * 0.5f));
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        lp.rightMargin = Math.round(getResources().getDisplayMetrics().density * 8);
+        t.setLayoutParams(lp);
+        t.setOnClickListener(click);
+        return t;
+    }
+
+    private void askMute(final Comments.Card u, final int days) {
+        new androidx.appcompat.app.AlertDialog.Builder(this)
+                .setTitle(days == 0 ? "解除禁言？" : "禁言 " + u.name + " " + days + " 天？")
+                .setMessage(days == 0 ? "解除后可以正常发说说、评论、私信和投稿。"
+                        : "禁言期间不能发说说、评论、私信和投稿，已经发出去的内容不受影响。")
+                .setNegativeButton("算了", null)
+                .setPositiveButton(days == 0 ? "解除" : "禁言", (d, w) ->
+                        Comments.mute(u.uid, days, new Comments.DoneCb() {
+                            @Override public void ok() {
+                                Toast.makeText(UserPageActivity.this,
+                                        days == 0 ? "已解除禁言" : "已禁言", Toast.LENGTH_SHORT).show();
+                                loadPage();
+                            }
+
+                            @Override public void fail(String message) {
+                                Toast.makeText(UserPageActivity.this,
+                                        "操作失败：" + message, Toast.LENGTH_SHORT).show();
+                            }
+                        }))
+                .show();
+    }
+
+    private void askBlock(final Comments.Card u) {
+        new androidx.appcompat.app.AlertDialog.Builder(this)
+                .setTitle("拉黑 " + u.name + "？")
+                .setMessage("拉黑后会踢下线，不能登录、评论、私信和投稿。只想让他安静几天用禁言。")
+                .setNegativeButton("算了", null)
+                .setPositiveButton("拉黑", (d, w) -> Comments.block(u.uid, true, "",
+                        new Comments.DoneCb() {
+                            @Override public void ok() {
+                                Toast.makeText(UserPageActivity.this, "已拉黑", Toast.LENGTH_SHORT).show();
+                                loadPage();
+                            }
+
+                            @Override public void fail(String message) {
+                                Toast.makeText(UserPageActivity.this,
+                                        "操作失败：" + message, Toast.LENGTH_SHORT).show();
+                            }
+                        }))
+                .show();
     }
 
     private boolean canDeleteForward(Comments.Moment m) {
         if (!m.isForward()) return false;
         if (!Account.loggedIn()) return false;
         if (Prefs.get(this).readerMode()) return false;
-        return Account.isAdmin() || Account.uid().equals(m.uid);
+        return Account.canModerate() || Account.uid().equals(m.uid);
     }
 
     private void confirmDeleteForward(Comments.Moment m) {
@@ -215,7 +298,7 @@ public class UserPageActivity extends BaseActivity {
     private boolean canDeleteMoment(Comments.Moment m) {
         if (!Account.loggedIn()) return false;
         if (Prefs.get(this).readerMode()) return false;
-        if (Account.isAdmin()) return true;
+        if (Account.canModerate()) return true;
         return Account.uid().equals(m.uid);
     }
 
@@ -369,7 +452,7 @@ public class UserPageActivity extends BaseActivity {
         d.setLayoutParams(dp2);
         box.addView(d);
 
-        if (Account.loggedIn() && (Account.isAdmin() || c.uid.equals(Account.uid()))) {
+        if (Account.loggedIn() && (Account.canModerate() || c.uid.equals(Account.uid()))) {
             box.setOnLongClickListener(v -> {
                 new androidx.appcompat.app.AlertDialog.Builder(this)
                         .setTitle("删掉这条评论？")

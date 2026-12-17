@@ -89,9 +89,10 @@ public class CommentsAdminActivity extends BaseActivity {
     /** 登录后显示资料卡；主页标题按角色切换，普通账号只看个人信息。 */
     private void paintProfileCard(boolean in) {
         profileCard.setVisibility(in ? View.VISIBLE : View.GONE);
-        if (toolbar != null) toolbar.setTitle(in && !Account.isAdmin() ? "个人中心" : "评论管理");
+        if (toolbar != null) toolbar.setTitle(in && !Account.canModerate() ? "个人中心" : "评论管理");
         if (!in) return;
-        pcName.setText(Account.name() + (Account.isAdmin() ? " · 博主" : ""));
+        pcName.setText(Account.name()
+                + (Account.roleLabel().isEmpty() ? "" : " · " + Account.roleLabel()));
         pcBio.setText(Account.bio().isEmpty() ? "还没写自我介绍，点这里完善。" : Account.bio());
         String av = Account.avatar();
         if (av == null || av.isEmpty()) {
@@ -116,7 +117,8 @@ public class CommentsAdminActivity extends BaseActivity {
         boolean in = Account.loggedIn();
         paintProfileCard(in);
         if (in) {
-            acctState.setText("已登录 · " + Account.displayName() + (Account.isAdmin() ? " · 博主" : ""));
+            acctState.setText("已登录 · " + Account.displayName()
+                    + (Account.roleLabel().isEmpty() ? "" : " · " + Account.roleLabel()));
             acctLogin.setVisibility(View.GONE);
             acctLogout.setVisibility(View.VISIBLE);
             acctPass.setVisibility(View.VISIBLE);
@@ -185,7 +187,7 @@ public class CommentsAdminActivity extends BaseActivity {
 
     private void load() {
         // 未登录 App 账号时也能用内置管理令牌读评论，不再一进来就空白
-        if (!Account.isAdmin() && Comments.ADMIN_TOKEN.isEmpty()) {
+        if (!Account.canModerate() && Comments.ADMIN_TOKEN.isEmpty()) {
             status.setVisibility(View.GONE);
             list.setVisibility(View.GONE);
             return;
