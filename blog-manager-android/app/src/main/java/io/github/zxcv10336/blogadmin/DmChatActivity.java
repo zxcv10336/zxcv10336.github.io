@@ -103,7 +103,11 @@ public class DmChatActivity extends BaseActivity {
         emojiPanel = findViewById(R.id.dc_emoji_panel);
         // 底部停靠面板自己吞掉系统导航栏的高度，列表就不再垫一层，避免两段底色
 
-        list.setLayoutManager(new LinearLayoutManager(this));
+        // 空白时消息贴着底部堆，键盘一弹不会把最后一条甩到屏幕外
+        LinearLayoutManager llm = new LinearLayoutManager(this);
+        llm.setStackFromEnd(true);
+        list.setLayoutManager(llm);
+        list.setItemAnimator(null);
         adapter = new DmMsgAdapter();
         list.setAdapter(adapter);
 
@@ -112,16 +116,14 @@ public class DmChatActivity extends BaseActivity {
         // 不然气泡会被「表情/图片/文件/位置」那排压住半截。
         final View dock = findViewById(R.id.dc_dock);
         dock.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
-            if ((b - t) != (ob - ot)) scrollEnd();
+            if ((b - t) != (ob - ot) || t != ot) scrollEnd();
         });
         input.setOnFocusChangeListener((v, has) -> {
-            if (has) input.postDelayed(this::scrollEnd, 120);
+            if (has) scrollEnd();
         });
         androidx.core.view.ViewCompat.setOnApplyWindowInsetsListener(
                 findViewById(android.R.id.content), (v, insets) -> {
-                    if (insets.isVisible(androidx.core.view.WindowInsetsCompat.Type.ime())) {
-                        v.postDelayed(this::scrollEnd, 60);
-                    }
+                    if (insets.isVisible(androidx.core.view.WindowInsetsCompat.Type.ime())) scrollEnd();
                     return insets;
                 });
         send.setOnClickListener(v -> doSend());
@@ -166,13 +168,22 @@ public class DmChatActivity extends BaseActivity {
         input.getText().insert(start, emoji);
     }
 
-    /** 把列表滚到最后一条消息。 */
+    /**
+     * 把最后一条消息的底边顶到输入区上方。键盘弹出有动画，一次滚不准，
+     * 所以在动画的起、中、末各补一次，滚到底用 scrollBy 钳位，比 scrollToPosition 稳。
+     */
     private void scrollEnd() {
         if (list == null || adapter == null) return;
-        int n = adapter.getItemCount();
+        final int n = adapter.getItemCount();
         if (n <= 0) return;
-        list.scrollToPosition(n - 1);
-        list.post(() -> list.scrollToPosition(n - 1));
+        Runnable once = () -> {
+            if (list == null || adapter.getItemCount() <= 0) return;
+            list.scrollToPosition(adapter.getItemCount() - 1);
+            list.scrollBy(0, list.computeVerticalScrollRange() + list.getHeight());
+        };
+        list.post(once);
+        list.postDelayed(once, 140);
+        list.postDelayed(once, 300);
     }
 
     private void load() {
@@ -188,7 +199,7 @@ public class DmChatActivity extends BaseActivity {
                     paintAvatar();
                 }
                 adapter.set(items);
-                if (!items.isEmpty()) list.scrollToPosition(items.size() - 1);
+                if (!items.isEmpty()) scrollEnd();
                 if (items.isEmpty()) status.setText("还没有消息，先说点什么。");
             }
 
