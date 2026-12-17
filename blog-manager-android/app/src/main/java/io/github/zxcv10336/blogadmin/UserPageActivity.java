@@ -540,7 +540,10 @@ public class UserPageActivity extends BaseActivity {
                 LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
         foot.addView(d);
 
-        if (canDeleteMoment(m) || (ownMoments && canDeleteForward(m))) {
+        // 只有「说说」和「转发」两栏能给删除；点赞/收藏里那是别人的说说，不能从这里删
+        boolean canDelHere = ownMoments
+                && (m.isForward() ? canDeleteForward(m) : canDeleteMoment(m));
+        if (canDelHere) {
             TextView del = new TextView(this);
             del.setText("删除");
             del.setTextColor(getColor(R.color.ink_faint));
