@@ -92,10 +92,12 @@
       state.busy = false
       var d = (res && res.data) || { items: [], total: 0, hasMore: false }
       state.total = d.total || 0
-      var isAdmin = state.user && state.user.role === 'admin'
+      var isAdmin = !!(state.user && state.user.role === 'admin')
+      var myUid = (state.user && state.user.uid) || ''
       var html = (d.items || []).map(function (m) {
-        var mine = state.user && (m.uid === state.user.uid || isAdmin)
-        return card(m, mine)
+        // 只有发说说的本人和博主能删，别的读者连按钮都不给
+        var canDel = isAdmin || (!!myUid && m.uid === myUid)
+        return card(m, canDel)
       }).join('')
       if (!more) list.innerHTML = ''
       if (!html && !more) {
@@ -193,6 +195,8 @@
         state.user = res.data.user
         try { localStorage.setItem(USER_KEY, JSON.stringify(state.user)) } catch (e) {}
         paintWho()
+        // 认出了是谁，重画一遍：自己发的那条现在该有「删除」了
+        if (el('mom-list')) loadMoments(false)
       } else if (res && (res.error === 'session_expired' || res.error === 'no_token')) {
         state.token = ''
         state.user = null
