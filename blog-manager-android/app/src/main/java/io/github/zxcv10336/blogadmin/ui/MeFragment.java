@@ -24,6 +24,7 @@ import io.github.zxcv10336.blogadmin.LoginActivity;
 import io.github.zxcv10336.blogadmin.MainActivity;
 import io.github.zxcv10336.blogadmin.MyCommentsActivity;
 import io.github.zxcv10336.blogadmin.Prefs;
+import io.github.zxcv10336.blogadmin.PrivacyActivity;
 import io.github.zxcv10336.blogadmin.ProfileActivity;
 import io.github.zxcv10336.blogadmin.R;
 import io.github.zxcv10336.blogadmin.Skin;
@@ -168,6 +169,8 @@ public class MeFragment extends Fragment {
                     openSection(SectionActivity.SITE), true);
             addRow("软件设置", "", v ->
                     openSection(SectionActivity.APP), true);
+            addRow("隐私设置", "主页的点赞、收藏、评论、转发给谁看", v ->
+                    startActivity(new Intent(requireContext(), PrivacyActivity.class)), false);
             addRow("下载管理", "", v -> openDownloads(), false);
             return;
         }
@@ -181,6 +184,9 @@ public class MeFragment extends Fragment {
             addSection("投稿");
             addRow("写稿投稿", "写好交博主审核，不用 GitHub", v ->
                     startActivity(new Intent(requireContext(), SubmitActivity.class)), false);
+            addSection("账号");
+            addRow("隐私设置", "主页的点赞、收藏、评论、转发给谁看", v ->
+                    startActivity(new Intent(requireContext(), PrivacyActivity.class)), true);
             addSection("外观");
             addRow("软件设置", "", v ->
                     openSection(SectionActivity.APP), true);
@@ -192,6 +198,9 @@ public class MeFragment extends Fragment {
         addRow("我的主页", "自己发的说说都在这里，可以删", v -> openMyPage(), true);
         addRow("评论", "收到的回复（含历史）和发出去的评论", v ->
                 startActivity(new Intent(requireContext(), MyCommentsActivity.class)), false);
+        addSection("账号");
+        addRow("隐私设置", "主页的点赞、收藏、评论、转发给谁看", v ->
+                startActivity(new Intent(requireContext(), PrivacyActivity.class)), true);
         addSection("外观");
         addRow("软件设置", "", v ->
                 openSection(SectionActivity.APP), true);

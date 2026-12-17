@@ -8,7 +8,7 @@
   var API = 'https://tfbnqvhtevkaimsewnbt.supabase.co/functions/v1/comments'
   var TOKEN_KEY = 'sqc_user_token'
   var USER_KEY = 'sqc_user'
-  var state = { token: '', user: null, skip: 0, total: 0, busy: false, moments: [] }
+  var state = { token: '', user: null, skip: 0, total: 0, busy: false, moments: [], vis: 'public' }
   var files = []
 
   function el(id) { return document.getElementById(id) }
@@ -61,23 +61,164 @@
   }
 
   /* ---------------- 动态流 ---------------- */
+  function visLabel(v) {
+    if (v === 'friends') return '仅好友'
+    if (v === 'self') return '仅自己'
+    return ''
+  }
+  function num(n) { return n > 0 ? ' ' + n : '' }
+  function actsBar(m) {
+    if (!m.mid) return ''
+    return '<footer class="sqc-mom-acts">' +
+      '<button type="button" data-act="like" data-mid="' + esc(m.mid) + '"' +
+        (m.myLike ? ' class="is-on"' : '') + '>赞' + num(m.likeCount) + '</button>' +
+      '<button type="button" data-act="cmt" data-mid="' + esc(m.mid) + '">评论' + num(m.commentCount) + '</button>' +
+      '<button type="button" data-act="fav" data-mid="' + esc(m.mid) + '"' +
+        (m.myFav ? ' class="is-on"' : '') + '>收藏' + num(m.favCount) + '</button>' +
+      '<button type="button" data-act="share" data-mid="' + esc(m.mid) + '">转发' + num(m.forwardCount) + '</button>' +
+      '</footer>'
+  }
+
   function card(m, canDel) {
     var imgs = (m.images || []).map(function (u) {
       return '<a class="sqc-mom-fig" href="' + esc(u) + '" target="_blank" rel="noopener">' +
         '<img src="' + esc(u) + '" alt="说说配图" loading="lazy"></a>'
     }).join('')
-    return '<article class="sqc-mom-card" data-id="' + esc(m.id) + '">' +
+    var vis = visLabel(m.vis)
+    var quote = ''
+    if (m.kind === 'forward') {
+      var src = m.src || {}
+      var q = src.text ? esc(src.text).replace(/\n/g, '<br>') : '（原说说没有文字）'
+      quote = '<div class="sqc-mom-quote"><b>' + esc(src.name || '读者') + '</b><p>' + q + '</p></div>'
+    }
+    return '<article class="sqc-mom-card" data-id="' + esc(m.id) + '" data-mid="' + esc(m.mid || m.id) + '">' +
       '<header class="sqc-mom-head">' +
         '<a class="sqc-mom-who" href="' + userLink(m.uid, m.name) + '">' +
           avatar(m.name, m.avatar) +
           '<span class="sqc-mom-name">' + esc(m.name || '读者') + '</span>' +
         '</a>' +
+        (vis ? '<span class="sqc-mom-vis">' + esc(vis) + '</span>' : '') +
         '<span class="sqc-mom-time">' + esc(when(m.createdAt)) + '</span>' +
-        (canDel ? '<button type="button" class="sqc-mom-del" data-del="' + esc(m.id) + '">删除</button>' : '') +
+        (canDel ? '<button type="button" class="sqc-mom-del" data-del="' + esc(m.id) + '" data-kind="' + esc(m.kind || 'moment') + '">删除</button>' : '') +
       '</header>' +
       (m.text ? '<p class="sqc-mom-text">' + esc(m.text).replace(/\n/g, '<br>') + '</p>' : '') +
+      quote +
       (imgs ? '<div class="sqc-mom-figs' + ((m.images || []).length === 1 ? ' is-one' : '') + '">' + imgs + '</div>' : '') +
+      actsBar(m) +
       '</article>'
+  }
+
+  /* ---------------- 互动：赞 / 评论 / 收藏 / 转发 ---------------- */
+  function needLogin(msg) {
+    if (state.token) return false
+    window.alert(msg || '先登录再操作，回 /admin/ 登录一下')
+    return true
+  }
+
+  function react(act, mid, on, btn) {
+    if (needLogin()) return
+    post({ action: act, token: state.token, id: mid, on: on }).then(function (res) {
+      if (!res || !res.ok) { window.alert('操作失败：' + ((res && res.error) || 'unknown')); return }
+      var d = res.data || {}
+      var label = act === 'momlike' ? '赞' : '收藏'
+      btn.textContent = label + num(d.count)
+      btn.classList.toggle('is-on', !!d.on)
+    })
+  }
+
+  function modal(html) {
+    var mask = document.createElement('div')
+    mask.className = 'sqc-modal-mask'
+    mask.innerHTML = '<div class="sqc-modal">' + html + '</div>'
+    document.body.appendChild(mask)
+    mask.addEventListener('click', function (e) {
+      if (e.target === mask || e.target.closest('[data-close]')) mask.remove()
+    })
+    return mask
+  }
+
+  function openComments(mid) {
+    var mask = modal(
+      '<header class="sqc-modal-head"><b>评论</b>' +
+      '<button type="button" class="sqc-modal-x" data-close>关闭</button></header>' +
+      '<div class="sqc-cmt-list" id="cmt-list"><p class="sqc-empty-desc">读取中…</p></div>' +
+      '<div class="sqc-cmt-form">' +
+        '<input type="text" id="cmt-input" maxlength="400" placeholder="说点什么…">' +
+        '<button type="button" id="cmt-send">发送</button>' +
+      '</div>')
+    var list = mask.querySelector('#cmt-list')
+    function load() {
+      post({ action: 'momcomments', id: mid }).then(function (res) {
+        var items = (res && res.data && res.data.items) || []
+        if (!items.length) { list.innerHTML = '<p class="sqc-empty-desc">还没有评论，说第一句。</p>'; return }
+        list.innerHTML = items.map(function (c) {
+          var mine = state.user && c.uid && state.user.uid === c.uid
+          var canDel = state.user && (state.user.role === 'admin' || mine)
+          return '<div class="sqc-cmt" data-cid="' + esc(c.id) + '">' +
+            '<div class="sqc-cmt-head"><b>' + esc(c.name || '读者') + '</b>' +
+            '<span>' + esc(when(c.createdAt)) + '</span>' +
+            (canDel ? '<button type="button" class="sqc-cmt-del" data-cdel="' + esc(c.id) + '">删除</button>' : '') +
+            '</div><p>' + esc(c.text) + '</p></div>'
+        }).join('')
+      })
+    }
+    load()
+    mask.querySelector('#cmt-send').addEventListener('click', function () {
+      var input = mask.querySelector('#cmt-input')
+      var text = (input.value || '').trim()
+      if (!text) return
+      if (needLogin('先登录再评论')) return
+      post({ action: 'momcommentadd', token: state.token, id: mid, text: text }).then(function (res) {
+        if (!res || !res.ok) { window.alert('评论失败：' + ((res && res.error) || 'unknown')); return }
+        input.value = ''
+        load()
+        var cardEl = document.querySelector('[data-mid="' + mid + '"]')
+        var btn = cardEl && cardEl.querySelector('[data-act="cmt"]')
+        if (btn) {
+          var n = parseInt((btn.textContent.match(/\d+/) || [0])[0], 10) + 1
+          btn.textContent = '评论 ' + n
+        }
+      })
+    })
+    mask.addEventListener('click', function (e) {
+      var del = e.target.closest('[data-cdel]')
+      if (!del) return
+      post({ action: 'momcommentdel', token: state.token, id: del.getAttribute('data-cdel') }).then(function (res) {
+        if (res && res.ok) load()
+        else window.alert('删除失败')
+      })
+    })
+  }
+
+  function openForward(mid) {
+    if (needLogin('先登录再转发')) return
+    var picked = 'public'
+    var mask = modal(
+      '<header class="sqc-modal-head"><b>转发这条说说</b>' +
+      '<button type="button" class="sqc-modal-x" data-close>关闭</button></header>' +
+      '<textarea id="fwd-text" rows="3" maxlength="300" placeholder="说一句再转发（可以不写）"></textarea>' +
+      '<div class="sqc-vis-row">' +
+        '<button type="button" class="sqc-vis-chip is-on" data-vis="public">公开</button>' +
+        '<button type="button" class="sqc-vis-chip" data-vis="friends">仅好友</button>' +
+        '<button type="button" class="sqc-vis-chip" data-vis="self">仅自己</button>' +
+      '</div>' +
+      '<button type="button" class="sqc-modal-primary" id="fwd-send">转发</button>')
+    mask.addEventListener('click', function (e) {
+      var chip = e.target.closest('.sqc-vis-chip')
+      if (!chip) return
+      picked = chip.getAttribute('data-vis')
+      mask.querySelectorAll('.sqc-vis-chip').forEach(function (b) {
+        b.classList.toggle('is-on', b === chip)
+      })
+    })
+    mask.querySelector('#fwd-send').addEventListener('click', function () {
+      var text = (mask.querySelector('#fwd-text').value || '').trim()
+      post({ action: 'momforward', token: state.token, id: mid, text: text, vis: picked }).then(function (res) {
+        if (!res || !res.ok) { window.alert('转发失败：' + ((res && res.error) || 'unknown')); return }
+        mask.remove()
+        loadMoments(false)
+      })
+    })
   }
 
   function loadMoments(more) {
@@ -88,7 +229,9 @@
       state.skip = 0
       list.innerHTML = '<p class="sqc-empty-desc">正在读取动态…</p>'
     }
-    post({ action: 'momentlist', skip: state.skip, size: 20 }).then(function (res) {
+    var req = { action: 'momentlist', skip: state.skip, size: 20 }
+    if (state.token) req.token = state.token
+    post(req).then(function (res) {
       state.busy = false
       var d = (res && res.data) || { items: [], total: 0, hasMore: false }
       state.total = d.total || 0
@@ -206,6 +349,39 @@
   }
 
   function bindCompose() {
+    // 可见范围 chips
+    var visBox = el('mom-vis')
+    if (visBox) {
+      visBox.addEventListener('click', function (e) {
+        var chip = e.target.closest('.sqc-vis-chip')
+        if (!chip) return
+        state.vis = chip.getAttribute('data-vis')
+        visBox.querySelectorAll('.sqc-vis-chip').forEach(function (b) {
+          b.classList.toggle('is-on', b === chip)
+        })
+      })
+    }
+    document.addEventListener('click', function (e) {
+      var act = e.target.closest('[data-act]')
+      if (act) {
+        var mid = act.getAttribute('data-mid')
+        var kind = act.getAttribute('data-act')
+        if (kind === 'like') react('momlike', mid, !act.classList.contains('is-on'), act)
+        else if (kind === 'fav') react('momfav', mid, !act.classList.contains('is-on'), act)
+        else if (kind === 'cmt') openComments(mid)
+        else if (kind === 'share') openForward(mid)
+        return
+      }
+      var del = e.target.closest('[data-del]')
+      if (!del) return
+      var id = del.getAttribute('data-del')
+      var isFwd = del.getAttribute('data-kind') === 'forward'
+      if (!window.confirm(isFwd ? '删掉这条转发？' : '删掉这条说说？')) return
+      post({ action: isFwd ? 'fwddel' : 'momentdel', token: state.token, id: id }).then(function (res) {
+        if (res && res.ok) loadMoments(false)
+        else window.alert('删除失败：' + ((res && res.error) || 'unknown'))
+      })
+    })
     var who = el('mom-who')
     var text = el('mom-text')
     var send = el('mom-send')
@@ -251,7 +427,7 @@
       })
       chain.then(function () {
         send.textContent = '提交中…'
-        return post({ action: 'momentadd', token: state.token, text: content, imageIds: ids })
+        return post({ action: 'momentadd', token: state.token, text: content, vis: state.vis, imageIds: ids })
       }).then(function (res) {
         state.busy = false
         send.disabled = false
@@ -276,16 +452,6 @@
         send.disabled = false
         send.textContent = '提交审核'
         msg.textContent = '提交失败：' + (e && e.message ? e.message : '网络错误')
-      })
-    })
-    document.addEventListener('click', function (e) {
-      var del = e.target.closest('[data-del]')
-      if (!del) return
-      var id = del.getAttribute('data-del')
-      if (!window.confirm('删掉这条说说？')) return
-      post({ action: 'momentdel', token: state.token, id: id }).then(function (res) {
-        if (res && res.ok) loadMoments(false)
-        else window.alert('删除失败：' + ((res && res.error) || 'unknown'))
       })
     })
     var more = el('mom-more')
@@ -327,7 +493,9 @@
       list.innerHTML = '<p class="sqc-empty-desc">这个链接没带读者信息，回 <a href="/moments/">动态</a> 点一个头像试试。</p>'
       return
     }
-    post({ action: 'userpage', uid: uid, name: name }).then(function (res) {
+    var body = { action: 'userpage', uid: uid, name: name }
+    if (state.token) body.token = state.token
+    post(body).then(function (res) {
       if (!res || !res.ok) {
         list.innerHTML = '<p class="sqc-empty-desc">没找到这位读者：' + esc((res && res.error) || 'unknown') + '</p>'
         return
@@ -355,40 +523,119 @@
         bio.textContent = u.bio
         bio.hidden = false
       }
-      var tabP = el('up-tab-posts')
-      var tabM = el('up-tab-moments')
-      tabP.innerHTML = '文章 <b>' + d.posts.length + '</b>'
-      tabM.innerHTML = '说说 <b>' + d.moments.length + '</b>'
 
+      // 关注按钮：自己的主页不显示，登录了才能点
+      var follow = el('up-follow')
+      if (follow) {
+        if (state.token && !u.self && u.uid) {
+          follow.hidden = false
+          paintFollow()
+          follow.addEventListener('click', function () {
+            var on = !u.following
+            post({ action: 'follow', token: state.token, uid: u.uid, on: on }).then(function (r) {
+              if (!r || !r.ok) { window.alert('操作失败'); return }
+              u.following = on
+              u.mutual = !!(on && r.data && r.data.mutual)
+              paintFollow()
+            })
+          })
+        } else {
+          follow.hidden = true
+        }
+      }
+      function paintFollow() {
+        follow.textContent = u.following ? (u.mutual ? '已互关' : '已关注') : '关注'
+        follow.classList.toggle('is-on', !!u.following)
+      }
+
+      var tabs = [
+        { key: 'posts', el: 'up-tab-posts', label: '文章', n: d.posts.length, show: true },
+        { key: 'moments', el: 'up-tab-moments', label: '说说', n: d.moments.length, show: true },
+        { key: 'forwards', el: 'up-tab-forwards', label: '转发', n: d.forwards.length, show: u.privacy.showForwards },
+        { key: 'likes', el: 'up-tab-likes', label: '点赞', n: d.likes.length, show: u.privacy.showLikes },
+        { key: 'comments', el: 'up-tab-comments', label: '评论', n: d.comments.length, show: u.privacy.showComments },
+        { key: 'favs', el: 'up-tab-favs', label: '收藏', n: d.favs.length, show: u.privacy.showFavs }
+      ]
       var isAdmin = !!(state.user && state.user.role === 'admin')
       var isSelf = !!(state.user && u.uid && state.user.uid === u.uid)
       var canDel = isAdmin || isSelf
 
-      function paint(posts) {
-        tabP.classList.toggle('is-on', posts)
-        tabM.classList.toggle('is-on', !posts)
-        if (posts) {
-          list.innerHTML = d.posts.length
-            ? d.posts.map(postRow).join('')
-            : '<p class="sqc-empty-desc">还没有上线的文章。文章要带标题和正文，过审后才挂在这里。</p>'
-        } else {
-          list.innerHTML = d.moments.length
-            ? d.moments.map(function (m) { return momentRow(m, canDel) }).join('')
-            : '<p class="sqc-empty-desc">还没有上线的说说。</p>'
-        }
+      tabs.forEach(function (t) {
+        var btn = el(t.el)
+        if (!btn) return
+        btn.hidden = !t.show
+        btn.innerHTML = t.label + ' <b>' + t.n + '</b>'
+        btn.addEventListener('click', function () { paint(t.key) })
+      })
+
+      function emptyOf(key) {
+        return key === 'posts' ? '还没有上线的文章。文章要带标题和正文，过审后才挂在这里。'
+          : key === 'moments' ? '还没有上线的说说。'
+          : key === 'forwards' ? '还没有转发过说说。'
+          : key === 'likes' ? '还没有点过赞。'
+          : key === 'comments' ? '还没有评论过别人的说说。'
+          : '还没有收藏过说说。'
       }
+
+      function paint(key) {
+        tabs.forEach(function (t) {
+          var btn = el(t.el)
+          if (btn) btn.classList.toggle('is-on', t.key === key && t.show)
+        })
+        if (key === 'posts') {
+          list.innerHTML = d.posts.length ? d.posts.map(postRow).join('') : '<p class="sqc-empty-desc">' + emptyOf(key) + '</p>'
+          return
+        }
+        if (key === 'comments') {
+          list.innerHTML = d.comments.length ? d.comments.map(function (c) {
+            return '<article class="sqc-mom-card sqc-mom-card-flat">' +
+              '<p class="sqc-mom-text">' + esc(c.text) + '</p>' +
+              (c.onText ? '<p class="sqc-mom-quote-tip">原说说：' + esc(c.onText) + '</p>' : '') +
+              '<footer class="sqc-mom-foot"><span class="sqc-mom-time">' + esc(when(c.createdAt)) + '</span></footer>' +
+              '</article>'
+          }).join('') : '<p class="sqc-empty-desc">' + emptyOf(key) + '</p>'
+          return
+        }
+        var rows = d[key] || []
+        list.innerHTML = rows.length ? rows.map(function (m) {
+          var extra = ''
+          if (key === 'forwards') {
+            var src = m.src || {}
+            extra = '<div class="sqc-mom-quote"><b>' + esc(src.name || '读者') + '</b><p>' +
+              (src.text ? esc(src.text) : '（原说说没有文字）') + '</p></div>'
+          } else if (key === 'likes' || key === 'favs') {
+            extra = '<p class="sqc-mom-quote-tip">来自 ' + esc(m.name || '读者') + '</p>'
+          }
+          var imgs = (m.images || []).map(function (u) {
+            return '<a class="sqc-mom-fig" href="' + esc(u) + '" target="_blank" rel="noopener">' +
+              '<img src="' + esc(u) + '" alt="" loading="lazy"></a>'
+          }).join('')
+          var del = ''
+          if (key === 'forwards' && canDel) {
+            del = '<button type="button" class="sqc-mom-del" data-del="' + esc(m.id) + '" data-kind="forward">删除</button>'
+          } else if (key === 'moments' && canDel) {
+            del = '<button type="button" class="sqc-mom-del" data-del="' + esc(m.id) + '" data-kind="moment">删除</button>'
+          }
+          return '<article class="sqc-mom-card sqc-mom-card-flat">' +
+            (m.text ? '<p class="sqc-mom-text">' + esc(m.text).replace(/\n/g, '<br>') + '</p>' : '') +
+            extra +
+            (imgs ? '<div class="sqc-mom-figs' + ((m.images || []).length === 1 ? ' is-one' : '') + '">' + imgs + '</div>' : '') +
+            '<footer class="sqc-mom-foot"><span class="sqc-mom-time">' + esc(when(m.createdAt)) + '</span>' + del + '</footer>' +
+            '</article>'
+        }).join('') : '<p class="sqc-empty-desc">' + emptyOf(key) + '</p>'
+      }
+
       list.addEventListener('click', function (e) {
         var del = e.target.closest('[data-del]')
         if (!del) return
-        if (!window.confirm('删掉这条说说？')) return
-        post({ action: 'momentdel', token: state.token, id: del.getAttribute('data-del') }).then(function (res) {
-          if (res && res.ok) location.reload()
-          else window.alert('删除失败：' + ((res && res.error) || 'unknown'))
+        var isFwd = del.getAttribute('data-kind') === 'forward'
+        if (!window.confirm(isFwd ? '删掉这条转发？' : '删掉这条说说？')) return
+        post({ action: isFwd ? 'fwddel' : 'momentdel', token: state.token, id: del.getAttribute('data-del') }).then(function (r) {
+          if (r && r.ok) location.reload()
+          else window.alert('删除失败：' + ((r && r.error) || 'unknown'))
         })
       })
-      paint(true)
-      tabP.addEventListener('click', function () { paint(true) })
-      tabM.addEventListener('click', function () { paint(false) })
+      paint('posts')
     }).catch(function () {
       list.innerHTML = '<p class="sqc-empty-desc">读取失败，刷新再试。</p>'
     })

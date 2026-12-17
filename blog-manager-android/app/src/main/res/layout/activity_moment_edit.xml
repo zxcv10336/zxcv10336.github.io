@@ -95,6 +95,13 @@
                 android:textColor="?attr/cInkFaint"
                 android:textSize="10.5sp" />
 
+            <LinearLayout
+                android:id="@+id/me_vis"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="16dp"
+                android:orientation="vertical" />
+
             <TextView
                 android:id="@+id/me_send"
                 android:layout_width="match_parent"

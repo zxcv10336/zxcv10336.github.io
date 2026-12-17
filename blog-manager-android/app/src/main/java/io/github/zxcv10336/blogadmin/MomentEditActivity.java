@@ -25,6 +25,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 import io.github.zxcv10336.blogadmin.ui.BaseActivity;
+import io.github.zxcv10336.blogadmin.ui.MomentActions;
 import io.github.zxcv10336.blogadmin.U;
 
 /** 发说说：一段话 + 最多四张图，提交后进审稿台。 */
@@ -42,6 +43,8 @@ public class MomentEditActivity extends BaseActivity {
     private final List<String> keptImages = new ArrayList<>();
     private String editingId = "";
     private boolean busy = false;
+    /** 可见范围：public / friends / self，默认公开。 */
+    private final String[] vis = {"public"};
 
     private ActivityResultLauncher<PickVisualMediaRequest> picker;
 
@@ -69,6 +72,29 @@ public class MomentEditActivity extends BaseActivity {
             picked.add(uri);
             renderImages();
         });
+
+        LinearLayout visBox = findViewById(R.id.me_vis);
+        if (visBox != null) {
+            TextView label = new TextView(this);
+            label.setText("谁可以看");
+            label.setTextSize(11f);
+            label.setTextColor(getColor(R.color.ink_faint));
+            LinearLayout.LayoutParams llp = new LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+            llp.bottomMargin = Math.round(8 * getResources().getDisplayMetrics().density);
+            label.setLayoutParams(llp);
+            visBox.addView(label);
+            visBox.addView(MomentActions.visPicker(this, "public", vis));
+            TextView tip = new TextView(this);
+            tip.setText("仅好友 = 你们互相关注才看得见");
+            tip.setTextSize(9.5f);
+            tip.setTextColor(getColor(R.color.ink_faint));
+            LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+            tlp.topMargin = Math.round(6 * getResources().getDisplayMetrics().density);
+            tip.setLayoutParams(tlp);
+            visBox.addView(tip);
+        }
 
         findViewById(R.id.me_add).setOnClickListener(v -> picker.launch(
                 new PickVisualMediaRequest.Builder()
@@ -184,7 +210,7 @@ public class MomentEditActivity extends BaseActivity {
                     });
                     return;
                 }
-                Comments.momentAdd(text, ids, new Comments.DoneCb() {
+                Comments.momentAdd(text, ids, vis[0], new Comments.DoneCb() {
                     @Override public void ok() {
                         U.ui(() -> {
                             busy = false;

@@ -18,6 +18,7 @@ import java.util.Locale;
 
 import io.github.zxcv10336.blogadmin.ui.Av;
 import io.github.zxcv10336.blogadmin.ui.BaseActivity;
+import io.github.zxcv10336.blogadmin.ui.MomentActions;
 import io.github.zxcv10336.blogadmin.ui.Pics;
 
 /**
@@ -36,13 +37,20 @@ public class UserPageActivity extends BaseActivity {
     private TextView dm;
     private TextView tabPosts;
     private TextView tabMoments;
+    private TextView tabForwards;
+    private TextView tabLikes;
+    private TextView tabComments;
+    private TextView tabFavs;
+    private TextView follow;
     private TextView state;
     private LinearLayout list;
 
     private String uid = "";
     private String nick = "";
     private Comments.UserPage page;
-    private boolean showPosts = true;
+    /** 六个分栏：文章 / 说说 / 转发 / 点赞 / 评论 / 收藏 */
+    private int tab = 0;
+    private String pendingTab = "";
     /** 看的是不是自己的主页：自己的说说在这里能删，别人的只能作者本人或博主删。 */
     private boolean self = false;
 
@@ -70,6 +78,11 @@ public class UserPageActivity extends BaseActivity {
         dm = findViewById(R.id.up_dm);
         tabPosts = findViewById(R.id.up_tab_posts);
         tabMoments = findViewById(R.id.up_tab_moments);
+        tabForwards = findViewById(R.id.up_tab_forwards);
+        tabLikes = findViewById(R.id.up_tab_likes);
+        tabComments = findViewById(R.id.up_tab_comments);
+        tabFavs = findViewById(R.id.up_tab_favs);
+        follow = findViewById(R.id.up_follow);
         state = findViewById(R.id.up_state);
         list = findViewById(R.id.up_list);
 
@@ -84,16 +97,12 @@ public class UserPageActivity extends BaseActivity {
         }
         dm.setVisibility(View.GONE);
 
-        tabPosts.setOnClickListener(v -> {
-            showPosts = true;
-            paintTabs();
-            render();
-        });
-        tabMoments.setOnClickListener(v -> {
-            showPosts = false;
-            paintTabs();
-            render();
-        });
+        tabPosts.setOnClickListener(v -> select(0));
+        tabMoments.setOnClickListener(v -> select(1));
+        tabForwards.setOnClickListener(v -> select(2));
+        tabLikes.setOnClickListener(v -> select(3));
+        tabComments.setOnClickListener(v -> select(4));
+        tabFavs.setOnClickListener(v -> select(5));
 
         state.setText("读取中…");
         loadPage();
@@ -150,6 +159,19 @@ public class UserPageActivity extends BaseActivity {
 
         tabPosts.setText("文章 " + page.posts.size());
         tabMoments.setText("说说 " + page.moments.size());
+        tabForwards.setText("转发 " + page.forwards.size());
+        tabLikes.setText("点赞 " + page.likes.size());
+        tabComments.setText("评论 " + page.comments.size());
+        tabFavs.setText("收藏 " + page.favs.size());
+        // 隐私关掉的那几栏直接藏起来，别让人点进去看到一句「不可见」
+        tabForwards.setVisibility(page.showForwards ? View.VISIBLE : View.GONE);
+        tabLikes.setVisibility(page.showLikes ? View.VISIBLE : View.GONE);
+        tabComments.setVisibility(page.showComments ? View.VISIBLE : View.GONE);
+        tabFavs.setVisibility(page.showFavs ? View.VISIBLE : View.GONE);
+
+        boolean showFollow = Account.loggedIn() && !page.self && !u.uid.isEmpty();
+        follow.setVisibility(showFollow ? View.VISIBLE : View.GONE);
+        if (showFollow) paintFollow();
         paintTabs();
         render();
     }
@@ -164,6 +186,30 @@ public class UserPageActivity extends BaseActivity {
             name.setText(Account.name().isEmpty() ? "读者" : Account.name());
             loadPage();
         }
+    }
+
+    private boolean canDeleteForward(Comments.Moment m) {
+        if (!m.isForward()) return false;
+        if (!Account.loggedIn()) return false;
+        if (Prefs.get(this).readerMode()) return false;
+        return Account.isAdmin() || Account.uid().equals(m.uid);
+    }
+
+    private void confirmDeleteForward(Comments.Moment m) {
+        new androidx.appcompat.app.AlertDialog.Builder(this)
+                .setTitle("删掉这条转发？")
+                .setNegativeButton("留着", null)
+                .setPositiveButton("删除", (d, w) -> Comments.forwardDelete(m.id, new Comments.DoneCb() {
+                    @Override public void ok() {
+                        Toast.makeText(UserPageActivity.this, "已删除", Toast.LENGTH_SHORT).show();
+                        loadPage();
+                    }
+
+                    @Override public void fail(String message) {
+                        Toast.makeText(UserPageActivity.this, "删除失败：" + message, Toast.LENGTH_SHORT).show();
+                    }
+                }))
+                .show();
     }
 
     private boolean canDeleteMoment(Comments.Moment m) {
@@ -191,44 +237,158 @@ public class UserPageActivity extends BaseActivity {
                 .show();
     }
 
-    private void paintTabs() {
-        if (showPosts) {
-            tabPosts.setBackgroundResource(R.drawable.bg_pill_brand);
-            tabPosts.setTextColor(getColor(io.github.zxcv10336.blogadmin.R.color.on_brand));
-            tabPosts.setTextSize(12.5f);
-            tabPosts.setTypeface(null, android.graphics.Typeface.BOLD);
-            tabMoments.setBackground(null);
-            tabMoments.setTextColor(getColor(io.github.zxcv10336.blogadmin.R.color.ink_faint));
-            tabMoments.setTypeface(null, android.graphics.Typeface.NORMAL);
+    private void select(int which) {
+        tab = which;
+        paintTabs();
+        render();
+    }
+
+    private void paintFollow() {
+        if (!page.following) {
+            follow.setText("关注");
+            follow.setBackgroundResource(R.drawable.bg_pill_brand);
+            follow.setTextColor(getColor(R.color.on_brand));
         } else {
-            tabMoments.setBackgroundResource(R.drawable.bg_pill_brand);
-            tabMoments.setTextColor(getColor(io.github.zxcv10336.blogadmin.R.color.on_brand));
-            tabMoments.setTextSize(12.5f);
-            tabMoments.setTypeface(null, android.graphics.Typeface.BOLD);
-            tabPosts.setBackground(null);
-            tabPosts.setTextColor(getColor(io.github.zxcv10336.blogadmin.R.color.ink_faint));
-            tabPosts.setTypeface(null, android.graphics.Typeface.NORMAL);
+            follow.setText(page.mutual ? "已互关" : "已关注");
+            follow.setBackgroundResource(R.drawable.bg_glass_btn_outline);
+            follow.setTextColor(getColor(R.color.ink_soft));
+        }
+        follow.setOnClickListener(v -> {
+            final boolean target = !page.following;
+            Comments.follow(page.user.uid, target, new Comments.DoneCb() {
+                @Override public void ok() {
+                    page.following = target;
+                    page.mutual = target && page.mutual;
+                    paintFollow();
+                    loadPage();
+                }
+
+                @Override public void fail(String message) {
+                    Toast.makeText(UserPageActivity.this, "操作失败：" + message, Toast.LENGTH_SHORT).show();
+                }
+            });
+        });
+    }
+
+    private void paintTabs() {
+        TextView[] all = {tabPosts, tabMoments, tabForwards, tabLikes, tabComments, tabFavs};
+        for (int i = 0; i < all.length; i++) {
+            TextView t = all[i];
+            if (t == null) continue;
+            boolean on = i == tab;
+            if (on) {
+                t.setBackgroundResource(R.drawable.bg_pill_brand);
+                t.setTextColor(getColor(R.color.on_brand));
+                t.setTextSize(12f);
+                t.setTypeface(null, android.graphics.Typeface.BOLD);
+            } else {
+                t.setBackground(null);
+                t.setTextColor(getColor(R.color.ink_faint));
+                t.setTypeface(null, android.graphics.Typeface.NORMAL);
+            }
         }
     }
 
     private void render() {
         list.removeAllViews();
         if (page == null) return;
-        if (showPosts) {
-            if (page.posts.isEmpty()) {
-                state.setText("还没有上线的文章");
-                return;
-            }
+        if (tab == 0) {
+            if (page.posts.isEmpty()) { state.setText("还没有上线的文章"); return; }
             state.setText("已上线 " + page.posts.size() + " 篇");
             for (Comments.Submit p : page.posts) list.addView(postRow(p));
-        } else {
-            if (page.moments.isEmpty()) {
-                state.setText("还没有上线的说说");
-                return;
-            }
-            state.setText("已上线 " + page.moments.size() + " 条");
-            for (Comments.Moment m : page.moments) list.addView(momentRow(m));
+            return;
         }
+        if (tab == 1) {
+            if (page.moments.isEmpty()) { state.setText("还没有上线的说说"); return; }
+            state.setText("已上线 " + page.moments.size() + " 条");
+            for (Comments.Moment m : page.moments) list.addView(momentRow(m, true));
+            return;
+        }
+        if (tab == 2) {
+            if (page.forwards.isEmpty()) { state.setText("还没有转发过说说"); return; }
+            state.setText("转发 " + page.forwards.size() + " 条");
+            for (Comments.Moment m : page.forwards) list.addView(momentRow(m, false));
+            return;
+        }
+        if (tab == 3) {
+            if (page.likes.isEmpty()) { state.setText("还没有点过赞"); return; }
+            state.setText("赞过 " + page.likes.size() + " 条");
+            for (Comments.Moment m : page.likes) list.addView(momentRow(m, false));
+            return;
+        }
+        if (tab == 4) {
+            if (page.comments.isEmpty()) { state.setText("还没有评论过说说"); return; }
+            state.setText("评论 " + page.comments.size() + " 条");
+            for (Comments.MomentComment c : page.comments) list.addView(commentRow(c));
+            return;
+        }
+        if (page.favs.isEmpty()) { state.setText("还没有收藏过说说"); return; }
+        state.setText("收藏 " + page.favs.size() + " 条");
+        for (Comments.Moment m : page.favs) list.addView(momentRow(m, false));
+    }
+
+    private View commentRow(Comments.MomentComment c) {
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setBackgroundResource(R.drawable.bg_glass_card);
+        int pad = dp(16);
+        box.setPadding(pad, dp(14), pad, dp(14));
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        lp.setMargins(dp(18), dp(10), dp(18), 0);
+        box.setLayoutParams(lp);
+
+        TextView t = new TextView(this);
+        t.setText(c.text);
+        t.setTextColor(getColor(R.color.ink));
+        t.setTextSize(13f);
+        t.setLineSpacing(dp(4), 1f);
+        box.addView(t);
+
+        if (c.onText != null && !c.onText.isEmpty()) {
+            TextView q = new TextView(this);
+            q.setText("原说说：" + c.onText);
+            q.setTextColor(getColor(R.color.ink_faint));
+            q.setTextSize(11f);
+            q.setMaxLines(2);
+            q.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            LinearLayout.LayoutParams qp = new LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+            qp.topMargin = dp(8);
+            q.setLayoutParams(qp);
+            box.addView(q);
+        }
+
+        TextView d = new TextView(this);
+        d.setText(new SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.CHINA).format(new Date(c.createdAt)));
+        d.setTextColor(getColor(R.color.ink_faint));
+        d.setTextSize(10f);
+        LinearLayout.LayoutParams dp2 = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        dp2.topMargin = dp(8);
+        d.setLayoutParams(dp2);
+        box.addView(d);
+
+        if (Account.loggedIn() && (Account.isAdmin() || c.uid.equals(Account.uid()))) {
+            box.setOnLongClickListener(v -> {
+                new androidx.appcompat.app.AlertDialog.Builder(this)
+                        .setTitle("删掉这条评论？")
+                        .setNegativeButton("留着", null)
+                        .setPositiveButton("删除", (x, y) -> Comments.momentCommentDel(c.id, new Comments.DoneCb() {
+                            @Override public void ok() {
+                                Toast.makeText(UserPageActivity.this, "已删除", Toast.LENGTH_SHORT).show();
+                                loadPage();
+                            }
+
+                            @Override public void fail(String message) {
+                                Toast.makeText(UserPageActivity.this, "删除失败：" + message, Toast.LENGTH_SHORT).show();
+                            }
+                        }))
+                        .show();
+                return true;
+            });
+        }
+        return box;
     }
 
     private View postRow(Comments.Submit p) {
@@ -287,7 +447,7 @@ public class UserPageActivity extends BaseActivity {
         return box;
     }
 
-    private View momentRow(Comments.Moment m) {
+    private View momentRow(Comments.Moment m, boolean ownMoments) {
         LinearLayout box = new LinearLayout(this);
         box.setOrientation(LinearLayout.VERTICAL);
         box.setBackgroundResource(R.drawable.bg_glass_card);
@@ -298,14 +458,61 @@ public class UserPageActivity extends BaseActivity {
         lp.setMargins(dp(18), dp(10), dp(18), 0);
         box.setLayoutParams(lp);
 
+        if (m.isForward()) {
+            TextView fw = new TextView(this);
+            fw.setText("转发了 " + (m.srcName.isEmpty() ? "一条说说" : m.srcName + " 的说说"));
+            fw.setTextColor(getColor(R.color.brand));
+            fw.setTextSize(10.5f);
+            fw.setTypeface(null, android.graphics.Typeface.BOLD);
+            box.addView(fw);
+        } else if (!ownMoments) {
+            TextView from = new TextView(this);
+            from.setText("来自 " + (m.name.isEmpty() ? "读者" : m.name));
+            from.setTextColor(getColor(R.color.ink_faint));
+            from.setTextSize(10f);
+            box.addView(from);
+        }
+
+        String vis = MomentActions.visLabel(m.vis == null ? "" : m.vis);
+        if (!vis.isEmpty()) {
+            TextView chip = new TextView(this);
+            chip.setText(vis);
+            chip.setTextSize(9.5f);
+            chip.setTextColor(getColor(R.color.ink_faint));
+            LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+            cp.topMargin = dp(6);
+            chip.setLayoutParams(cp);
+            box.addView(chip);
+        }
+
         TextView txt = new TextView(this);
-        txt.setText(m.text);
+        txt.setText(m.text.isEmpty() ? "（没有写什么，只转发了这条）" : m.text);
+        LinearLayout.LayoutParams tlp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        tlp.topMargin = dp(6);
+        txt.setLayoutParams(tlp);
         txt.setTextColor(getColor(R.color.ink_soft));
         txt.setTextSize(13f);
         txt.setLineSpacing(dp(4), 1f);
         box.addView(txt);
 
         float dens = getResources().getDisplayMetrics().density;
+        if (m.isForward() && !m.srcText.isEmpty()) {
+            TextView q = new TextView(this);
+            q.setText(m.srcName.isEmpty() ? m.srcText : m.srcName + "：" + m.srcText);
+            q.setTextColor(getColor(R.color.ink_faint));
+            q.setTextSize(11.5f);
+            q.setLineSpacing(dp(3), 1f);
+            q.setBackgroundResource(R.drawable.bg_glass_field);
+            q.setPadding(dp(10), dp(8), dp(10), dp(8));
+            LinearLayout.LayoutParams qp = new LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+            qp.topMargin = dp(8);
+            q.setLayoutParams(qp);
+            box.addView(q);
+        }
+
         for (String url : m.images) {
             ImageView iv = new ImageView(this);
             LinearLayout.LayoutParams ip = new LinearLayout.LayoutParams(
@@ -333,13 +540,16 @@ public class UserPageActivity extends BaseActivity {
                 LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
         foot.addView(d);
 
-        if (canDeleteMoment(m)) {
+        if (canDeleteMoment(m) || (ownMoments && canDeleteForward(m))) {
             TextView del = new TextView(this);
             del.setText("删除");
             del.setTextColor(getColor(R.color.ink_faint));
             del.setTextSize(11f);
             del.setPadding(dp(10), dp(4), dp(2), dp(4));
-            del.setOnClickListener(v -> confirmDeleteMoment(m));
+            del.setOnClickListener(v -> {
+                if (m.isForward()) confirmDeleteForward(m);
+                else confirmDeleteMoment(m);
+            });
             foot.addView(del);
         }
         box.addView(foot);

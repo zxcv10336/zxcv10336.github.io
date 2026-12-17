@@ -76,6 +76,12 @@
             android:exported="false" />
 
         <activity
+            android:name=".PrivacyActivity"
+            android:exported="false"
+            android:label="隐私设置"
+            android:theme="@style/Theme.BlogAdmin" />
+
+        <activity
             android:name=".ProfileActivity"
             android:exported="false"
             android:label="个人信息"

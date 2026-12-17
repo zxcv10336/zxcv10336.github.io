@@ -1980,3 +1980,134 @@ html.dark body.has-friends-tint::before {
 .subs-act { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
 .subs-act .sqc-submit, .subs-act .sqc-ghost { padding: 7px 16px; font-size: 13px; border-radius: 999px; }
 .subs-act .sqc-ghost.is-warn { color: #b23b3b; }
+
+/* ---------- 说说互动：赞 / 评论 / 收藏 / 转发 / 可见范围 ---------- */
+.sqc-mom-vis {
+  padding: .1rem .5rem;
+  border-radius: 999px;
+  border: 1px solid rgba(158, 59, 46, .22);
+  color: #9e3b2e;
+  font-size: .7rem;
+  line-height: 1.5;
+}
+.sqc-mom-acts {
+  display: flex;
+  gap: .4rem;
+  margin-top: .75rem;
+  padding-top: .6rem;
+  border-top: 1px solid var(--line, rgba(0, 0, 0, .06));
+}
+.sqc-mom-acts button {
+  flex: 1;
+  padding: .35rem 0;
+  border: 0;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, .035);
+  color: #7b7269;
+  font-size: .74rem;
+  font-family: inherit;
+  cursor: pointer;
+  transition: background .18s ease, color .18s ease;
+}
+.sqc-mom-acts button:hover { background: rgba(158, 59, 46, .09); color: #9e3b2e; }
+.sqc-mom-acts button.is-on { background: rgba(158, 59, 46, .12); color: #9e3b2e; font-weight: 700; }
+.sqc-mom-quote {
+  margin-top: .65rem;
+  padding: .65rem .8rem;
+  border-radius: .7rem;
+  background: rgba(0, 0, 0, .03);
+  border-left: 2px solid rgba(158, 59, 46, .28);
+}
+.sqc-mom-quote b { display: block; font-size: .74rem; color: #9e3b2e; margin-bottom: .2rem; }
+.sqc-mom-quote p { margin: 0; font-size: .8rem; line-height: 1.7; color: #6b6259; }
+.sqc-mom-quote-tip { margin: .5rem 0 0; font-size: .74rem; color: #9b9289; }
+
+.sqc-compose-vis {
+  display: flex;
+  align-items: center;
+  gap: .45rem;
+  margin-top: .55rem;
+  font-size: .72rem;
+  color: #9b9289;
+}
+.sqc-vis-chip {
+  padding: .22rem .7rem;
+  border-radius: 999px;
+  border: 1px solid var(--line, rgba(0, 0, 0, .08));
+  background: transparent;
+  color: #7b7269;
+  font-size: .72rem;
+  font-family: inherit;
+  cursor: pointer;
+}
+.sqc-vis-chip.is-on { background: #9e3b2e; border-color: #9e3b2e; color: #fff; }
+
+.sqc-up-follow {
+  padding: .35rem .9rem;
+  border-radius: 999px;
+  border: 1px solid #9e3b2e;
+  background: #9e3b2e;
+  color: #fff;
+  font-size: .76rem;
+  font-family: inherit;
+  cursor: pointer;
+}
+.sqc-up-follow.is-on { background: transparent; color: #9e3b2e; }
+
+.sqc-modal-mask {
+  position: fixed;
+  inset: 0;
+  z-index: 900;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+  background: rgba(28, 22, 18, .42);
+  backdrop-filter: blur(4px);
+}
+.sqc-modal {
+  width: min(36rem, 100%);
+  max-height: 82vh;
+  overflow: auto;
+  padding: 1.1rem 1.15rem 1.2rem;
+  border-radius: 1.1rem;
+  background: var(--surface, #fffdfa);
+  box-shadow: 0 18px 50px rgba(28, 22, 18, .28);
+}
+.sqc-modal-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: .7rem; }
+.sqc-modal-head b { font-size: .95rem; color: #2a231e; }
+.sqc-modal-x {
+  border: 0; background: transparent; color: #9b9289; font-size: .78rem;
+  font-family: inherit; cursor: pointer;
+}
+.sqc-cmt-list { max-height: 46vh; overflow: auto; }
+.sqc-cmt { padding: .6rem 0; border-bottom: 1px solid var(--line, rgba(0, 0, 0, .06)); }
+.sqc-cmt-head { display: flex; align-items: center; gap: .5rem; font-size: .76rem; color: #9b9289; }
+.sqc-cmt-head b { color: #2a231e; }
+.sqc-cmt-del { margin-left: auto; border: 0; background: transparent; color: #b3a79c; font-size: .72rem; cursor: pointer; }
+.sqc-cmt p { margin: .35rem 0 0; font-size: .84rem; line-height: 1.7; color: #5f574f; }
+.sqc-cmt-form { display: flex; gap: .5rem; margin-top: .8rem; }
+.sqc-cmt-form input, .sqc-modal textarea {
+  flex: 1;
+  width: 100%;
+  padding: .55rem .7rem;
+  border-radius: .6rem;
+  border: 1px solid var(--line, rgba(0, 0, 0, .1));
+  background: rgba(0, 0, 0, .02);
+  font-family: inherit;
+  font-size: .82rem;
+  color: #2a231e;
+  resize: vertical;
+}
+.sqc-cmt-form button, .sqc-modal-primary {
+  padding: .5rem 1rem;
+  border: 0;
+  border-radius: .6rem;
+  background: #9e3b2e;
+  color: #fff;
+  font-size: .8rem;
+  font-family: inherit;
+  cursor: pointer;
+}
+.sqc-modal-primary { width: 100%; margin-top: .8rem; padding: .6rem 0; }
+.sqc-modal .sqc-vis-row { display: flex; gap: .45rem; margin-top: .6rem; }

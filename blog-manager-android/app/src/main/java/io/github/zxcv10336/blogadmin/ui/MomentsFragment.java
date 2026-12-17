@@ -243,8 +243,85 @@ public class MomentsFragment extends Fragment implements MainActivity.Refreshabl
                 h.del.setVisibility(View.GONE);
             }
 
+            // 可见范围只在非公开时露出，不占普通说说的版面
+            String vis = MomentActions.visLabel(m.vis);
+            h.vis.setVisibility(vis.isEmpty() ? View.GONE : View.VISIBLE);
+            h.vis.setText(vis);
+
+            // 转发卡片：上面是自己写的话，下面是原贴快照
+            if (m.isForward()) {
+                h.fwd.setVisibility(View.VISIBLE);
+                String srcLine = m.srcText.isEmpty() ? "（原说说没有文字）" : m.srcText;
+                h.fwdText.setText(m.srcName.isEmpty() ? srcLine : m.srcName + "：" + srcLine);
+                float dd = h.fwdImgs.getResources().getDisplayMetrics().density;
+                h.fwdImgs.removeAllViews();
+                h.fwdImgs.setVisibility(m.srcImages.isEmpty() ? View.GONE : View.VISIBLE);
+                int show = Math.min(3, m.srcImages.size());
+                for (int i = 0; i < show; i++) {
+                    ImageView iv = new ImageView(h.fwdImgs.getContext());
+                    LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0,
+                            (int) (72 * dd), 1f);
+                    if (i > 0) lp.leftMargin = (int) (6 * dd);
+                    iv.setLayoutParams(lp);
+                    iv.setScaleType(ImageView.ScaleType.CENTER_CROP);
+                    Pics.load(iv, m.srcImages.get(i), 8);
+                    h.fwdImgs.addView(iv);
+                }
+            } else {
+                h.fwd.setVisibility(View.GONE);
+            }
+
+            paintActs(h, m);
+
+            h.like.setOnClickListener(v -> {
+                if (!Account.loggedIn()) { U.toast(getContext(), "登录后才能点赞"); return; }
+                Comments.momentLike(m.mid, !m.myLike, new Comments.CountCb() {
+                    @Override public void ok(boolean on, int count) {
+                        m.myLike = on;
+                        m.likeCount = count;
+                        paintActs(h, m);
+                    }
+
+                    @Override public void fail(String message) {
+                        U.toast(getContext(), "点赞失败：" + message);
+                    }
+                });
+            });
+            h.cmt.setOnClickListener(v -> MomentActions.comments(requireContext(), m,
+                    () -> paintActs(h, m)));
+            h.fav.setOnClickListener(v -> {
+                if (!Account.loggedIn()) { U.toast(getContext(), "登录后才能收藏"); return; }
+                Comments.momentFav(m.mid, !m.myFav, new Comments.CountCb() {
+                    @Override public void ok(boolean on, int count) {
+                        m.myFav = on;
+                        m.favCount = count;
+                        paintActs(h, m);
+                        U.toast(getContext(), on ? "已收藏，在「我的主页 · 收藏」里" : "已取消收藏");
+                    }
+
+                    @Override public void fail(String message) {
+                        U.toast(getContext(), "收藏失败：" + message);
+                    }
+                });
+            });
+            h.share.setOnClickListener(v -> MomentActions.forward(requireContext(), m, () -> load(true)));
+
             h.av.setOnClickListener(v -> UserPageActivity.open(requireContext(), m.uid, m.name));
             h.name.setOnClickListener(v -> UserPageActivity.open(requireContext(), m.uid, m.name));
+        }
+
+        /** 四个按钮只改文字，不重建视图，点一下立刻有反馈。 */
+        void paintActs(Holder h, Comments.Moment m) {
+            h.like.setText(m.likeCount > 0 ? "赞 " + m.likeCount : "赞");
+            h.like.setTextColor(m.myLike
+                    ? h.like.getContext().getColor(R.color.brand)
+                    : h.like.getContext().getColor(R.color.ink_faint));
+            h.cmt.setText(m.commentCount > 0 ? "评论 " + m.commentCount : "评论");
+            h.fav.setText(m.favCount > 0 ? "收藏 " + m.favCount : "收藏");
+            h.fav.setTextColor(m.myFav
+                    ? h.fav.getContext().getColor(R.color.brand)
+                    : h.fav.getContext().getColor(R.color.ink_faint));
+            h.share.setText(m.forwardCount > 0 ? "转发 " + m.forwardCount : "转发");
         }
 
         @Override
@@ -259,7 +336,15 @@ public class MomentsFragment extends Fragment implements MainActivity.Refreshabl
         final TextView time;
         final TextView text;
         final TextView del;
+        final TextView vis;
         final LinearLayout images;
+        final LinearLayout fwd;
+        final TextView fwdText;
+        final LinearLayout fwdImgs;
+        final TextView like;
+        final TextView cmt;
+        final TextView fav;
+        final TextView share;
 
         Holder(@NonNull View v) {
             super(v);
@@ -268,7 +353,15 @@ public class MomentsFragment extends Fragment implements MainActivity.Refreshabl
             time = v.findViewById(R.id.m_time);
             text = v.findViewById(R.id.m_text);
             del = v.findViewById(R.id.m_del);
+            vis = v.findViewById(R.id.m_vis);
             images = v.findViewById(R.id.m_images);
+            fwd = v.findViewById(R.id.m_fwd);
+            fwdText = v.findViewById(R.id.m_fwd_text);
+            fwdImgs = v.findViewById(R.id.m_fwd_imgs);
+            like = v.findViewById(R.id.m_like);
+            cmt = v.findViewById(R.id.m_cmt);
+            fav = v.findViewById(R.id.m_fav);
+            share = v.findViewById(R.id.m_share);
         }
     }
 }

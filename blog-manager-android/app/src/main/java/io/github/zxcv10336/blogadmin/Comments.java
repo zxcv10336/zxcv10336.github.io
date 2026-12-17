@@ -1421,6 +1421,9 @@ public final class Comments {
     // ---------- 说说（动态） ----------
     public static class Moment {
         public String id = "";
+        /** 互动都挂在原说说上：转发卡片也带着它。 */
+        public String mid = "";
+        public String kind = "moment";
         public String text = "";
         public java.util.List<String> images = new ArrayList<>();
         public String uid = "";
@@ -1428,25 +1431,93 @@ public final class Comments {
         public String avatar = "";
         public long createdAt;
         public int likes;
+        public String vis = "public";
+        public int likeCount;
+        public int favCount;
+        public int commentCount;
+        public int forwardCount;
+        public boolean myLike;
+        public boolean myFav;
+        /** 转发时引用的原说说（顺带存一份快照，原贴删了也还看得见说了什么）。 */
+        public String srcText = "";
+        public String srcName = "";
+        public String srcUid = "";
+        public long srcAt;
+        public final java.util.List<String> srcImages = new ArrayList<>();
+
+        public boolean isForward() { return "forward".equals(kind); }
 
         static Moment parse(JSONObject o) {
             Moment m = new Moment();
             if (o == null) return m;
             m.id = o.optString("id", "");
+            m.mid = o.optString("mid", m.id);
+            if (m.mid.isEmpty()) m.mid = m.id;
+            m.kind = o.optString("kind", "moment");
             m.text = o.optString("text", "");
             m.uid = o.optString("uid", "");
             m.name = o.optString("name", "");
             m.avatar = o.optString("avatar", "");
             m.createdAt = o.optLong("createdAt", 0L);
             m.likes = o.optInt("likes", 0);
+            m.vis = o.optString("vis", "public");
+            m.likeCount = o.optInt("likeCount", m.likes);
+            m.favCount = o.optInt("favCount", 0);
+            m.commentCount = o.optInt("commentCount", 0);
+            m.forwardCount = o.optInt("forwardCount", 0);
+            m.myLike = o.optBoolean("myLike", false);
+            m.myFav = o.optBoolean("myFav", false);
             JSONArray a = o.optJSONArray("images");
             for (int i = 0; a != null && i < a.length(); i++) {
                 String u = a.optString(i, "");
                 if (!u.isEmpty()) m.images.add(u);
             }
+            JSONObject src = o.optJSONObject("src");
+            if (src != null) {
+                m.srcText = src.optString("text", "");
+                m.srcName = src.optString("name", "");
+                m.srcUid = src.optString("uid", "");
+                m.srcAt = src.optLong("createdAt", 0L);
+                JSONArray sa = src.optJSONArray("images");
+                for (int i = 0; sa != null && i < sa.length(); i++) {
+                    String u = sa.optString(i, "");
+                    if (!u.isEmpty()) m.srcImages.add(u);
+                }
+            }
             return m;
         }
     }
+
+    public static class MomentComment {
+        public String id = "";
+        public String uid = "";
+        public String name = "";
+        public String avatar = "";
+        public String text = "";
+        public long createdAt;
+        /** 个人主页「评论」栏用：被评论的那条说说写了什么 */
+        public String onText = "";
+        public String onName = "";
+
+        static MomentComment parse(JSONObject o) {
+            MomentComment c = new MomentComment();
+            if (o == null) return c;
+            c.id = o.optString("id", "");
+            c.uid = o.optString("uid", "");
+            c.name = o.optString("name", "");
+            c.avatar = o.optString("avatar", "");
+            c.text = o.optString("text", "");
+            c.createdAt = o.optLong("createdAt", 0L);
+            c.onText = o.optString("onText", "");
+            c.onName = o.optString("onName", "");
+            return c;
+        }
+    }
+
+    public interface CommentCb { void ok(MomentComment c); void fail(String message); }
+    public interface CommentsCb { void ok(List<MomentComment> items); void fail(String message); }
+    public interface CountCb { void ok(boolean on, int count); void fail(String message); }
+    public interface PrivacyCb { void ok(JSONObject data); void fail(String message); }
 
     public static class MomentPage {
         public java.util.List<Moment> items = new ArrayList<>();
@@ -1463,7 +1534,10 @@ public final class Comments {
     public static void momentList(int skip, MomentListCb cb) {
         new Thread(() -> {
             try {
-                JSONObject res = call(new JSONObject().put("action", "momentlist").put("skip", skip).put("size", 20));
+                JSONObject req = new JSONObject().put("action", "momentlist").put("skip", skip).put("size", 20);
+                String tk = Account.token();
+                if (!tk.isEmpty()) req.put("token", tk);
+                JSONObject res = call(req);
                 JSONObject d = res.optJSONObject("data");
                 MomentPage page = new MomentPage();
                 if (d != null) {
@@ -1483,6 +1557,10 @@ public final class Comments {
 
     /** 发一条说说：先传图拿 id，再提交审核。 */
     public static void momentAdd(String text, java.util.List<String> imageIds, DoneCb cb) {
+        momentAdd(text, imageIds, "public", cb);
+    }
+
+    public static void momentAdd(String text, java.util.List<String> imageIds, String vis, DoneCb cb) {
         final String auth = Account.token();
         if (auth.isEmpty()) { MAIN.post(() -> cb.fail("登录后才能发说说")); return; }
         new Thread(() -> {
@@ -1493,6 +1571,7 @@ public final class Comments {
                         .put("action", "momentadd")
                         .put("token", auth)
                         .put("text", text)
+                        .put("vis", vis == null || vis.isEmpty() ? "public" : vis)
                         .put("imageIds", ids));
                 MAIN.post(cb::ok);
             } catch (Exception e) {
@@ -1519,6 +1598,17 @@ public final class Comments {
         public Card user = new Card();
         public final java.util.List<Submit> posts = new ArrayList<>();
         public final java.util.List<Moment> moments = new ArrayList<>();
+        public final java.util.List<Moment> forwards = new ArrayList<>();
+        public final java.util.List<Moment> likes = new ArrayList<>();
+        public final java.util.List<Moment> favs = new ArrayList<>();
+        public final java.util.List<MomentComment> comments = new ArrayList<>();
+        public boolean self;
+        public boolean following;
+        public boolean mutual;
+        public boolean showForwards = true;
+        public boolean showLikes = true;
+        public boolean showFavs = true;
+        public boolean showComments = true;
     }
 
     public interface UserPageCb {
@@ -1532,6 +1622,8 @@ public final class Comments {
                 JSONObject body = new JSONObject().put("action", "userpage");
                 if (uid != null && !uid.isEmpty()) body.put("uid", uid);
                 if (name != null && !name.isEmpty()) body.put("name", name);
+                String tk = Account.token();
+                if (!tk.isEmpty()) body.put("token", tk);
                 JSONObject d = call(body).optJSONObject("data");
                 UserPage page = new UserPage();
                 JSONObject u = d == null ? null : d.optJSONObject("user");
@@ -1565,11 +1657,186 @@ public final class Comments {
                     m.avatar = page.user.avatar;
                     page.moments.add(m);
                 }
+                JSONArray fs = d == null ? null : d.optJSONArray("forwards");
+                for (int i = 0; fs != null && i < fs.length(); i++) {
+                    page.forwards.add(Moment.parse(fs.optJSONObject(i)));
+                }
+                JSONArray ls = d == null ? null : d.optJSONArray("likes");
+                for (int i = 0; ls != null && i < ls.length(); i++) {
+                    page.likes.add(Moment.parse(ls.optJSONObject(i)));
+                }
+                JSONArray vs = d == null ? null : d.optJSONArray("favs");
+                for (int i = 0; vs != null && i < vs.length(); i++) {
+                    page.favs.add(Moment.parse(vs.optJSONObject(i)));
+                }
+                JSONArray cs = d == null ? null : d.optJSONArray("comments");
+                for (int i = 0; cs != null && i < cs.length(); i++) {
+                    page.comments.add(MomentComment.parse(cs.optJSONObject(i)));
+                }
+                JSONObject uu = d == null ? null : d.optJSONObject("user");
+                if (uu != null) {
+                    page.self = uu.optBoolean("self", false);
+                    page.following = uu.optBoolean("following", false);
+                    page.mutual = uu.optBoolean("mutual", false);
+                    JSONObject pv = uu.optJSONObject("privacy");
+                    if (pv != null) {
+                        page.showForwards = pv.optBoolean("showForwards", true);
+                        page.showLikes = pv.optBoolean("showLikes", true);
+                        page.showFavs = pv.optBoolean("showFavs", true);
+                        page.showComments = pv.optBoolean("showComments", true);
+                    }
+                }
                 MAIN.post(() -> cb.ok(page));
             } catch (Exception e) {
                 MAIN.post(() -> cb.fail(msg(e)));
             }
         }, "user-page").start();
+    }
+
+    // ---------- 说说互动：点赞 / 收藏 / 转发 / 评论 / 关注 / 隐私 ----------
+    private static void toggleReact(String act, String id, boolean on, CountCb cb) {
+        final String auth = Account.token();
+        if (auth.isEmpty()) { MAIN.post(() -> cb.fail("登录后才能操作")); return; }
+        new Thread(() -> {
+            try {
+                JSONObject res = call(new JSONObject()
+                        .put("action", act).put("token", auth).put("id", id).put("on", on));
+                JSONObject d = res.optJSONObject("data");
+                boolean state = d != null && d.optBoolean("on", on);
+                int count = d == null ? 0 : d.optInt("count", 0);
+                MAIN.post(() -> cb.ok(state, count));
+            } catch (Exception e) {
+                MAIN.post(() -> cb.fail(msg(e)));
+            }
+        }, "moment-react").start();
+    }
+
+    public static void momentLike(String id, boolean on, CountCb cb) {
+        toggleReact("momlike", id, on, cb);
+    }
+
+    public static void momentFav(String id, boolean on, CountCb cb) {
+        toggleReact("momfav", id, on, cb);
+    }
+
+    public static void momentForward(String id, String text, String vis, DoneCb cb) {
+        final String auth = Account.token();
+        if (auth.isEmpty()) { MAIN.post(() -> cb.fail("登录后才能转发")); return; }
+        new Thread(() -> {
+            try {
+                call(new JSONObject()
+                        .put("action", "momforward").put("token", auth)
+                        .put("id", id).put("text", text == null ? "" : text)
+                        .put("vis", vis == null || vis.isEmpty() ? "public" : vis));
+                MAIN.post(cb::ok);
+            } catch (Exception e) {
+                MAIN.post(() -> cb.fail(msg(e)));
+            }
+        }, "moment-forward").start();
+    }
+
+    public static void forwardDelete(String id, DoneCb cb) {
+        final String auth = authToken();
+        if (auth.isEmpty()) { MAIN.post(() -> cb.fail("没有权限")); return; }
+        new Thread(() -> {
+            try {
+                call(new JSONObject().put("action", "fwddel").put("token", auth).put("id", id));
+                MAIN.post(cb::ok);
+            } catch (Exception e) {
+                MAIN.post(() -> cb.fail(msg(e)));
+            }
+        }, "forward-del").start();
+    }
+
+    public static void momentComments(String id, CommentsCb cb) {
+        new Thread(() -> {
+            try {
+                JSONObject res = call(new JSONObject().put("action", "momcomments").put("id", id));
+                JSONObject d = res.optJSONObject("data");
+                List<MomentComment> list = new ArrayList<>();
+                JSONArray arr = d == null ? null : d.optJSONArray("items");
+                for (int i = 0; arr != null && i < arr.length(); i++) {
+                    list.add(MomentComment.parse(arr.optJSONObject(i)));
+                }
+                MAIN.post(() -> cb.ok(list));
+            } catch (Exception e) {
+                MAIN.post(() -> cb.fail(msg(e)));
+            }
+        }, "moment-comments").start();
+    }
+
+    public static void momentCommentAdd(String id, String text, CommentCb cb) {
+        final String auth = Account.token();
+        if (auth.isEmpty()) { MAIN.post(() -> cb.fail("登录后才能评论")); return; }
+        new Thread(() -> {
+            try {
+                JSONObject res = call(new JSONObject()
+                        .put("action", "momcommentadd").put("token", auth)
+                        .put("id", id).put("text", text));
+                JSONObject d = res.optJSONObject("data");
+                MomentComment c = MomentComment.parse(d);
+                if (d != null && c.id.isEmpty()) c.id = d.optString("id", "");
+                MAIN.post(() -> cb.ok(c));
+            } catch (Exception e) {
+                MAIN.post(() -> cb.fail(msg(e)));
+            }
+        }, "moment-comment-add").start();
+    }
+
+    public static void momentCommentDel(String id, DoneCb cb) {
+        final String auth = authToken();
+        if (auth.isEmpty()) { MAIN.post(() -> cb.fail("没有权限")); return; }
+        new Thread(() -> {
+            try {
+                call(new JSONObject().put("action", "momcommentdel").put("token", auth).put("id", id));
+                MAIN.post(cb::ok);
+            } catch (Exception e) {
+                MAIN.post(() -> cb.fail(msg(e)));
+            }
+        }, "moment-comment-del").start();
+    }
+
+    public static void follow(String uid, boolean on, DoneCb cb) {
+        final String auth = Account.token();
+        if (auth.isEmpty()) { MAIN.post(() -> cb.fail("登录后才能关注")); return; }
+        new Thread(() -> {
+            try {
+                call(new JSONObject().put("action", "follow").put("token", auth)
+                        .put("uid", uid).put("on", on));
+                MAIN.post(cb::ok);
+            } catch (Exception e) {
+                MAIN.post(() -> cb.fail(msg(e)));
+            }
+        }, "follow").start();
+    }
+
+    public static void getPrivacy(PrivacyCb cb) {
+        final String auth = Account.token();
+        if (auth.isEmpty()) { MAIN.post(() -> cb.fail("登录后才有隐私设置")); return; }
+        new Thread(() -> {
+            try {
+                JSONObject res = call(new JSONObject().put("action", "privacy").put("token", auth));
+                JSONObject d = res.optJSONObject("data");
+                MAIN.post(() -> cb.ok(d == null ? new JSONObject() : d));
+            } catch (Exception e) {
+                MAIN.post(() -> cb.fail(msg(e)));
+            }
+        }, "privacy-get").start();
+    }
+
+    public static void setPrivacy(JSONObject set, PrivacyCb cb) {
+        final String auth = Account.token();
+        if (auth.isEmpty()) { MAIN.post(() -> cb.fail("登录后才有隐私设置")); return; }
+        new Thread(() -> {
+            try {
+                JSONObject res = call(new JSONObject().put("action", "privacy")
+                        .put("token", auth).put("set", set));
+                JSONObject d = res.optJSONObject("data");
+                MAIN.post(() -> cb.ok(d == null ? new JSONObject() : d));
+            } catch (Exception e) {
+                MAIN.post(() -> cb.fail(msg(e)));
+            }
+        }, "privacy-set").start();
     }
 
     // ---------- 说说配图：切块上传，后端给一个公开地址 ----------

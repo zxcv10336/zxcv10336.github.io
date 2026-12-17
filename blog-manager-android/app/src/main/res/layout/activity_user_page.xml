@@ -91,6 +91,20 @@
                     </LinearLayout>
 
                     <TextView
+                        android:id="@+id/up_follow"
+                        android:layout_width="wrap_content"
+                        android:layout_height="34dp"
+                        android:layout_marginEnd="8dp"
+                        android:background="@drawable/bg_pill_brand"
+                        android:gravity="center"
+                        android:paddingStart="14dp"
+                        android:paddingEnd="14dp"
+                        android:text="关注"
+                        android:textColor="?attr/cOnBrand"
+                        android:textSize="12sp"
+                        android:visibility="gone" />
+
+                    <TextView
                         android:id="@+id/up_dm"
                         android:layout_width="wrap_content"
                         android:layout_height="34dp"
@@ -115,36 +129,93 @@
                     android:textColor="@color/ink_soft"
                     android:textSize="12sp" />
 
-                <LinearLayout
+                <HorizontalScrollView
                     android:layout_width="match_parent"
-                    android:layout_height="40dp"
+                    android:layout_height="wrap_content"
                     android:layout_marginTop="14dp"
-                    android:background="@drawable/bg_glass_outline"
-                    android:orientation="horizontal"
-                    android:padding="3dp">
+                    android:scrollbars="none">
 
-                    <TextView
-                        android:id="@+id/up_tab_posts"
-                        android:layout_width="0dp"
-                        android:layout_height="match_parent"
-                        android:layout_weight="1"
-                        android:background="@drawable/bg_pill_brand"
-                        android:gravity="center"
-                        android:text="文章 0"
-                        android:textColor="?attr/cOnBrand"
-                        android:textSize="12.5sp"
-                        android:textStyle="bold" />
+                    <LinearLayout
+                        android:id="@+id/up_tabs"
+                        android:layout_width="wrap_content"
+                        android:layout_height="36dp"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal">
 
-                    <TextView
-                        android:id="@+id/up_tab_moments"
-                        android:layout_width="0dp"
-                        android:layout_height="match_parent"
-                        android:layout_weight="1"
-                        android:gravity="center"
-                        android:text="说说 0"
-                        android:textColor="@color/ink_faint"
-                        android:textSize="12.5sp" />
-                </LinearLayout>
+                        <TextView
+                            android:id="@+id/up_tab_posts"
+                            android:layout_width="wrap_content"
+                            android:layout_height="match_parent"
+                            android:background="@drawable/bg_pill_brand"
+                            android:gravity="center"
+                            android:paddingStart="14dp"
+                            android:paddingEnd="14dp"
+                            android:text="文章 0"
+                            android:textColor="?attr/cOnBrand"
+                            android:textSize="12sp"
+                            android:textStyle="bold" />
+
+                        <TextView
+                            android:id="@+id/up_tab_moments"
+                            android:layout_width="wrap_content"
+                            android:layout_height="match_parent"
+                            android:layout_marginStart="6dp"
+                            android:gravity="center"
+                            android:paddingStart="14dp"
+                            android:paddingEnd="14dp"
+                            android:text="说说 0"
+                            android:textColor="@color/ink_faint"
+                            android:textSize="12sp" />
+
+                        <TextView
+                            android:id="@+id/up_tab_forwards"
+                            android:layout_width="wrap_content"
+                            android:layout_height="match_parent"
+                            android:layout_marginStart="6dp"
+                            android:gravity="center"
+                            android:paddingStart="14dp"
+                            android:paddingEnd="14dp"
+                            android:text="转发 0"
+                            android:textColor="@color/ink_faint"
+                            android:textSize="12sp" />
+
+                        <TextView
+                            android:id="@+id/up_tab_likes"
+                            android:layout_width="wrap_content"
+                            android:layout_height="match_parent"
+                            android:layout_marginStart="6dp"
+                            android:gravity="center"
+                            android:paddingStart="14dp"
+                            android:paddingEnd="14dp"
+                            android:text="点赞 0"
+                            android:textColor="@color/ink_faint"
+                            android:textSize="12sp" />
+
+                        <TextView
+                            android:id="@+id/up_tab_comments"
+                            android:layout_width="wrap_content"
+                            android:layout_height="match_parent"
+                            android:layout_marginStart="6dp"
+                            android:gravity="center"
+                            android:paddingStart="14dp"
+                            android:paddingEnd="14dp"
+                            android:text="评论 0"
+                            android:textColor="@color/ink_faint"
+                            android:textSize="12sp" />
+
+                        <TextView
+                            android:id="@+id/up_tab_favs"
+                            android:layout_width="wrap_content"
+                            android:layout_height="match_parent"
+                            android:layout_marginStart="6dp"
+                            android:gravity="center"
+                            android:paddingStart="14dp"
+                            android:paddingEnd="14dp"
+                            android:text="收藏 0"
+                            android:textColor="@color/ink_faint"
+                            android:textSize="12sp" />
+                    </LinearLayout>
+                </HorizontalScrollView>
             </LinearLayout>
 
             <TextView
