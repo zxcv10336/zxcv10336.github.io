@@ -699,6 +699,7 @@
             '</div>' +
             '<p class="uc-bio"></p>' +
             '<div class="uc-acts">' +
+              '<a class="sqc-ghost sqc-ghost-strong" data-home href="/user/">个人主页</a>' +
               '<button type="button" class="sqc-ghost sqc-ghost-strong" data-dm>私信</button>' +
               '<button type="button" class="sqc-ghost" data-close>关闭</button>' +
             '</div>' +
@@ -708,11 +709,15 @@
         var meta = wrap.querySelector('.uc-meta');
         var bio = wrap.querySelector('.uc-bio');
         var dmBtn = wrap.querySelector('[data-dm]');
+        var homeBtn = wrap.querySelector('[data-home]');
         nameEl.textContent = name || '读者';
         av.textContent = (name || '?').slice(0, 1);
         meta.textContent = '读取中…';
         bio.textContent = '';
         dmBtn.hidden = true;
+        homeBtn.setAttribute('href', '/user/?uid=' + encodeURIComponent(uid || '') +
+          '&name=' + encodeURIComponent(name || ''));
+        if (!uid) homeBtn.hidden = true;
         var close = mountModal(wrap);
         wrap.querySelectorAll('[data-close]').forEach(function (n) { n.addEventListener('click', close); });
 

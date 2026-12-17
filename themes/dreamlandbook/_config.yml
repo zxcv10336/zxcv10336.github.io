@@ -5,6 +5,12 @@ site:
 
 # 顶部导航
 nav:
+  - title: 文章
+    icon: ri-article-line
+    url: /
+  - title: 动态
+    icon: ri-chat-smile-2-line
+    url: /moments
   - title: 分类
     icon: ri-folder-3-line
     url: /categories

@@ -1,0 +1,43 @@
+<section class="sqc-page sqc-mom">
+    <header class="sqc-head">
+        <p class="sqc-eyebrow">Moments</p>
+        <h1 class="sqc-h1">动态</h1>
+        <p class="sqc-sub">网页分两块：<b>文章</b>是长文，一个标题一套结构；<b>动态</b>是一段话，随手记。两个都由注册读者投稿，过了审才出现在这里。</p>
+        <div class="sqc-meta">
+            <span class="sqc-chip">已上线 <b id="mom-count">—</b> 条</span>
+            <span class="sqc-chip sqc-chip-quiet">说说也要审核 · 通过后进官网与个人主页</span>
+        </div>
+    </header>
+
+    <nav class="sqc-switch" aria-label="内容分块">
+        <a href="/" class="sqc-switch-item"><i class="ri-article-line"></i>文章</a>
+        <a href="/moments/" class="sqc-switch-item is-on" aria-current="page"><i class="ri-chat-smile-2-line"></i>动态</a>
+    </nav>
+
+    <div class="sqc-compose" id="mom-compose">
+        <div class="sqc-compose-head">
+            <span class="sqc-compose-who" id="mom-who">先登录，再说话</span>
+            <span class="sqc-compose-tip">投稿 · 待博主审核</span>
+        </div>
+        <textarea id="mom-text" maxlength="800" rows="4" placeholder="这会儿在想什么？日常、一句感想、一段笔记都行。"></textarea>
+        <div class="sqc-compose-imgs" id="mom-preview"></div>
+        <div class="sqc-compose-foot">
+            <label class="sqc-compose-file">
+                <i class="ri-image-add-line"></i><span>加图片</span>
+                <input type="file" id="mom-file" accept="image/*" multiple hidden>
+            </label>
+            <span class="sqc-compose-count"><b id="mom-len">0</b> / 800</span>
+            <button type="button" class="sqc-compose-send" id="mom-send">提交审核</button>
+        </div>
+        <p class="sqc-compose-msg" id="mom-msg"></p>
+    </div>
+
+    <div class="sqc-mom-list" id="mom-list">
+        <p class="sqc-empty-desc">正在读取动态…</p>
+    </div>
+    <div class="sqc-mom-more" id="mom-more-wrap" hidden>
+        <button type="button" class="sqc-mom-more-btn" id="mom-more">再看一些</button>
+    </div>
+</section>
+
+<script src="/js/moments.js" defer></script>
