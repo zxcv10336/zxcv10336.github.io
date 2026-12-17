@@ -10,6 +10,10 @@
         <span id="adm-who-text">未登录</span>
         <span class="adm-pill" id="adm-role" hidden>博主</span>
       </div>
+      <div class="adm-be">
+        <select class="sqc-input adm-be-select" id="adm-backend" aria-label="选择后端服务器"></select>
+        <span class="adm-mini" id="adm-be-hint">数据只来自所选后端</span>
+      </div>
       <div class="adm-actions" id="adm-actions">
         <button type="button" class="sqc-ghost" id="adm-login">登录</button>
         <button type="button" class="sqc-ghost sqc-ghost-strong" id="adm-register">注册</button>
@@ -220,9 +224,20 @@
 
 <script>
 (function () {
-  var API = 'https://tfbnqvhtevkaimsewnbt.supabase.co/functions/v1/comments';
-      // 云函数前的网关会缓存 POST 响应，带上时间戳避免拿到旧列表
-      function apiUrl() { return API + '?_t=' + Date.now() + Math.floor(Math.random() * 1000); }
+  // 两套后端各存各的数据：这里选哪套，整页就只读哪套，会话也按后端分开
+  var BACKENDS = [
+    { id: 'supabase', name: 'Supabase', url: 'https://tfbnqvhtevkaimsewnbt.supabase.co/functions/v1/comments' },
+    { id: 'cloudbase', name: '腾讯云 CloudBase', url: 'https://blog-comments-d2gksh59ma1ca2251-1302066905.ap-shanghai.app.tcloudbase.com/comments' }
+  ];
+  var BE_KEY = 'sqc_be';
+  function backendNow() {
+    var id = '';
+    try { id = localStorage.getItem(BE_KEY) || ''; } catch (e) { id = ''; }
+    for (var i = 0; i < BACKENDS.length; i++) if (BACKENDS[i].id === id) return BACKENDS[i];
+    return BACKENDS[0];
+  }
+  // 云函数前的网关会缓存 POST 响应，带上时间戳避免拿到旧列表
+  function apiUrl() { return backendNow().url + '?_t=' + Date.now() + Math.floor(Math.random() * 1000); }
   var TOKEN_KEY = 'sqc_user_token';
   var USER_KEY = 'sqc_user';
   var token = '';
@@ -237,6 +252,40 @@
   try { if (token && !user) { var r = localStorage.getItem('sqc_role'); if (r) user = { name: '', role: r, cached: true }; } } catch (e) {}
 
   var el = function (id) { return document.getElementById(id); };
+  function paintBackendPick() {
+    var sel = el('adm-backend');
+    if (!sel || sel.getAttribute('data-ready') === '1') return;
+    sel.setAttribute('data-ready', '1');
+    sel.innerHTML = BACKENDS.map(function (b) {
+      return '<option value="' + b.id + '">' + b.name + '</option>';
+    }).join('');
+    sel.value = backendNow().id;
+    var hint = el('adm-be-hint');
+    if (hint) hint.textContent = '当前数据源：' + backendNow().name + ' · 与另一套完全分开';
+    sel.addEventListener('change', function () {
+      try { localStorage.setItem(BE_KEY, sel.value); } catch (e) {}
+      // 会话只对原后端有效，切完必须重新登录，避免拿 A 的 token 读 B
+      token = '';
+      user = null;
+      try {
+        localStorage.removeItem(TOKEN_KEY);
+        localStorage.removeItem(USER_KEY);
+        localStorage.removeItem('sqc_role');
+      } catch (e) {}
+      var be = backendNow();
+      if (hint) hint.textContent = '已切到 ' + be.name + '，请重新登录；本页只读这套后端';
+      paint();
+      post({ action: 'usage' }).then(function (res) {
+        if (hint) {
+          hint.textContent = res && res.ok
+            ? '当前数据源：' + be.name + ' · 与另一套完全分开'
+            : '当前数据源：' + be.name + ' · 这套现在不可用（' + ((res && res.error) || '无响应') + '）';
+        }
+      }).catch(function () {
+        if (hint) hint.textContent = '当前数据源：' + be.name + ' · 连不上，可能环境停服';
+      });
+    });
+  }
   var whoText = el('adm-who-text'), rolePill = el('adm-role');
   var actions = el('adm-actions'), form = el('adm-form'), msg = el('adm-msg');
   var fName = el('adm-f-name'), fAccount = el('adm-f-account'), fPass = el('adm-f-pass'), fNew = el('adm-f-new');
@@ -1158,6 +1207,7 @@
   }
 
   function paint() {
+    paintBackendPick();
     if (user) {
       try { if (user.role) localStorage.setItem('sqc_role', user.role); } catch (e) {}
       whoText.textContent = user.name ? ('已登录 · ' + user.name) : '已登录';
