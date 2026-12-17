@@ -108,6 +108,22 @@ public class DmChatActivity extends BaseActivity {
         list.setAdapter(adapter);
 
         padBottom(findViewById(R.id.dc_dock));
+        // 键盘一弹、停靠区一变高，列表就跟着把最后一条顶到停靠区上面，
+        // 不然气泡会被「表情/图片/文件/位置」那排压住半截。
+        final View dock = findViewById(R.id.dc_dock);
+        dock.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
+            if ((b - t) != (ob - ot)) scrollEnd();
+        });
+        input.setOnFocusChangeListener((v, has) -> {
+            if (has) input.postDelayed(this::scrollEnd, 120);
+        });
+        androidx.core.view.ViewCompat.setOnApplyWindowInsetsListener(
+                findViewById(android.R.id.content), (v, insets) -> {
+                    if (insets.isVisible(androidx.core.view.WindowInsetsCompat.Type.ime())) {
+                        v.postDelayed(this::scrollEnd, 60);
+                    }
+                    return insets;
+                });
         send.setOnClickListener(v -> doSend());
         bindTools();
         Account.init(this);
@@ -148,6 +164,15 @@ public class DmChatActivity extends BaseActivity {
     private void insert(String emoji) {
         int start = Math.max(input.getSelectionStart(), 0);
         input.getText().insert(start, emoji);
+    }
+
+    /** 把列表滚到最后一条消息。 */
+    private void scrollEnd() {
+        if (list == null || adapter == null) return;
+        int n = adapter.getItemCount();
+        if (n <= 0) return;
+        list.scrollToPosition(n - 1);
+        list.post(() -> list.scrollToPosition(n - 1));
     }
 
     private void load() {
