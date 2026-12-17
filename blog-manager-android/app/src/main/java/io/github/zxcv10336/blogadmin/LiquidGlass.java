@@ -76,6 +76,10 @@ public final class LiquidGlass extends Drawable {
         lensPaint.setAlpha(mode == LENS ? 0 : 120);
     }
 
+    float density() {
+        return density;
+    }
+
     public LiquidGlass radius(float dp) {
         this.radiusDp = dp;
         return this;

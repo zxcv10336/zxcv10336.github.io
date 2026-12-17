@@ -26,6 +26,10 @@ public final class GlassBar {
     private final View content;
     private final View bar;
     private final LiquidGlass glass;
+    private final LiquidGlass lensGlass;
+    private final Bg background;
+    private float lensLeft = -1, lensWidth, lensTop, lensBottom;
+    private android.animation.ValueAnimator lensAnim;
     private final List<LiquidGlass> extras = new ArrayList<>();
     private final Handler handler = new Handler(Looper.getMainLooper());
     private Bitmap last;
@@ -48,10 +52,12 @@ public final class GlassBar {
         }
     };
 
-    private GlassBar(View content, View bar, LiquidGlass glass) {
+    private GlassBar(View content, View bar, LiquidGlass glass, LiquidGlass lensGlass, Bg background) {
         this.content = content;
         this.bar = bar;
         this.glass = glass;
+        this.lensGlass = lensGlass;
+        this.background = background;
     }
 
     /** 主界面：底栏 + 顶部条，共用同一条采样。 */
@@ -60,8 +66,10 @@ public final class GlassBar {
         View bar = a.findViewById(R.id.nav_bar);
         if (content == null || bar == null) return null;
         LiquidGlass glass = new LiquidGlass(a, LiquidGlass.BAR).radius(26f);
-        GlassBar gb = new GlassBar(content, bar, glass);
-        bar.setBackground(glass);
+        LiquidGlass lens = new LiquidGlass(a, LiquidGlass.LENS).radius(18f);
+        Bg bg = new Bg(glass, lens);
+        GlassBar gb = new GlassBar(content, bar, glass, lens, bg);
+        bar.setBackground(bg);
         final float radius = 26f * a.getResources().getDisplayMetrics().density;
         bar.setOutlineProvider(new ViewOutlineProvider() {
             @Override public void getOutline(View v, android.graphics.Outline o) {
@@ -69,17 +77,61 @@ public final class GlassBar {
             }
         });
         bar.invalidateOutline();
-        // 顶部条：同一套玻璃，但背面就是环境色，静态即可
+        // 顶部条：下面是环境光、没有背面可折射，用带 1dp 细线的玻璃 drawable 更干净
         View header = a.findViewById(R.id.header);
         if (header != null) {
-            LiquidGlass hg = new LiquidGlass(a, LiquidGlass.CARD).radius(22f);
-            header.setBackground(hg);
+            header.setBackgroundResource(R.drawable.bg_glass_header_flat);
         }
         bar.post(gb::start);
         return gb;
     }
 
     /** 额外分享同一张背面快照的玻璃（比如选中的那颗镜片）。 */
+    /** 选中某一格：镜片带过冲滑过去。 */
+    public void select(View target) {
+        if (target == null || lensGlass == null) return;
+        int tw = target.getWidth();
+        if (tw <= 0) {
+            if (bar.getTag(R.id.nav_bar) == null) {
+                bar.setTag(R.id.nav_bar, Boolean.TRUE);
+                bar.post(() -> select(target));
+            }
+            return;
+        }
+        float d = bar.getResources().getDisplayMetrics().density;
+        float inset = 2 * d;
+        float toLeft = target.getLeft() + inset;
+        float toWidth = Math.max(1f, tw - inset * 2);
+        lensTop = 2 * d;
+        lensBottom = bar.getHeight() - 2 * d;
+
+        if (lensLeft < 0) {
+            lensLeft = toLeft;
+            lensWidth = toWidth;
+            syncLens();
+            return;
+        }
+        if (Math.abs(toLeft - lensLeft) < 0.5f && Math.abs(toWidth - lensWidth) < 0.5f) return;
+
+        if (lensAnim != null) lensAnim.cancel();
+        final float fromLeft = lensLeft, fromWidth = lensWidth;
+        lensAnim = android.animation.ValueAnimator.ofFloat(0f, 1f);
+        lensAnim.setDuration(360);
+        lensAnim.setInterpolator(new OvershootInterpolator(1.05f));
+        lensAnim.addUpdateListener(anim -> {
+            float t = (float) anim.getAnimatedValue();
+            lensLeft = fromLeft + (toLeft - fromLeft) * t;
+            lensWidth = fromWidth + (toWidth - fromWidth) * t;
+            syncLens();
+        });
+        lensAnim.start();
+    }
+
+    private void syncLens() {
+        background.lensRect.set(lensLeft, lensTop, lensLeft + lensWidth, lensBottom);
+        background.invalidateSelf();
+    }
+
     public void share(LiquidGlass g) {
         if (g == null) return;
         extras.add(g);
@@ -98,6 +150,41 @@ public final class GlassBar {
     public void stop() {
         running = false;
         handler.removeCallbacks(tick);
+    }
+
+    /** 底栏背景：玻璃条 + 一颗镜片，两者共用同一张背面快照。 */
+    static final class Bg extends android.graphics.drawable.Drawable {
+        private final LiquidGlass bar;
+        private final LiquidGlass lens;
+        private final android.graphics.RectF rect = new android.graphics.RectF();
+        final android.graphics.RectF lensRect = new android.graphics.RectF();
+        private final android.graphics.Path clip = new android.graphics.Path();
+
+        Bg(LiquidGlass bar, LiquidGlass lens) {
+            this.bar = bar;
+            this.lens = lens;
+        }
+
+        @Override public void draw(android.graphics.Canvas canvas) {
+            bar.setBounds(getBounds());
+            bar.draw(canvas);
+            rect.set(lensRect);
+            if (rect.width() <= 0 || rect.height() <= 0) return;
+            float r = 18f * lens.density();
+            clip.reset();
+            clip.addRoundRect(rect, r, r, android.graphics.Path.Direction.CW);
+            int save = canvas.save();
+            canvas.clipPath(clip);
+            lens.setBounds((int) rect.left, (int) rect.top, (int) rect.right, (int) rect.bottom);
+            lens.draw(canvas);
+            canvas.restoreToCount(save);
+        }
+
+        @Override public void setAlpha(int alpha) { }
+
+        @Override public void setColorFilter(android.graphics.ColorFilter cf) { }
+
+        @Override public int getOpacity() { return android.graphics.PixelFormat.TRANSLUCENT; }
     }
 
     private void snap() {
@@ -136,47 +223,4 @@ public final class GlassBar {
         bar.invalidate();
     }
 
-    /** 底栏选中的玻璃镜片：三格之间滑动，带过冲。 */
-    public static View lens(Activity a, android.view.ViewGroup navBar) {
-        if (navBar == null) return null;
-        View lens = new View(a);
-        LiquidGlass g = new LiquidGlass(a, LiquidGlass.LENS).radius(18f);
-        lens.setBackground(g);
-        android.widget.LinearLayout.LayoutParams lp = new android.widget.LinearLayout.LayoutParams(0,
-                android.view.ViewGroup.LayoutParams.MATCH_PARENT);
-        navBar.addView(lens, 0, lp);
-        return lens;
-    }
-
-    /** 镜片滑到第 index 格（共 count 格），带一点回弹。 */
-    public static void slide(View lens, int index, int count) {
-        if (lens == null || count <= 0) return;
-        View parent = (View) lens.getParent();
-        if (parent == null) return;
-        int w = parent.getWidth();
-        if (w <= 0) {
-            // 只重试一次，避免布局还没算好时无限 self-post
-            if (lens.getTag(R.id.nav_bar) == null) {
-                lens.setTag(R.id.nav_bar, Boolean.TRUE);
-                parent.post(() -> slide(lens, index, count));
-            }
-            return;
-        }
-        int slot = w / count;
-        int pad = Math.round(4 * lens.getResources().getDisplayMetrics().density);
-        int targetW = slot - pad * 2;
-        int targetX = index * slot + pad;
-        android.view.ViewGroup.LayoutParams lp = lens.getLayoutParams();
-        if (lp.width == targetW && Math.abs(lens.getTranslationX() - targetX) < 1f) return;
-        boolean first = lp.width == 0;
-        lp.width = targetW;
-        lens.setLayoutParams(lp);
-        if (first) {
-            lens.setTranslationX(targetX);
-            return;
-        }
-        lens.animate().cancel();
-        lens.animate().translationX(targetX).setDuration(420)
-                .setInterpolator(new OvershootInterpolator(1.15f)).start();
-    }
 }

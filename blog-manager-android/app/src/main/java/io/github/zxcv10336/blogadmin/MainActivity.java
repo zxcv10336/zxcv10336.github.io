@@ -39,7 +39,6 @@ public class MainActivity extends BaseActivity {
 
     private ExtendedFloatingActionButton fab;
     private GlassBar glassBar;
-    private View navLens;
     private TextView headerName;
     private TextView headerAvatar;
     private View roleDot;
@@ -94,8 +93,11 @@ public class MainActivity extends BaseActivity {
         shown = postsFragment;
         paintNav();
         glassBar = GlassBar.install(this);
-        android.view.ViewGroup navBar = findViewById(R.id.nav_bar);
-        navLens = GlassBar.lens(this, navBar);
+        View navBar = findViewById(R.id.nav_bar);
+        if (navBar != null) navBar.post(() -> {
+            if (glassBar != null) glassBar.select(findViewById(
+                    tab == TAB_POSTS ? R.id.nav_posts : tab == TAB_DM ? R.id.nav_dm : R.id.nav_me));
+        });
         LiquidGlass.spring(findViewById(R.id.nav_posts));
         LiquidGlass.spring(findViewById(R.id.nav_dm));
         LiquidGlass.spring(findViewById(R.id.nav_me));
@@ -152,8 +154,11 @@ public class MainActivity extends BaseActivity {
         }
         int on = Skin.brand(this);
         int off = Skin.inkSoft(this);
-        // 选中的页签由一颗会滑动的玻璃镜片表示，不再铺实底胶囊
-        GlassBar.slide(navLens, tab, 3);
+        // 选中的页签由一颗会滑动的玻璃镜片表示，位置照抄那一格自己的实测布局
+        if (glassBar != null) {
+            glassBar.select(findViewById(tab == TAB_POSTS ? R.id.nav_posts
+                    : tab == TAB_DM ? R.id.nav_dm : R.id.nav_me));
+        }
         tint(R.id.iv_posts, R.id.tv_posts, tab == TAB_POSTS, on, off);
         tint(R.id.iv_dm, R.id.tv_dm, tab == TAB_DM, on, off);
         tint(R.id.iv_me, R.id.tv_me, tab == TAB_ME, on, off);

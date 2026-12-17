@@ -74,11 +74,11 @@ public class SectionActivity extends BaseActivity {
     private void paint() {
         if (box == null) return;
         box.removeAllViews();
-        // 站点设置最上面先给一张云服务状态卡
+        // 站点设置最上面给一张卡：里面画的是「当前在用的那套后端」自己的仪表盘
         if (SITE.equals(section)) addServiceCard();
         LinearLayout card = new LinearLayout(this);
         card.setOrientation(LinearLayout.VERTICAL);
-        card.setBackgroundResource(R.drawable.bg_dialog);
+        card.setBackgroundResource(R.drawable.bg_glass_sheet);
         box.addView(card, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
@@ -134,12 +134,242 @@ public class SectionActivity extends BaseActivity {
                 startActivity(new Intent(this, FriendsActivity.class)), false);
     }
 
-    /** 「站点设置」最上面的云服务状态：套餐、到期日、资源点用量、停服原因、续费入口。 */
+    /** 「站点设置」最上面的云服务状态：按当前在用的后端，换成一整套对应的仪表盘。 */
     private TextView servicePill;
     private LinearLayout usageBox;
     private TextView serviceGo;
 
     private void addServiceCard() {
+        io.github.zxcv10336.blogadmin.Backends.B b =
+                io.github.zxcv10336.blogadmin.Backends.active(this);
+        if ("cloudbase".equals(b.id)) {
+            addCloudBaseCard();
+        } else {
+            addEdgeCard(b);
+        }
+    }
+
+    /** 非 CloudBase 的后端（Supabase / Worker / 计数器）：地址、承载业务、实时响应。 */
+    private void addEdgeCard(io.github.zxcv10336.blogadmin.Backends.B b) {
+        LinearLayout card = new LinearLayout(this);
+        card.setOrientation(LinearLayout.VERTICAL);
+        card.setBackgroundResource(R.drawable.bg_glass_sheet);
+        card.setPadding(dp(18), dp(16), dp(18), dp(16));
+        LinearLayout.LayoutParams cardLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        cardLp.bottomMargin = dp(14);
+        box.addView(card, cardLp);
+
+        LinearLayout head = new LinearLayout(this);
+        head.setOrientation(LinearLayout.HORIZONTAL);
+        head.setGravity(Gravity.CENTER_VERTICAL);
+
+        TextView name = new TextView(this);
+        name.setText(titleOfBackend(b));
+        name.setTextSize(12f);
+        name.setTextColor(Skin.inkSoft(this));
+        head.addView(name, new LinearLayout.LayoutParams(0,
+                ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+
+        TextView pill = new TextView(this);
+        pill.setText("正在探测…");
+        pill.setTextSize(11f);
+        pill.setTextColor(Skin.inkSoft(this));
+        android.graphics.drawable.GradientDrawable pillBg =
+                new android.graphics.drawable.GradientDrawable();
+        pillBg.setCornerRadius(dp(99));
+        pillBg.setColor(0x1497A3B8);
+        pill.setBackground(pillBg);
+        pill.setPadding(dp(9), dp(3), dp(9), dp(3));
+        head.addView(pill);
+
+        TextView switchBtn = new TextView(this);
+        switchBtn.setText("切换 ›");
+        switchBtn.setTextSize(11f);
+        switchBtn.setTextColor(Skin.brand(this));
+        switchBtn.setPadding(dp(10), dp(2), 0, dp(2));
+        switchBtn.setOnClickListener(v ->
+                startActivity(new Intent(this, io.github.zxcv10336.blogadmin.BackendsActivity.class)));
+        head.addView(switchBtn);
+        card.addView(head);
+
+        TextView big = new TextView(this);
+        big.setText("—");
+        big.setTextColor(Skin.ink(this));
+        big.setTextSize(26f);
+        big.setPadding(0, dp(10), 0, 0);
+        card.addView(big);
+
+        TextView sub = new TextView(this);
+        sub.setText(b.configured() ? hostOf(b.url) : "还没填地址 · 点下面「填地址」");
+        sub.setTextSize(11.5f);
+        sub.setTextColor(Skin.inkSoft(this));
+        sub.setPadding(0, dp(4), 0, 0);
+        sub.setSingleLine(true);
+        sub.setEllipsize(android.text.TextUtils.TruncateAt.MIDDLE);
+        card.addView(sub);
+
+        LinearLayout duties = new LinearLayout(this);
+        duties.setOrientation(LinearLayout.VERTICAL);
+        duties.setPadding(0, dp(14), 0, 0);
+        card.addView(duties);
+        for (String d : dutiesOf(b)) addKv(duties, d, "");
+
+        LinearLayout acts = new LinearLayout(this);
+        acts.setOrientation(LinearLayout.HORIZONTAL);
+        acts.setGravity(Gravity.CENTER_VERTICAL);
+        acts.setPadding(0, dp(12), 0, 0);
+
+        TextView again = new TextView(this);
+        again.setText("重新探测 ›");
+        again.setTextSize(13f);
+        again.setTextColor(Skin.brandDeep(this));
+        again.setPadding(0, dp(4), dp(16), dp(4));
+        acts.addView(again);
+
+        TextView edit = new TextView(this);
+        edit.setText(b.configured() ? "改地址 ›" : "填地址 ›");
+        edit.setTextSize(13f);
+        edit.setTextColor(Skin.brand(this));
+        edit.setPadding(0, dp(4), 0, dp(4));
+        acts.addView(edit);
+        card.addView(acts);
+
+        Runnable probe = () -> {
+            if (isFinishing()) return;
+            pill.setText("正在探测…");
+            pill.setTextColor(Skin.inkSoft(this));
+            pillBg.setColor(0x1497A3B8);
+            long t0 = System.currentTimeMillis();
+            io.github.zxcv10336.blogadmin.Backends.probeOne(this, b, () -> {
+                if (isFinishing()) return;
+                long ms = Math.max(1, System.currentTimeMillis() - t0);
+                int tone;
+                String text;
+                switch (b.status) {
+                    case io.github.zxcv10336.blogadmin.Backends.OK:
+                        tone = Skin.ok(this);
+                        text = "运行正常";
+                        big.setText(ms + " ms");
+                        big.setTextColor(Skin.ink(this));
+                        break;
+                    case io.github.zxcv10336.blogadmin.Backends.DOWN:
+                        tone = Skin.bad(this);
+                        text = "连不上";
+                        big.setText("连不上");
+                        big.setTextColor(Skin.bad(this));
+                        break;
+                    case io.github.zxcv10336.blogadmin.Backends.EMPTY:
+                        tone = Skin.inkFaint(this);
+                        text = "未配置";
+                        big.setText("未配置");
+                        big.setTextColor(Skin.inkFaint(this));
+                        break;
+                    default:
+                        tone = Skin.warn(this);
+                        text = "状态未知";
+                        break;
+                }
+                pill.setText(text);
+                pill.setTextColor(tone);
+                pillBg.setColor((tone & 0x00FFFFFF) | 0x22000000);
+                if (b.status == io.github.zxcv10336.blogadmin.Backends.OK) {
+                    sub.setText(hostOf(b.url) + " · 响应 " + ms + " ms");
+                }
+            });
+        };
+
+        again.setOnClickListener(v -> probe.run());
+        edit.setOnClickListener(v -> editUrl(b, probe));
+        card.setOnClickListener(v -> startActivity(
+                new Intent(this, io.github.zxcv10336.blogadmin.BackendsActivity.class)));
+
+        probe.run();
+    }
+
+    /** 一行左标题右数值，CloudBase 的用量明细和别的后端共用同一套排法。 */
+    private void addKv(LinearLayout parent, String label, String value) {
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        row.setPadding(0, dp(5), 0, 0);
+
+        TextView l = new TextView(this);
+        l.setText(label);
+        l.setTextSize(12f);
+        l.setTextColor(Skin.inkSoft(this));
+        row.addView(l, new LinearLayout.LayoutParams(0,
+                ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+
+        TextView r = new TextView(this);
+        r.setText(value);
+        r.setTextSize(12f);
+        r.setTextColor(Skin.ink(this));
+        row.addView(r);
+
+        parent.addView(row);
+    }
+
+    private String titleOfBackend(io.github.zxcv10336.blogadmin.Backends.B b) {
+        if ("supabase".equals(b.id)) return "Supabase 后端";
+        if ("worker".equals(b.id)) return "Cloudflare Worker";
+        if ("abacus".equals(b.id)) return "abacus 计数器";
+        return b.name == null || b.name.isEmpty() ? "自定义后端" : b.name;
+    }
+
+    private java.util.List<String> dutiesOf(io.github.zxcv10336.blogadmin.Backends.B b) {
+        java.util.List<String> out = new java.util.ArrayList<>();
+        if ("abacus".equals(b.id)) {
+            out.add("承载 · 全站与文章浏览量");
+            out.add("说明 · 公共无服务器计数，不存任何账号数据");
+        } else if ("worker".equals(b.id)) {
+            out.add("承载 · 评论、浏览量");
+            out.add("说明 · Cloudflare 免费额度，超额当天限流");
+        } else {
+            out.add("承载 · 评论、账号、私信、投稿、友链");
+            out.add("说明 · Postgres 单表 docs，7 天无请求会自动休眠");
+        }
+        return out;
+    }
+
+    private static String hostOf(String url) {
+        if (url == null || url.isEmpty()) return "";
+        try {
+            java.net.URL u = new java.net.URL(url);
+            return u.getHost();
+        } catch (Exception e) {
+            return url;
+        }
+    }
+
+    private void editUrl(io.github.zxcv10336.blogadmin.Backends.B b, Runnable after) {
+        final android.widget.EditText input = new android.widget.EditText(this);
+        input.setText(b.url);
+        input.setHint("https://…/comments");
+        input.setTextSize(13f);
+        input.setSingleLine(true);
+        input.setPadding(dp(14), dp(10), dp(14), dp(10));
+        input.setBackgroundResource(R.drawable.bg_glass_field);
+        new com.google.android.material.dialog.MaterialAlertDialogBuilder(this)
+                .setTitle("改后端地址")
+                .setView(input)
+                .setNegativeButton("取消", null)
+                .setPositiveButton("保存", (d, w) -> {
+                    String url = input.getText().toString().trim();
+                    java.util.List<io.github.zxcv10336.blogadmin.Backends.B> all =
+                            io.github.zxcv10336.blogadmin.Backends.list(this);
+                    for (io.github.zxcv10336.blogadmin.Backends.B it : all) {
+                        if (it.id.equals(b.id)) it.url = url;
+                    }
+                    io.github.zxcv10336.blogadmin.Backends.save(this, all);
+                    b.url = url;
+                    paint();
+                })
+                .show();
+    }
+
+    /** CloudBase 专用仪表盘：套餐、到期日、资源点用量、停服原因、续费入口。 */
+    private void addCloudBaseCard() {
         Prefs p = Prefs.get(this);
         long expire = p.planExpire();
         long start = p.planStart();
@@ -161,7 +391,7 @@ public class SectionActivity extends BaseActivity {
 
         LinearLayout card = new LinearLayout(this);
         card.setOrientation(LinearLayout.VERTICAL);
-        card.setBackgroundResource(R.drawable.bg_dialog);
+        card.setBackgroundResource(R.drawable.bg_glass_sheet);
         card.setPadding(dp(18), dp(16), dp(18), dp(14));
         LinearLayout.LayoutParams cardLp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
