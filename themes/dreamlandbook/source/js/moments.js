@@ -93,11 +93,9 @@
       var d = (res && res.data) || { items: [], total: 0, hasMore: false }
       state.total = d.total || 0
       var isAdmin = !!(state.user && state.user.role === 'admin')
-      var myUid = (state.user && state.user.uid) || ''
       var html = (d.items || []).map(function (m) {
-        // 只有发说说的本人和博主能删，别的读者连按钮都不给
-        var canDel = isAdmin || (!!myUid && m.uid === myUid)
-        return card(m, canDel)
+        // 动态流里只有博主能给删除按钮；读者自己的说说回个人主页去删
+        return card(m, isAdmin)
       }).join('')
       if (!more) list.innerHTML = ''
       if (!html && !more) {
@@ -304,7 +302,7 @@
       '</a>'
   }
 
-  function momentRow(m) {
+  function momentRow(m, canDel) {
     var imgs = (m.images || []).map(function (u) {
       return '<a class="sqc-mom-fig" href="' + esc(u) + '" target="_blank" rel="noopener">' +
         '<img src="' + esc(u) + '" alt="" loading="lazy"></a>'
@@ -312,7 +310,10 @@
     return '<article class="sqc-mom-card sqc-mom-card-flat">' +
       (m.text ? '<p class="sqc-mom-text">' + esc(m.text).replace(/\n/g, '<br>') + '</p>' : '') +
       (imgs ? '<div class="sqc-mom-figs' + ((m.images || []).length === 1 ? ' is-one' : '') + '">' + imgs + '</div>' : '') +
-      '<span class="sqc-mom-time">' + esc(when(m.createdAt)) + '</span>' +
+      '<footer class="sqc-mom-foot">' +
+        '<span class="sqc-mom-time">' + esc(when(m.createdAt)) + '</span>' +
+        (canDel ? '<button type="button" class="sqc-mom-del" data-del="' + esc(m.id) + '">删除</button>' : '') +
+      '</footer>' +
       '</article>'
   }
 
@@ -359,6 +360,10 @@
       tabP.innerHTML = '文章 <b>' + d.posts.length + '</b>'
       tabM.innerHTML = '说说 <b>' + d.moments.length + '</b>'
 
+      var isAdmin = !!(state.user && state.user.role === 'admin')
+      var isSelf = !!(state.user && u.uid && state.user.uid === u.uid)
+      var canDel = isAdmin || isSelf
+
       function paint(posts) {
         tabP.classList.toggle('is-on', posts)
         tabM.classList.toggle('is-on', !posts)
@@ -368,10 +373,19 @@
             : '<p class="sqc-empty-desc">还没有上线的文章。文章要带标题和正文，过审后才挂在这里。</p>'
         } else {
           list.innerHTML = d.moments.length
-            ? d.moments.map(momentRow).join('')
+            ? d.moments.map(function (m) { return momentRow(m, canDel) }).join('')
             : '<p class="sqc-empty-desc">还没有上线的说说。</p>'
         }
       }
+      list.addEventListener('click', function (e) {
+        var del = e.target.closest('[data-del]')
+        if (!del) return
+        if (!window.confirm('删掉这条说说？')) return
+        post({ action: 'momentdel', token: state.token, id: del.getAttribute('data-del') }).then(function (res) {
+          if (res && res.ok) location.reload()
+          else window.alert('删除失败：' + ((res && res.error) || 'unknown'))
+        })
+      })
       paint(true)
       tabP.addEventListener('click', function () { paint(true) })
       tabM.addEventListener('click', function () { paint(false) })

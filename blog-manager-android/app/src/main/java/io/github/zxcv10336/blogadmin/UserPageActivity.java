@@ -43,6 +43,8 @@ public class UserPageActivity extends BaseActivity {
     private String nick = "";
     private Comments.UserPage page;
     private boolean showPosts = true;
+    /** 看的是不是自己的主页：自己的说说在这里能删，别人的只能作者本人或博主删。 */
+    private boolean self = false;
 
     public static void open(Context ctx, String uid, String name) {
         Intent i = new Intent(ctx, UserPageActivity.class);
@@ -94,6 +96,10 @@ public class UserPageActivity extends BaseActivity {
         });
 
         state.setText("读取中…");
+        loadPage();
+    }
+
+    private void loadPage() {
         Comments.userPage(uid, nick, new Comments.UserPageCb() {
             @Override public void ok(Comments.UserPage p) {
                 page = p;
@@ -128,7 +134,7 @@ public class UserPageActivity extends BaseActivity {
         meta.setText(sb.toString());
         bio.setText(u.bio == null || u.bio.isEmpty() ? "还没有写自我介绍。" : u.bio);
 
-        boolean self = Account.loggedIn() && !u.uid.isEmpty() && u.uid.equals(Account.uid());
+        self = Account.loggedIn() && !u.uid.isEmpty() && u.uid.equals(Account.uid());
         if (self || u.uid.isEmpty()) {
             dm.setVisibility(View.GONE);
         } else {
@@ -146,6 +152,43 @@ public class UserPageActivity extends BaseActivity {
         tabMoments.setText("说说 " + page.moments.size());
         paintTabs();
         render();
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        // 自己主页：从「我的」改完头像回来，这里跟着刷新，不再等退出重进
+        if (page != null && self) {
+            Account.init(this);
+            Av.bind(av, Account.name(), Account.avatar(), 21f);
+            name.setText(Account.name().isEmpty() ? "读者" : Account.name());
+            loadPage();
+        }
+    }
+
+    private boolean canDeleteMoment(Comments.Moment m) {
+        if (!Account.loggedIn()) return false;
+        if (Prefs.get(this).readerMode()) return false;
+        if (Account.isAdmin()) return true;
+        return Account.uid().equals(m.uid);
+    }
+
+    private void confirmDeleteMoment(Comments.Moment m) {
+        new androidx.appcompat.app.AlertDialog.Builder(this)
+                .setTitle("删掉这条说说？")
+                .setMessage("删除后官网和主页都会消失。")
+                .setNegativeButton("留着", null)
+                .setPositiveButton("删除", (d, w) -> Comments.momentDelete(m.id, new Comments.DoneCb() {
+                    @Override public void ok() {
+                        Toast.makeText(UserPageActivity.this, "已删除", Toast.LENGTH_SHORT).show();
+                        loadPage();
+                    }
+
+                    @Override public void fail(String message) {
+                        Toast.makeText(UserPageActivity.this, "删除失败：" + message, Toast.LENGTH_SHORT).show();
+                    }
+                }))
+                .show();
     }
 
     private void paintTabs() {
@@ -274,15 +317,32 @@ public class UserPageActivity extends BaseActivity {
             box.addView(iv);
         }
 
+        LinearLayout foot = new LinearLayout(this);
+        foot.setOrientation(LinearLayout.HORIZONTAL);
+        foot.setGravity(Gravity.CENTER_VERTICAL);
+        LinearLayout.LayoutParams fp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        fp.topMargin = dp(10);
+        foot.setLayoutParams(fp);
+
         TextView d = new TextView(this);
         d.setText(new SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.CHINA).format(new Date(m.createdAt)));
         d.setTextColor(getColor(R.color.ink_faint));
         d.setTextSize(10f);
-        LinearLayout.LayoutParams dp2 = new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
-        dp2.topMargin = dp(10);
-        d.setLayoutParams(dp2);
-        box.addView(d);
+        d.setLayoutParams(new LinearLayout.LayoutParams(0,
+                LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+        foot.addView(d);
+
+        if (canDeleteMoment(m)) {
+            TextView del = new TextView(this);
+            del.setText("删除");
+            del.setTextColor(getColor(R.color.ink_faint));
+            del.setTextSize(11f);
+            del.setPadding(dp(10), dp(4), dp(2), dp(4));
+            del.setOnClickListener(v -> confirmDeleteMoment(m));
+            foot.addView(del);
+        }
+        box.addView(foot);
         return box;
     }
 

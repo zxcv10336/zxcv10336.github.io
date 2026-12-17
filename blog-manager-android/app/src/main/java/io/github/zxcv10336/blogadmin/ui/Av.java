@@ -34,6 +34,13 @@ public final class Av {
         }
     };
 
+    /** data URL 每次解 base64 很贵，解出来的位图按地址记住，滚动时不重复解。 */
+    private static final LruCache<String, Bitmap> B64 = new LruCache<String, Bitmap>(24 * 1024 * 1024) {
+        @Override protected int sizeOf(String key, Bitmap value) {
+            return value == null ? 0 : value.getByteCount();
+        }
+    };
+
     public static void bind(TextView view, String name, String avatar, float initialSp) {
         String nm = name == null ? "" : name.trim();
         if (!nm.isEmpty()) view.setText(nm.substring(0, 1));
@@ -47,6 +54,7 @@ public final class Av {
             return;
         }
         if (avatar != null && avatar.startsWith("http")) loadUrl(view, avatar);
+        else view.setText(nm.isEmpty() ? "" : nm.substring(0, 1));
     }
 
     private static void loadUrl(final TextView view, final String url) {
@@ -55,6 +63,8 @@ public final class Av {
             apply(view, hit);
             return;
         }
+        final String tag = url + "#" + System.identityHashCode(view);
+        view.setTag(R.id.up_av, tag);
         new Thread(() -> {
             try (Response resp = CLIENT.newCall(new Request.Builder().url(url).build()).execute()) {
                 if (resp.body() == null) return;
@@ -62,7 +72,9 @@ public final class Av {
                 final Bitmap bmp = BitmapFactory.decodeByteArray(bytes, 0, bytes.length);
                 if (bmp == null) return;
                 CACHE.put(url, bmp);
-                MAIN.post(() -> apply(view, bmp));
+                MAIN.post(() -> {
+                    if (tag.equals(view.getTag(R.id.up_av))) apply(view, bmp);
+                });
             } catch (Exception e) {
                 // 网络图失败就保留首字，不打扰用户
             }
@@ -78,10 +90,14 @@ public final class Av {
 
     public static Bitmap decode(String avatar) {
         if (avatar == null || avatar.isEmpty() || avatar.startsWith("http")) return null;
+        Bitmap cached = B64.get(avatar);
+        if (cached != null) return cached;
         try {
             String pure = avatar.contains(",") ? avatar.substring(avatar.indexOf(',') + 1) : avatar;
             byte[] bytes = Base64.decode(pure, Base64.DEFAULT);
-            return BitmapFactory.decodeByteArray(bytes, 0, bytes.length);
+            Bitmap bmp = BitmapFactory.decodeByteArray(bytes, 0, bytes.length);
+            if (bmp != null) B64.put(avatar, bmp);
+            return bmp;
         } catch (Exception e) {
             return null;
         }

@@ -1884,6 +1884,7 @@ html.dark body.has-friends-tint::before {
   background: transparent; border: 1px solid rgba(120, 96, 72, .18);
 }
 .sqc-mom-del:hover { color: #9e3b2e; border-color: rgba(158, 59, 46, .3); }
+.sqc-mom-foot { display: flex; align-items: center; gap: .6rem; margin-top: .7rem; }
 .sqc-mom-text { margin: .7rem 0 0; font-size: .88rem; line-height: 1.85; color: #3b332c; word-break: break-word; }
 .sqc-mom-figs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .5rem; margin-top: .75rem; }
 .sqc-mom-figs.is-one { grid-template-columns: minmax(0, 1fr); }

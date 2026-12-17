@@ -92,7 +92,7 @@ public class MeFragment extends Fragment {
             paintViewMode();
             paintRows();
             if (requireActivity() instanceof MainActivity) {
-                ((MainActivity) requireActivity()).refreshRoleUi();
+                ((MainActivity) requireActivity()).onViewModeChanged();
             }
             Toast.makeText(requireContext(), on ? "已切到读者视角" : "已切回博主视角",
                     Toast.LENGTH_SHORT).show();
@@ -175,6 +175,7 @@ public class MeFragment extends Fragment {
         if (admin) {
             // 博主切到读者视角：投稿出现，管理入口收起
             addSection("读者");
+            addRow("我的主页", "自己发的说说都在这里，可以删", v -> openMyPage(), true);
             addRow("评论", "收到的回复（含历史）和发出去的评论", v ->
                     startActivity(new Intent(requireContext(), MyCommentsActivity.class)), true);
             addSection("投稿");
@@ -188,12 +189,22 @@ public class MeFragment extends Fragment {
         }
 
         addSection("我的");
+        addRow("我的主页", "自己发的说说都在这里，可以删", v -> openMyPage(), true);
         addRow("评论", "收到的回复（含历史）和发出去的评论", v ->
                 startActivity(new Intent(requireContext(), MyCommentsActivity.class)), false);
         addSection("外观");
         addRow("软件设置", "", v ->
                 openSection(SectionActivity.APP), true);
         addRow("下载管理", "", v -> openDownloads(), false);
+    }
+
+    private void openMyPage() {
+        if (!Account.loggedIn() || Account.uid().isEmpty()) {
+            Toast.makeText(requireContext(), "登录后才有主页", Toast.LENGTH_SHORT).show();
+            return;
+        }
+        io.github.zxcv10336.blogadmin.UserPageActivity.open(requireContext(),
+                Account.uid(), Account.name());
     }
 
     private void openDownloads() {

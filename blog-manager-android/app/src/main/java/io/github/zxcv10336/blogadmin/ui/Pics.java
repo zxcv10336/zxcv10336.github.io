@@ -29,7 +29,7 @@ public final class Pics {
     private Pics() {}
 
     private static final Handler MAIN = new Handler(Looper.getMainLooper());
-    private static final OkHttpClient CLIENT = new OkHttpClient();
+    private static volatile OkHttpClient CLIENT = new OkHttpClient();
     private static final ExecutorService POOL = Executors.newFixedThreadPool(3);
     private static final LruCache<String, Bitmap> CACHE = new LruCache<String, Bitmap>(24 * 1024 * 1024) {
         @Override protected int sizeOf(String key, Bitmap value) {
@@ -37,12 +37,47 @@ public final class Pics {
         }
     };
 
+    /** 圆角图也缓存一份，滚动时不再每次重画整张。 */
+    private static final LruCache<String, Bitmap> ROUNDED = new LruCache<String, Bitmap>(16 * 1024 * 1024) {
+        @Override protected int sizeOf(String key, Bitmap value) {
+            return value == null ? 0 : value.getByteCount();
+        }
+    };
+
+    private static volatile boolean diskReady = false;
+
+    /** 给网络图加一层磁盘缓存，翻回上一屏不必再下一遍。 */
+    private static void ensureDisk(android.content.Context ctx) {
+        if (diskReady || ctx == null) return;
+        synchronized (Pics.class) {
+            if (diskReady) return;
+            try {
+                java.io.File dir = new java.io.File(ctx.getCacheDir(), "pics");
+                if (!dir.exists()) dir.mkdirs();
+                CLIENT = new OkHttpClient.Builder()
+                        .cache(new okhttp3.Cache(dir, 48L * 1024 * 1024))
+                        .build();
+            } catch (Throwable ignored) {
+            }
+            diskReady = true;
+        }
+    }
+
     public static void load(final ImageView view, final String url, final float radiusDp) {
         if (url == null || url.isEmpty()) return;
+        ensureDisk(view.getContext());
         view.setTag(url);
+        String key = url + "@" + radiusDp;
+        Bitmap done = ROUNDED.get(key);
+        if (done != null) {
+            view.setImageBitmap(done);
+            return;
+        }
         Bitmap hit = CACHE.get(url);
         if (hit != null) {
-            view.setImageBitmap(round(hit, radiusDp));
+            Bitmap r = round(hit, radiusDp);
+            if (r != null) ROUNDED.put(key, r);
+            view.setImageBitmap(r);
             return;
         }
         view.setImageDrawable(null);
@@ -55,8 +90,10 @@ public final class Pics {
                 final Bitmap bmp = BitmapFactory.decodeByteArray(data, 0, data.length);
                 if (bmp == null) return;
                 CACHE.put(url, bmp);
+                final Bitmap r = round(bmp, radiusDp);
+                if (r != null) ROUNDED.put(key, r);
                 MAIN.post(() -> {
-                    if (url.equals(view.getTag())) view.setImageBitmap(round(bmp, radiusDp));
+                    if (url.equals(view.getTag()) && r != null) view.setImageBitmap(r);
                 });
             } catch (Throwable ignored) {
             }

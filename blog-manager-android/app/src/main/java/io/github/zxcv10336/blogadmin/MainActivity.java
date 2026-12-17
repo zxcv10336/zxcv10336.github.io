@@ -49,6 +49,13 @@ public class MainActivity extends BaseActivity {
     private TextView navBadge;
     private boolean prompted = false;
 
+    /** 账号资料一变（登录/退出/改名/换头像），顶栏和列表就地重画。 */
+    private final Account.Watcher accountWatcher = () -> {
+        Account.init(this);
+        refreshRoleUi();
+        if (momentsFragment != null) momentsFragment.onAccountChanged();
+    };
+
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
@@ -112,6 +119,7 @@ public class MainActivity extends BaseActivity {
                 .add(R.id.container, meFragment, "me").hide(meFragment)
                 .commit();
         shown = postsFragment;
+        Account.watch(accountWatcher);
         paintNav();
         glassBar = GlassBar.install(this);
         View navBar = findViewById(R.id.nav_bar);
@@ -282,6 +290,12 @@ public class MainActivity extends BaseActivity {
     }
 
     @Override
+    protected void onDestroy() {
+        Account.unwatch(accountWatcher);
+        super.onDestroy();
+    }
+
+    @Override
     protected void onPause() {
         super.onPause();
         if (glassBar != null) glassBar.stop();
@@ -302,6 +316,12 @@ public class MainActivity extends BaseActivity {
                     io.github.zxcv10336.blogadmin.ui.SectionActivity.SITE);
             startActivity(i);
         }
+    }
+
+    /** 切了博主/读者视角：顶栏小灯和动态流的删除按钮都要跟着变。 */
+    public void onViewModeChanged() {
+        refreshRoleUi();
+        if (momentsFragment != null) momentsFragment.onAccountChanged();
     }
 
     /** 顶栏换成头像 + 昵称 + 身份小灯：红灯管理端，绿灯读者端。 */

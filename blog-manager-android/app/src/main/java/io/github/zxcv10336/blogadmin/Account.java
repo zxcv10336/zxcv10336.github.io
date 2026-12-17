@@ -17,6 +17,30 @@ public final class Account {
         void fail(String message);
     }
 
+    /** 账号资料变了（登录、退出、改昵称/头像）就喊一声，界面自己重画，不用退出重进。 */
+    public interface Watcher {
+        void onAccountChanged();
+    }
+
+    private static final java.util.List<Watcher> WATCHERS = new java.util.concurrent.CopyOnWriteArrayList<>();
+
+    public static void watch(Watcher w) {
+        if (w != null && !WATCHERS.contains(w)) WATCHERS.add(w);
+    }
+
+    public static void unwatch(Watcher w) {
+        WATCHERS.remove(w);
+    }
+
+    private static void fire() {
+        if (WATCHERS.isEmpty()) return;
+        MAIN.post(() -> {
+            for (Watcher w : WATCHERS) {
+                try { w.onAccountChanged(); } catch (Throwable ignored) { }
+            }
+        });
+    }
+
     private static final Handler MAIN = new Handler(Looper.getMainLooper());
 
     private static String token = "";
@@ -46,7 +70,7 @@ public final class Account {
 
     public static String token() { return token; }
 
-    public static String name() { return name.isEmpty() ? Prefs.get(App.ctx()).commentName() : name; }
+    public static String name() { init(App.ctx()); return name.isEmpty() ? Prefs.get(App.ctx()).commentName() : name; }
 
     public static String email() { return email.isEmpty() ? Prefs.get(App.ctx()).commentEmail() : email; }
 
@@ -120,10 +144,12 @@ public final class Account {
                 bio = user.optString("bio", bio);
                 uid = user.optString("uid", uid);
                 Prefs.get(ctx).saveAccount(token, name, email, role, avatar, bio, uid);
+                fire();
                 MAIN.post(cb::ok);
             } catch (Exception e) {
                 Prefs.get(ctx).clearAccount();
                 token = "";
+                fire();
                 MAIN.post(() -> cb.fail(Comments.msgOf(e)));
             }
         }, "account-me").start();
@@ -173,6 +199,7 @@ public final class Account {
                     bio = user.optString("bio", bio);
                     Prefs.get(ctx).saveAccount(token, name, email, role, avatar, bio);
                 }
+                fire();
                 MAIN.post(cb::ok);
             } catch (Exception e) {
                 MAIN.post(() -> cb.fail(Comments.msgOf(e)));
@@ -189,6 +216,7 @@ public final class Account {
         avatar = "";
         bio = "";
         Prefs.get(ctx).clearAccount();
+        fire();
         BgPoll.cancel(ctx);
         if (t.isEmpty()) return;
         new Thread(() -> {
@@ -208,6 +236,7 @@ public final class Account {
         bio = user.optString("bio", "");
         uid = user.optString("uid", "");
         Prefs.get(ctx).saveAccount(token, name, email, role, avatar, bio, uid);
+        fire();
     }
 
     /** 把设备来源（IP/归属地/时区/UA）合并进请求体，后台账号里就能看到注册与登录位置。 */

@@ -22,7 +22,9 @@ import java.util.List;
 
 import io.github.zxcv10336.blogadmin.Account;
 import io.github.zxcv10336.blogadmin.Comments;
+import io.github.zxcv10336.blogadmin.App;
 import io.github.zxcv10336.blogadmin.MainActivity;
+import io.github.zxcv10336.blogadmin.Prefs;
 import io.github.zxcv10336.blogadmin.R;
 import io.github.zxcv10336.blogadmin.Skin;
 import io.github.zxcv10336.blogadmin.U;
@@ -36,6 +38,7 @@ public class MomentsFragment extends Fragment implements MainActivity.Refreshabl
     private TextView empty;
     private Adapter adapter;
     private boolean loading = false;
+    private long loadedAt = 0;
 
     @Nullable
     @Override
@@ -47,21 +50,48 @@ public class MomentsFragment extends Fragment implements MainActivity.Refreshabl
         empty = root.findViewById(R.id.m_empty);
 
         adapter = new Adapter();
+        list.setHasFixedSize(true);
+        list.setItemAnimator(null);
         list.setLayoutManager(new LinearLayoutManager(getContext()));
         list.setAdapter(adapter);
         swipe.setColorSchemeColors(Skin.brand(requireContext()));
-        swipe.setOnRefreshListener(this::load);
-        load();
+        swipe.setOnRefreshListener(() -> load(true));
+        load(false);
         return root;
     }
 
     @Override
     public void refresh() {
-        load();
+        load(true);
+    }
+
+    @Override
+    public void onResume() {
+        super.onResume();
+        // 有内容就先显示旧内容，静静地在后面拉一次；没内容才空等网络
+        if (adapter != null && adapter.getItemCount() > 0) {
+            adapter.refreshSelf();
+            if (System.currentTimeMillis() - loadedAt < 6_000L) return;
+            load(true);
+            return;
+        }
+        load(true);
+    }
+
+    /** 账号资料变了：自己的头像昵称就地换掉，不必重新请求。 */
+    public void onAccountChanged() {
+        if (adapter == null) return;
+        adapter.refreshSelf();
+        if (loadedAt > 0 && System.currentTimeMillis() - loadedAt > 3_000L) load(true);
     }
 
     public void load() {
+        load(true);
+    }
+
+    public void load(boolean force) {
         if (loading) return;
+        if (!force && adapter != null && adapter.getItemCount() > 0) return;
         loading = true;
         if (adapter.getItemCount() == 0) empty.setVisibility(View.GONE);
         Comments.momentList(0, new Comments.MomentListCb() {
@@ -69,6 +99,7 @@ public class MomentsFragment extends Fragment implements MainActivity.Refreshabl
                 loading = false;
                 if (!isAdded()) return;
                 swipe.setRefreshing(false);
+                loadedAt = System.currentTimeMillis();
                 adapter.set(page.items);
                 boolean none = page.items.isEmpty();
                 empty.setText(Comments.configured()
@@ -91,8 +122,12 @@ public class MomentsFragment extends Fragment implements MainActivity.Refreshabl
         });
     }
 
-    private boolean mine(Comments.Moment m) {
-        return Account.loggedIn() && (m.uid.equals(Account.uid()) || Account.isAdmin());
+    /**
+     * 动态流里能看到「删除」的只有博主本人（并且不是读者视角）。
+     * 普通读者发出去的说说，只能回自己的个人主页去删。
+     */
+    private boolean canManageFeed() {
+        return Account.loggedIn() && Account.isAdmin() && !Prefs.get(App.ctx()).readerMode();
     }
 
     private static String when(long ts) {
@@ -112,6 +147,20 @@ public class MomentsFragment extends Fragment implements MainActivity.Refreshabl
         void set(List<Comments.Moment> data) {
             items.clear();
             items.addAll(data);
+            notifyDataSetChanged();
+        }
+
+        /** 自己发的说说按当前账号资料就地改名换头像，后端回写之外再兜一层。 */
+        void refreshSelf() {
+            if (!Account.loggedIn()) return;
+            String me = Account.uid();
+            if (me.isEmpty()) return;
+            for (Comments.Moment m : items) {
+                if (me.equals(m.uid)) {
+                    m.name = Account.name();
+                    m.avatar = Account.avatar();
+                }
+            }
             notifyDataSetChanged();
         }
 
@@ -173,7 +222,7 @@ public class MomentsFragment extends Fragment implements MainActivity.Refreshabl
                 }
             }
 
-            if (mine(m) || (Account.loggedIn() && m.uid.equals(Account.uid()))) {
+            if (canManageFeed()) {
                 h.del.setVisibility(View.VISIBLE);
                 h.del.setOnClickListener(v -> new androidx.appcompat.app.AlertDialog.Builder(requireContext())
                         .setTitle("删掉这条说说？")
