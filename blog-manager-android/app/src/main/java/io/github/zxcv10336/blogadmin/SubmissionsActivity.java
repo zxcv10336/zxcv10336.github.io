@@ -99,7 +99,7 @@ public class SubmissionsActivity extends SubmitActivity {
         head.setGravity(Gravity.CENTER_VERTICAL);
 
         TextView t = new TextView(this);
-        t.setText(titleOf(s));
+        t.setText((isMomentOf(s) ? "说 · " : "") + titleOf(s));
         t.setTextSize(13.5f);
         t.setTextColor(getColor(R.color.ink));
         t.setTypeface(t.getTypeface(), Typeface.BOLD);
@@ -115,9 +115,7 @@ public class SubmissionsActivity extends SubmitActivity {
         box.addView(head);
 
         TextView meta = new TextView(this);
-        meta.setText("投稿人 " + (s.name.isEmpty() ? "匿名读者" : s.name) + "  ·  "
-                + U.DATE.format(new java.util.Date(s.createdAt)) + "  ·  "
-                + (s.isMoment() ? "说说" : count(s.content) + " 字"));
+        meta.setText(metaOf(s));
         meta.setTextSize(10f);
         meta.setTextColor(getColor(R.color.ink_soft));
         meta.setPadding(0, dp(4), 0, 0);
@@ -135,6 +133,25 @@ public class SubmissionsActivity extends SubmitActivity {
         }
 
         box.setOnClickListener(v -> showDetail(s, "pending".equals(s.status)));
+        // 长按直接删掉：测试稿、空稿不用占着审稿台
+        box.setOnLongClickListener(v -> {
+            new com.google.android.material.dialog.MaterialAlertDialogBuilder(this)
+                    .setTitle("删掉这条投稿？")
+                    .setMessage(titleOf(s) + "\n删除后不可恢复。")
+                    .setNegativeButton("留着", null)
+                    .setPositiveButton("删除", (d, w) -> Comments.submitDelete(s.id, new Comments.DoneCb() {
+                        @Override public void ok() {
+                            Toast.makeText(SubmissionsActivity.this, "已删除", Toast.LENGTH_SHORT).show();
+                            load();
+                        }
+
+                        @Override public void fail(String message) {
+                            Toast.makeText(SubmissionsActivity.this, "删除失败：" + message, Toast.LENGTH_SHORT).show();
+                        }
+                    }))
+                    .show();
+            return true;
+        });
         return box;
     }
 }

@@ -141,7 +141,7 @@ public class SubmitActivity extends BaseActivity {
         head.setGravity(Gravity.CENTER_VERTICAL);
 
         TextView t = new TextView(this);
-        t.setText(s.title);
+        t.setText(titleOf(s));
         t.setTextSize(13.5f);
         t.setTextColor(Skin.ink(this));
         t.setTypeface(t.getTypeface(), android.graphics.Typeface.BOLD);
@@ -158,7 +158,7 @@ public class SubmitActivity extends BaseActivity {
         box.addView(head);
 
         TextView meta = new TextView(this);
-        meta.setText(U.DATE.format(new java.util.Date(s.createdAt)) + "  ·  " + count(s.content) + " 字");
+        meta.setText(metaOf(s));
         meta.setTextSize(10f);
         meta.setTextColor(Skin.inkSoft(this));
         meta.setPadding(0, dp(4), 0, 0);
@@ -193,43 +193,123 @@ public class SubmitActivity extends BaseActivity {
         return s == null ? 0 : s.replaceAll("\\s", "").length();
     }
 
+    protected boolean isMomentOf(Comments.Submit s) {
+        if (s == null) return false;
+        if (s.isMoment()) return true;
+        // 老记录没有 kind，但标题空、正文空、text 有东西的，就是说说
+        return (s.title == null || s.title.trim().isEmpty())
+                && (s.content == null || s.content.trim().isEmpty())
+                && s.text != null && !s.text.trim().isEmpty();
+    }
+
     protected String titleOf(Comments.Submit s) {
-        if (s != null && s.isMoment()) {
+        if (s == null) return "";
+        if (isMomentOf(s)) {
             String t = s.text == null ? "" : s.text.replaceAll("\\s+", " ").trim();
-            return t.isEmpty() ? "说说" : "说说 · " + U.ellipsis(t, 18);
+            return t.isEmpty() ? "说说" : U.ellipsis(t, 22);
         }
-        return s == null ? "" : s.title;
+        String t = s.title == null ? "" : s.title.trim();
+        if (!t.isEmpty()) return t;
+        String body = s.content == null ? "" : s.content.replaceAll("\\s+", " ").trim();
+        return body.isEmpty() ? "（无标题）" : U.ellipsis(body, 22);
     }
 
     protected String bodyOf(Comments.Submit s) {
         if (s == null) return "";
-        if (!s.isMoment()) return s.content;
-        StringBuilder sb = new StringBuilder(s.text == null ? "" : s.text);
-        if (!s.images.isEmpty()) sb.append("\n\n[配图 ").append(s.images.size()).append(" 张]");
+        if (isMomentOf(s)) return s.text == null ? "" : s.text;
+        String body = s.content == null ? "" : s.content.trim();
+        if (!body.isEmpty()) return body;
+        return "（这条投稿没有正文，可能是发送时没填内容，可以直接退回或删除。）";
+    }
+
+    protected String metaOf(Comments.Submit s) {
+        if (s == null) return "";
+        StringBuilder sb = new StringBuilder();
+        sb.append("投稿人 ").append(s.name == null || s.name.isEmpty() ? "匿名读者" : s.name);
+        sb.append("  ·  ").append(U.DATE.format(new java.util.Date(s.createdAt)));
+        if (isMomentOf(s)) {
+            sb.append("  ·  说说");
+            if (!s.images.isEmpty()) sb.append("  ·  配图 ").append(s.images.size()).append(" 张");
+        } else {
+            sb.append("  ·  文章  ·  ").append(count(s.content)).append(" 字");
+        }
+        sb.append("  ·  ").append(stateText(s));
         return sb.toString();
     }
 
+    /** 审稿详情：自成一块玻璃面板，正文一定可见，说说连图一起看。 */
     protected void showDetail(Comments.Submit s, boolean review) {
-        TextView bodyView = new TextView(this);
-        bodyView.setText(bodyOf(s));
-        bodyView.setTextSize(13f);
-        bodyView.setTextColor(Skin.ink(this));
-        bodyView.setLineSpacing(dp(4), 1f);
-        bodyView.setTextIsSelectable(true);
-        int pad = dp(18);
-        bodyView.setPadding(pad, dp(6), pad, pad);
-        android.widget.ScrollView scroll = new android.widget.ScrollView(this);
-        scroll.addView(bodyView);
+        final androidx.appcompat.app.AlertDialog dialog =
+                new androidx.appcompat.app.AlertDialog.Builder(this).create();
+        View root = View.inflate(this, R.layout.dialog_review, null);
+        TextView kind = root.findViewById(R.id.rv_kind);
+        TextView title = root.findViewById(R.id.rv_title);
+        TextView meta = root.findViewById(R.id.rv_meta);
+        TextView body = root.findViewById(R.id.rv_body);
+        TextView reason = root.findViewById(R.id.rv_reason);
+        LinearLayout images = root.findViewById(R.id.rv_images);
+        TextView okBtn = root.findViewById(R.id.rv_ok);
+        TextView rejectBtn = root.findViewById(R.id.rv_reject);
 
-        MaterialAlertDialogBuilder b = new MaterialAlertDialogBuilder(this)
-                .setTitle(titleOf(s))
-                .setView(scroll)
-                .setNegativeButton("关闭", null);
-        if (review) {
-            b.setNeutralButton("退回", (d, w) -> askReject(s));
-            b.setPositiveButton(s.isMoment() ? "通过上线" : "发布上线", (d, w) -> confirmPublish(s));
+        boolean moment = isMomentOf(s);
+        kind.setText(moment ? "说说" : "文章");
+        title.setText(titleOf(s));
+        meta.setText(metaOf(s));
+        body.setText(bodyOf(s));
+        body.setTextColor(Skin.ink(this));
+
+        if (!s.images.isEmpty()) {
+            float d = getResources().getDisplayMetrics().density;
+            for (String url : s.images) {
+                android.widget.ImageView iv = new android.widget.ImageView(this);
+                LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                        LinearLayout.LayoutParams.MATCH_PARENT, (int) (200 * d));
+                lp.topMargin = (int) (10 * d);
+                iv.setLayoutParams(lp);
+                iv.setScaleType(android.widget.ImageView.ScaleType.CENTER_CROP);
+                iv.setBackgroundResource(R.drawable.bg_dm_img);
+                io.github.zxcv10336.blogadmin.ui.Pics.load(iv, url, 10);
+                iv.setOnClickListener(v -> {
+                    try {
+                        startActivity(new android.content.Intent(android.content.Intent.ACTION_VIEW,
+                                android.net.Uri.parse(url)));
+                    } catch (Exception ignored) {
+                    }
+                });
+                images.addView(iv);
+            }
         }
-        b.show();
+
+        if ("rejected".equals(s.status) && s.reason != null && !s.reason.isEmpty()) {
+            reason.setVisibility(View.VISIBLE);
+            reason.setText("退回理由：" + s.reason);
+        }
+
+        if (review) {
+            okBtn.setText(moment ? "通过上线" : "发布上线");
+            okBtn.setOnClickListener(v -> {
+                dialog.dismiss();
+                confirmPublish(s);
+            });
+            rejectBtn.setOnClickListener(v -> {
+                dialog.dismiss();
+                askReject(s);
+            });
+        } else {
+            okBtn.setVisibility(View.GONE);
+            rejectBtn.setText("关闭");
+            rejectBtn.setOnClickListener(v -> dialog.dismiss());
+        }
+        root.findViewById(R.id.rv_close_x).setOnClickListener(v -> dialog.dismiss());
+
+        dialog.setView(root);
+        dialog.show();
+        if (dialog.getWindow() != null) {
+            dialog.getWindow().setBackgroundDrawableResource(android.R.color.transparent);
+            dialog.getWindow().setLayout(
+                    (int) (getResources().getDisplayMetrics().widthPixels * 0.92f),
+                    (int) (getResources().getDisplayMetrics().heightPixels * 0.8f));
+        }
     }
 
     protected void askReject(Comments.Submit s) {
