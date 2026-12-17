@@ -31,8 +31,8 @@ android {
         applicationId "io.github.zxcv10336.blogadmin"
         minSdk 24
         targetSdk 34
-        versionCode 109
-        versionName "1.43.28"
+        versionCode 115
+        versionName "1.43.34"
         buildConfigField "String", "DEFAULT_BRANCH", '"main"'
         buildConfigField "String", "DEFAULT_API", '"https://api.github.com"'
         buildConfigField "String", "UPDATE_OWNER", '"zxcv10336"'
@@ -46,6 +46,8 @@ android {
         buildConfigField "String", "CHANNEL", '"unified"'
         buildConfigField "String", "COMMENTS_TOKEN", '""'
         buildConfigField "String", "COMMENTS_API", quote(defaultComments)
+        // 备用后端：腾讯云那套（体验版额度重置后能继续用）
+        buildConfigField "String", "COMMENTS_API2", quote(localProps.getProperty("blogadmin.comments.api2", ""))
     }
 
     signingConfigs {

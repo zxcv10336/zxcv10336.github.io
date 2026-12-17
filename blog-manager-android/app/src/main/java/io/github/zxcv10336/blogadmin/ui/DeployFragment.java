@@ -581,14 +581,13 @@ public class DeployFragment extends Fragment implements MainActivity.Refreshable
         swipe.setRefreshing(true);
         new Thread(() -> {
             try {
-                Api api = new Api(Prefs.get(requireContext()));
-                String wf = Prefs.get(requireContext()).lastWorkflow();
-                if (wf.isEmpty()) {
-                    wf = api.firstWorkflow();
-                    if (!wf.isEmpty()) Prefs.get(requireContext()).setWorkflow(wf);
-                }
-                if (wf.isEmpty()) throw new Exception("仓库里没找到 Actions 工作流");
-                api.dispatch(wf);
+                Prefs pp = Prefs.get(requireContext());
+                Api api = new Api(pp);
+                // 每次都重新核对一遍工作流 id：仓库里删过、改过名，旧 id 会直接 404
+                String wf = api.pickWorkflow(pp.lastWorkflow());
+                if (wf.isEmpty()) throw new Exception("仓库里没有可手动触发的工作流");
+                pp.setWorkflow(wf);
+                api.dispatch(wf, pp.branch());
                 U.ui(() -> {
                     U.toast(getContext(), "已触发，稍等 1 分钟");
                     refresh();
