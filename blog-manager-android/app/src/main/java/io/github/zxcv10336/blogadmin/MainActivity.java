@@ -308,6 +308,7 @@ public class MainActivity extends BaseActivity {
         Account.init(this);
         refreshRoleUi();
         refreshDmBadge();
+        maybeShowGuide();
         BgPoll.schedule(this);
         if (!Prefs.get(this).configured() && !prompted && Account.canManageSite()) {
             prompted = true;
@@ -316,6 +317,15 @@ public class MainActivity extends BaseActivity {
                     io.github.zxcv10336.blogadmin.ui.SectionActivity.SITE);
             startActivity(i);
         }
+    }
+
+    /** 每个身份第一次进来（或刚被改了身份）先看一遍该看的须知。 */
+    private void maybeShowGuide() {
+        if (!Account.loggedIn()) return;
+        final String role = GuideActivity.roleOf(Account.role());
+        if (Prefs.get(this).guideSeen(role)) return;
+        Prefs.get(this).setGuideSeen(role, true);
+        GuideActivity.open(this, role, true);
     }
 
     /** 切了博主/读者视角：顶栏小灯和动态流的删除按钮都要跟着变。 */

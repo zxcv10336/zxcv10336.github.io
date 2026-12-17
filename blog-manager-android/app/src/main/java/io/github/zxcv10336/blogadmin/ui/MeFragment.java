@@ -20,6 +20,7 @@ import io.github.zxcv10336.blogadmin.BuildConfig;
 import io.github.zxcv10336.blogadmin.CommentsAdminActivity;
 import io.github.zxcv10336.blogadmin.DownloadsActivity;
 import io.github.zxcv10336.blogadmin.FriendsActivity;
+import io.github.zxcv10336.blogadmin.GuideActivity;
 import io.github.zxcv10336.blogadmin.LoginActivity;
 import io.github.zxcv10336.blogadmin.MainActivity;
 import io.github.zxcv10336.blogadmin.MyCommentsActivity;
@@ -174,6 +175,7 @@ public class MeFragment extends Fragment {
             addRow("隐私设置", "主页的点赞、收藏、评论、转发给谁看", v ->
                     startActivity(new Intent(requireContext(), PrivacyActivity.class)), false);
             addRow("下载管理", "", v -> openDownloads(), false);
+            addGuideRows();
             return;
         }
 
@@ -191,6 +193,7 @@ public class MeFragment extends Fragment {
             addRow("软件设置", "", v ->
                     openSection(SectionActivity.APP), true);
             addRow("下载管理", "", v -> openDownloads(), false);
+            addGuideRows();
             return;
         }
 
@@ -210,6 +213,7 @@ public class MeFragment extends Fragment {
             addRow("软件设置", "", v ->
                     openSection(SectionActivity.APP), true);
             addRow("下载管理", "", v -> openDownloads(), false);
+            addGuideRows();
             return;
         }
 
@@ -224,6 +228,28 @@ public class MeFragment extends Fragment {
         addRow("软件设置", "", v ->
                 openSection(SectionActivity.APP), true);
         addRow("下载管理", "", v -> openDownloads(), false);
+        addGuideRows();
+    }
+
+    /** 「我的」里的须知入口：按身份给对应的那份，博主三份都能翻。 */
+    private void addGuideRows() {
+        addSection("须知");
+        if (Account.isAdmin()) {
+            addRow("告博主书", "用法、审核安全边界、出事了怎么办", v ->
+                    GuideActivity.open(requireContext(), "admin", false), true);
+            addRow("告编辑书", "编辑能做什么、不能做什么，可转给编辑", v ->
+                    GuideActivity.open(requireContext(), "editor", false), true);
+            addRow("告读者书", "欢迎与软件用法，可转给新读者", v ->
+                    GuideActivity.open(requireContext(), "reader", false), false);
+        } else if (Account.isEditor()) {
+            addRow("告编辑书", "你的权限、审稿责任与安全红线", v ->
+                    GuideActivity.open(requireContext(), "editor", false), true);
+            addRow("告读者书", "欢迎与软件用法", v ->
+                    GuideActivity.open(requireContext(), "reader", false), false);
+        } else {
+            addRow("告读者书", "欢迎、用法与社区约定", v ->
+                    GuideActivity.open(requireContext(), "reader", false), false);
+        }
     }
 
     private void openMyPage() {

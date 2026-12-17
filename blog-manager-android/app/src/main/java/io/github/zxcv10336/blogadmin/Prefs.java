@@ -158,6 +158,13 @@ public final class Prefs {
 
     public void setLoginSeen(boolean v) { sp.edit().putBoolean("login_seen", v).apply(); }
 
+    /** 某个身份的须知是否已经放过一次；升了级（读者→编辑）会重新放。 */
+    public boolean guideSeen(String role) { return sp.getBoolean("guide_seen_" + role, false); }
+
+    public void setGuideSeen(String role, boolean v) {
+        sp.edit().putBoolean("guide_seen_" + role, v).apply();
+    }
+
     public boolean readerMode() { return sp.getBoolean("reader_mode", false); }
     public void setReaderMode(boolean v) { sp.edit().putBoolean("reader_mode", v).apply(); }
 

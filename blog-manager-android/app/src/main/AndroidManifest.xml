@@ -35,6 +35,11 @@
             android:exported="false" />
 
         <activity
+            android:name=".GuideActivity"
+            android:exported="false"
+            android:label="须知" />
+
+        <activity
             android:name=".FontActivity"
             android:exported="false" />
 
