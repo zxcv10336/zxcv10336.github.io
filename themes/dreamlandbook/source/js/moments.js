@@ -543,10 +543,12 @@
       // 关注按钮：自己的主页不显示，登录了才能点
       var follow = el('up-follow')
       if (follow) {
-        if (state.token && !u.self && u.uid) {
+        if (!u.self && u.uid) {
           follow.hidden = false
           paintFollow()
           follow.addEventListener('click', function () {
+            if (!state.token) { window.alert('登录后才能关注'); return }
+            if (u.following && !window.confirm('不再关注 TA？')) return
             var on = !u.following
             post({ action: 'follow', token: state.token, uid: u.uid, on: on }).then(function (r) {
               if (!r || !r.ok) { window.alert('操作失败'); return }
@@ -560,7 +562,7 @@
         }
       }
       function paintFollow() {
-        follow.textContent = u.following ? (u.mutual ? '已互关' : '已关注') : '关注'
+        follow.textContent = u.following ? (u.mutual ? '已互关' : '已关注') : (u.followedBy ? '回关' : '关注')
         follow.classList.toggle('is-on', !!u.following)
       }
 
