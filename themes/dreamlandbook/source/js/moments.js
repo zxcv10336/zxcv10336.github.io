@@ -543,7 +543,7 @@
       // 关注按钮：自己的主页不显示，登录了才能点
       var follow = el('up-follow')
       if (follow) {
-        if (!u.self && u.uid) {
+        if (!u.isMe && u.uid) {
           follow.hidden = false
           paintFollow()
           follow.addEventListener('click', function () {
