@@ -126,10 +126,21 @@
 
   function react(act, mid, on, btn) {
     if (needLogin()) return
+    var label = act === 'momlike' ? '赞' : '收藏'
+    // 先动界面再发请求：点下去当场变红、数字跟着走，失败了再退回来
+    var oldText = btn.textContent
+    var oldOn = btn.classList.contains('is-on')
+    var n = parseInt((oldText.match(/\d+/) || [0])[0], 10) || 0
+    btn.textContent = label + Math.max(0, n + (on ? 1 : -1))
+    btn.classList.toggle('is-on', on)
     post({ action: act, token: state.token, id: mid, on: on }).then(function (res) {
-      if (!res || !res.ok) { window.alert('操作失败：' + ((res && res.error) || 'unknown')); return }
+      if (!res || !res.ok) {
+        btn.textContent = oldText
+        btn.classList.toggle('is-on', oldOn)
+        window.alert('操作失败：' + ((res && res.error) || 'unknown'))
+        return
+      }
       var d = res.data || {}
-      var label = act === 'momlike' ? '赞' : '收藏'
       btn.textContent = label + num(d.count)
       btn.classList.toggle('is-on', !!d.on)
     })
@@ -550,8 +561,19 @@
             if (!state.token) { window.alert('登录后才能关注'); return }
             if (u.following && !window.confirm('不再关注 TA？')) return
             var on = !u.following
+            var wasOn = u.following
+            var wasMutual = u.mutual
+            u.following = on
+            u.mutual = !!(on && u.followedBy)
+            paintFollow()
             post({ action: 'follow', token: state.token, uid: u.uid, on: on }).then(function (r) {
-              if (!r || !r.ok) { window.alert('操作失败'); return }
+              if (!r || !r.ok) {
+                u.following = wasOn
+                u.mutual = wasMutual
+                paintFollow()
+                window.alert('操作失败')
+                return
+              }
               u.following = on
               u.mutual = !!(on && r.data && r.data.mutual)
               paintFollow()
