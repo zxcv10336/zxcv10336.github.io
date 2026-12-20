@@ -46,7 +46,7 @@ jobs:
           TCB_SECRET_KEY: ${{ secrets.TCB_SECRET_KEY }}
           TCB_ENV: blog-comments-d2gksh59ma1ca2251
           TCB_REGION: ap-shanghai
-        run: node scripts/cloudbase-credits.mjs
+        run: node tools/cloudbase-credits.mjs
 
       - name: Commit if changed
         if: steps.gate.outputs.go == 'yes'
