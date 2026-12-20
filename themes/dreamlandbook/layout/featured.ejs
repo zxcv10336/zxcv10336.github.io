@@ -1,0 +1,89 @@
+<%
+  // 精选 = 博主和编辑在客户端里挑的（文章与说说混排）+ 按新鲜度补足到 8 项
+  var LIMIT = 8;
+  var recData = site.data && site.data.recommend;
+  var pool = site.posts.toArray();
+  var picks = [];
+  var used = {};
+  ((recData && recData.items) || []).forEach(function (it) {
+    if (picks.length >= LIMIT) return;
+    if (it.type === 'moment') {
+      if (!it.id || used['m:' + it.id]) return;
+      used['m:' + it.id] = 1;
+      picks.push({ kind: 'moment', id: it.id, text: it.text || '', by: it.by || '', at: it.at || '' });
+      return;
+    }
+    var want = String(it.path || '').replace(/^source\//, '');
+    for (var i = 0; i < pool.length; i++) {
+      if (pool[i].source === want) {
+        if (used[want]) return;
+        used[want] = 1;
+        picks.push({ kind: 'post', post: pool[i], by: it.by || '' });
+        return;
+      }
+    }
+  });
+  var byDate = pool.slice().sort(function (a, b) { return b.date - a.date; });
+  for (var j = 0; j < byDate.length && picks.length < LIMIT; j++) {
+    if (used[byDate[j].source]) continue;
+    used[byDate[j].source] = 1;
+    picks.push({ kind: 'post', post: byDate[j], by: '' });
+  }
+%>
+<section class="sqc-page sqc-pick">
+    <header class="sqc-head">
+        <p class="sqc-eyebrow">Featured</p>
+        <h1 class="sqc-h1">精选</h1>
+        <p class="sqc-sub">博主和编辑在客户端里长按文章或说说，就能把它放进这一页。手挑的排在前面，不够的按最近更新时间补齐，最多 8 项。</p>
+        <div class="sqc-meta">
+            <span class="sqc-chip">共 <b><%= picks.length %></b> 项</span>
+            <span class="sqc-chip sqc-chip-quiet">手挑在前 · 新鲜度补足</span>
+        </div>
+    </header>
+
+    <nav class="sqc-switch" aria-label="内容分块">
+        <a href="/" class="sqc-switch-item"><i class="ri-article-line"></i>文章</a>
+        <a href="/featured/" class="sqc-switch-item is-on" aria-current="page"><i class="ri-fire-line"></i>精选</a>
+        <a href="/moments/" class="sqc-switch-item"><i class="ri-chat-smile-2-line"></i>动态</a>
+    </nav>
+
+    <div class="sqc-pick-list">
+        <% picks.forEach(function (pick) { %>
+        <% if (pick.kind === 'moment') { %>
+        <article class="post-card sqc-pick-mom">
+            <a class="post-card-link" href="/moments/#<%- pick.id %>">
+                <p class="sqc-pick-mom-text"><%- pick.text || '（这条说说没有文字）' %></p>
+                <div class="post-card-meta">
+                    <span class="post-card-tag">说说</span>
+                    <% if (pick.by) { %><span><i class="ri-user-star-line"></i><%= pick.by %>推荐</span><% } %>
+                    <% if (pick.at) { %><span><%= pick.at.slice(0, 10) %></span><% } %>
+                </div>
+            </a>
+        </article>
+        <% } else { var post = pick.post; %>
+        <article class="post-card">
+            <a class="post-card-link" href="<%- url_for(post.path) %>">
+                <div class="post-card-head">
+                    <time class="post-card-date" datetime="<%- date(post.date, 'YYYY-MM-DD') %>">
+                        <b><%- date(post.date, 'DD') %></b>
+                        <span><%- date(post.date, 'YYYY.MM') %></span>
+                    </time>
+                    <div class="post-card-body">
+                        <h2 class="post-card-title"><%- post.title %></h2>
+                        <p class="post-card-excerpt"><%- truncate(strip_html(post.excerpt || post.content), { length: 110 }) %></p>
+                        <div class="post-card-meta">
+                            <% if (pick.by) { %><span><i class="ri-user-star-line"></i><%= pick.by %>推荐</span><% } %>
+                            <span><i class="ri-time-line"></i><%= min2read(post.content) %> 分钟</span>
+                            <span class="post-card-views" data-pv-post="<%- url_for(post.path) %>">阅读 <em>—</em></span>
+                            <% post.tags.data.slice(0, 2).forEach(function (tag) { %>
+                                <span class="post-card-tag"><%= tag.name %></span>
+                            <% }) %>
+                        </div>
+                    </div>
+                </div>
+            </a>
+        </article>
+        <% } %>
+        <% }) %>
+    </div>
+</section>

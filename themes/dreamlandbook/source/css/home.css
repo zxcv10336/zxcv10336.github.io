@@ -572,3 +572,14 @@ main { padding-bottom: 3.5rem; }
 }
 .home-rec-moment .post-card-meta { margin-top: 10px; gap: 10px; }
 .home-rec-moment .post-card-tag { font-size: 10px; }
+
+/* 精选页：和首页共用文章卡，说说卡只在这里出现 */
+.sqc-pick-list { display: flex; flex-direction: column; gap: 14px; margin-top: 18px; }
+.sqc-pick-mom .post-card-link { padding: 16px 18px 14px; }
+.sqc-pick-mom-text {
+  margin: 0;
+  font-size: 14.5px; line-height: 1.72;
+  color: var(--main-font-color, #2c2622);
+  display: -webkit-box; -webkit-line-clamp: 5; -webkit-box-orient: vertical; overflow: hidden;
+}
+.sqc-pick-mom .post-card-meta { margin-top: 10px; gap: 10px; }

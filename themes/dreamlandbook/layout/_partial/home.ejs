@@ -60,73 +60,12 @@
 
     <nav class="sqc-switch sqc-switch-home" aria-label="内容分块">
         <a href="/" class="sqc-switch-item is-on" aria-current="page"><i class="ri-article-line"></i>文章</a>
+        <a href="/featured/" class="sqc-switch-item"><i class="ri-fire-line"></i>精选</a>
         <a href="/moments/" class="sqc-switch-item"><i class="ri-chat-smile-2-line"></i>动态</a>
     </nav>
     <div class="home-grid">
         <main class="home-list">
-            <%
-              // 「推荐」：博主/编辑在客户端长按文章就能写进 source/_data/recommend.json，
-              // 这里读同一份清单，网页与 App 看到的是同一批文章
-              // 清单里文章和说说可以混着排，顺序就是博主在客户端里排的顺序
-              var recData = site.data && site.data.recommend;
-              var recPosts = [];
-              if (page.current === 1 && recData && recData.items) {
-                var recPool = site.posts.toArray();
-                (recData.items || []).forEach(function (it) {
-                  if (it.type === 'moment') {
-                    if (it.id) recPosts.push({ kind: 'moment', id: it.id, text: it.text || '', by: it.by || '', at: it.at || '' });
-                    return;
-                  }
-                  var want = String(it.path || '').replace(/^source\//, '');
-                  for (var ri = 0; ri < recPool.length; ri++) {
-                    if (recPool[ri].source === want) { recPosts.push({ kind: 'post', post: recPool[ri] }); break; }
-                  }
-                });
-                recPosts = recPosts.slice(0, 8);
-              }
-            %>
-            <% if (recPosts.length) { %>
-            <section class="home-rec" aria-label="推荐阅读">
-                <p class="home-rec-head"><i class="ri-star-smile-line"></i>推荐<em>博主挑的几篇</em></p>
-                <% recPosts.forEach(function (rec) { %>
-                <% if (rec.kind === 'moment') { %>
-                <article class="post-card home-rec-card home-rec-moment">
-                    <a class="post-card-link" href="<%- url_for('/moments/') %>#<%- rec.id %>">
-                        <p class="home-rec-moment-text"><%- rec.text || '（这条说说没有文字）' %></p>
-                        <div class="post-card-meta">
-                            <span class="post-card-tag">说说</span>
-                            <% if (rec.by) { %><span><i class="ri-user-star-line"></i><%= rec.by %>推荐</span><% } %>
-                            <% if (rec.at) { %><span><%= rec.at.slice(0, 10) %></span><% } %>
-                        </div>
-                    </a>
-                </article>
-                <% } else { var post = rec.post; %>
-                <article class="post-card home-rec-card">
-                    <a class="post-card-link" href="<%- url_for(post.path) %>">
-                        <div class="post-card-head">
-                            <time class="post-card-date" datetime="<%- date(post.date, 'YYYY-MM-DD') %>">
-                                <b><%- date(post.date, 'DD') %></b>
-                                <span><%- date(post.date, 'YYYY.MM') %></span>
-                            </time>
-                            <div class="post-card-body">
-                                <h2 class="post-card-title"><%- post.title %></h2>
-                                <p class="post-card-excerpt"><%- truncate(strip_html(post.excerpt || post.content), { length: 96 }) %></p>
-                                <div class="post-card-meta">
-                                    <span><i class="ri-time-line"></i><%= min2read(post.content) %> 分钟</span>
-                                    <span class="post-card-views" data-pv-post="<%- url_for(post.path) %>">阅读 <em>—</em></span>
-                                    <% post.tags.data.slice(0, 2).forEach(function (tag) { %>
-                                        <span class="post-card-tag"><%= tag.name %></span>
-                                    <% }) %>
-                                </div>
-                            </div>
-                        </div>
-                    </a>
-                </article>
-                <% } %>
-                <% }) %>
-            </section>
-            <% } %>
-            <% page.posts.each(function (post) { %>
+                        <% page.posts.each(function (post) { %>
             <article class="post-card">
                 <a class="post-card-link" href="<%- url_for(post.path) %>">
                     <div class="post-card-head">
