@@ -699,43 +699,83 @@
     body.style.fontSize = (1.125 * scale).toFixed(3) + 'rem'
   }
 
-  var speaking = false
-  function toggleSpeak(btn) {
-    if (!('speechSynthesis' in window)) { toast('当前浏览器不支持朗读', 'ri-error-warning-line'); return }
-    if (speaking) {
-      window.speechSynthesis.cancel()
-      speaking = false
-      btn.classList.remove('is-on')
-      btn.innerHTML = '<i class="ri-volume-up-line"></i>朗读'
+  /*
+   * 朗读：按段落排队合成，长文不会一次性塞给浏览器（一次性 feed 两万字在手机上会直接哑掉）。
+   * 中途点「停止」记住读到第几段，再点一次从那段接着读。
+   */
+  var speak = { queue: [], at: 0, on: false, btn: null, rate: 1 }
+
+  function speakChunks(text) {
+    var out = []
+    text.split(/\n+/).forEach(function (line) {
+      line = line.trim()
+      if (!line) return
+      while (line.length > 220) {
+        var cut = -1
+        for (var i = 220; i > 120; i--) {
+          if ('。！？；.!?'.indexOf(line.charAt(i - 1)) > -1) { cut = i; break }
+        }
+        if (cut < 0) cut = 220
+        out.push(line.slice(0, cut).trim())
+        line = line.slice(cut).trim()
+      }
+      if (line) out.push(line)
+    })
+    return out
+  }
+
+  function speakLabel() {
+    if (!speak.btn) return
+    if (!speak.on) {
+      speak.btn.classList.remove('is-on')
+      speak.btn.innerHTML = '<i class="ri-volume-up-line"></i>' +
+        (speak.at > 0 && speak.at < speak.queue.length ? '继续' : '朗读')
       return
     }
-    var body = document.querySelector('.post-content')
-    if (!body) return
-    var text = body.innerText.replace(/\s+/g, ' ').slice(0, 20000)
-    var u = new SpeechSynthesisUtterance(text)
-    u.lang = 'zh-CN'
-    u.onend = function () {
-      speaking = false
-      btn.classList.remove('is-on')
-      btn.innerHTML = '<i class="ri-volume-up-line"></i>朗读'
+    speak.btn.classList.add('is-on')
+    speak.btn.innerHTML = '<i class="ri-stop-circle-line"></i>停止 ' + (speak.at + 1) + '/' + speak.queue.length
+  }
+
+  function speakNext() {
+    if (!speak.on) return
+    if (speak.at >= speak.queue.length) {
+      speak.on = false
+      speak.at = 0
+      speakLabel()
+      return
     }
-    speaking = true
-    btn.classList.add('is-on')
-    btn.innerHTML = '<i class="ri-stop-circle-line"></i>停止'
+    speakLabel()
+    var u = new SpeechSynthesisUtterance(speak.queue[speak.at])
+    u.lang = 'zh-CN'
+    u.rate = speak.rate
+    u.onend = function () {
+      if (!speak.on) return
+      speak.at++
+      speakNext()
+    }
+    u.onerror = function () { speak.on = false; speakLabel() }
     window.speechSynthesis.speak(u)
   }
 
-  function rememberVisit(title) {
-    var list = store.get('recent', [])
-    var url = postKey()
-    list = list.filter(function (i) { return i.url !== url })
-    list.unshift({ url: url, title: title, time: Date.now() })
-    store.set('recent', list.slice(0, 6))
+  function toggleSpeak(btn) {
+    if (!('speechSynthesis' in window)) { toast('当前浏览器不支持朗读', 'ri-error-warning-line'); return }
+    speak.btn = btn
+    if (speak.on) {
+      speak.on = false
+      window.speechSynthesis.cancel()
+      speakLabel()
+      return
+    }
+    if (!speak.queue.length || speak.at >= speak.queue.length) {
+      var body = document.querySelector('.post-content')
+      if (!body) return
+      speak.queue = speakChunks(body.innerText || '')
+      speak.at = 0
+    }
+    if (!speak.queue.length) { toast('这篇没有可朗读的正文', 'ri-error-warning-line'); return }
+    speak.on = true
+    speakNext()
   }
-
-  /* 评论 giscus 由文章页内联脚本单独挂载（mapping=specific，term=文章标题），
-     这里不再注入第二份，否则会按 pathname 另建一套讨论，和 App 对不上。 */
-
   /* ---------------- 首页 ---------------- */
   function greeting() {
     var h = new Date().getHours()

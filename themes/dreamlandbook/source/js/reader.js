@@ -10,6 +10,22 @@
   }
 
   ready(function () {
+    /* ---------- 0. 页脚「随便走走」：从站内文章里随机抽一篇 ---------- */
+    var rnd = document.querySelector('[data-random]');
+    if (rnd) {
+      rnd.addEventListener('click', function (e) {
+        e.preventDefault();
+        fetch('/search.json')
+          .then(function (r) { return r.json(); })
+          .then(function (list) {
+            if (!list || !list.length) { location.href = '/'; return; }
+            var p = list[Math.floor(Math.random() * list.length)];
+            location.href = p.url;
+          })
+          .catch(function () { location.href = '/'; });
+      });
+    }
+
     /* ---------- 1. 阅读进度条 ---------- */
     var bar = document.createElement('div');
     bar.className = 'sq-reader-bar';

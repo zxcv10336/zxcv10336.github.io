@@ -488,22 +488,7 @@
       '</a>'
   }
 
-  function momentRow(m, canDel) {
-    var imgs = (m.images || []).map(function (u) {
-      return '<a class="sqc-mom-fig" href="' + esc(u) + '" target="_blank" rel="noopener">' +
-        '<img src="' + esc(u) + '" alt="" loading="lazy"></a>'
-    }).join('')
-    return '<article class="sqc-mom-card sqc-mom-card-flat">' +
-      (m.text ? '<p class="sqc-mom-text">' + esc(m.text).replace(/\n/g, '<br>') + '</p>' : '') +
-      (imgs ? '<div class="sqc-mom-figs' + ((m.images || []).length === 1 ? ' is-one' : '') + '">' + imgs + '</div>' : '') +
-      '<footer class="sqc-mom-foot">' +
-        '<span class="sqc-mom-time">' + esc(when(m.createdAt)) + '</span>' +
-        (canDel ? '<button type="button" class="sqc-mom-del" data-del="' + esc(m.id) + '">删除</button>' : '') +
-      '</footer>' +
-      '</article>'
-  }
-
-  function bindUserPage() {
+function bindUserPage() {
     var list = el('up-list')
     if (!list) return
     var q = new URLSearchParams(location.search)
