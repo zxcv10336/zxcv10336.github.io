@@ -529,3 +529,34 @@ html.dark .friend-name { color: #d8d8dd; }
 
 /* 去掉页脚后，正文底部兜底留白 */
 main { padding-bottom: 3.5rem; }
+
+/* ---- 首页「推荐」：与客户端同一个 recommend.json ---- */
+.home-rec { margin: 2px 0 4px; }
+.home-rec-head {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin: 6px 4px 8px;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--roy-theme);
+}
+.home-rec-head em {
+    font-style: normal;
+    font-weight: 400;
+    font-size: 11px;
+    color: rgba(128, 128, 128, .95);
+    margin-left: 2px;
+}
+.home-rec-card { position: relative; }
+.home-rec-card::before {
+    content: "";
+    position: absolute;
+    left: 0;
+    top: 14px;
+    bottom: 14px;
+    width: 2px;
+    border-radius: 2px;
+    background: var(--roy-theme);
+    opacity: .85;
+}
