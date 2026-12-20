@@ -80,6 +80,32 @@
             </div>
         <% } %>
         <%- partial('_partial/post-copyright') %>
+        <%
+          // 同类推荐：同分类里按时间取三篇，排除自己
+          var relCat = page.categories && page.categories.length ? page.categories.first() : null;
+          var rel = [];
+          if (relCat) {
+            rel = relCat.posts.toArray()
+                     .filter(function (p) { return p.path !== page.path; })
+                     .sort(function (a, b) { return b.date.valueOf() - a.date.valueOf(); })
+                     .slice(0, 3);
+          }
+        %>
+        <% if (rel.length) { %>
+        <div class="sq-related">
+          <p class="sq-related-title">同类还有</p>
+          <ul>
+            <% rel.forEach(function (p) { %>
+            <li>
+              <a href="<%- url_for(p.path) %>">
+                <span class="sq-related-name"><%= p.title %></span>
+                <time><%= moment(p.date).format('MM-DD') %></time>
+              </a>
+            </li>
+            <% }); %>
+          </ul>
+        </div>
+        <% } %>
     <% } %>
     <!-- 底部操作栏 -->
     <div class="post-toolbar" id="post-share"
