@@ -1905,7 +1905,8 @@ html.dark body.has-friends-tint::before {
 .sqc-mom-linkcard:hover { border-color: rgba(158, 59, 46, .32); background: rgba(255, 255, 255, .92); }
 .sqc-mom-linkcard .lk-main { display: flex; flex-direction: column; gap: .16rem; min-width: 0; flex: 1 1 auto; }
 .sqc-mom-linkcard .lk-t { font-size: .84rem; font-weight: 700; line-height: 1.5; color: #3b332c; overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
-.sqc-mom-linkcard .lk-h { font-size: .7rem; color: #9a8f85; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sqc-mom-linkcard .lk-h { display: flex; align-items: center; gap: .32rem; font-size: .7rem; color: #9a8f85; overflow: hidden; }
+.sqc-mom-linkcard .lk-h .lk-fav { width: .92rem; height: .92rem; border-radius: 3px; flex: 0 0 auto; object-fit: contain; }
 .sqc-mom-linkcard .lk-d { font-size: .72rem; line-height: 1.6; color: #7a6f66; overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
 .sqc-mom-linkcard .lk-go { font-size: .7rem; color: #a33b2a; flex: 0 0 auto; align-self: center; padding: 0 .1rem; white-space: nowrap; }
 .sqc-mom-linkcard .lk-thumb { flex: 0 0 4.2rem; width: 4.2rem; height: 4.2rem; border-radius: 8px; overflow: hidden; background: rgba(120, 96, 72, .09); }

@@ -158,6 +158,57 @@
     } catch (e) { /* 隐私模式写不进就只能每次现抓 */ }
   }
 
+  function sameSite(url) {
+    try { return new URL(url, location.href).host === location.host } catch (e) { return false }
+  }
+
+  // 站内文章同源，浏览器自己就能读到 og 信息，不用后端
+  function localMeta(url) {
+    return fetch(url, { credentials: 'omit' }).then(function (r) {
+      if (!r.ok) throw new Error('bad')
+      return r.text()
+    }).then(function (html) {
+      var doc = new DOMParser().parseFromString(html, 'text/html')
+      function pick(sel) {
+        var n = doc.querySelector(sel)
+        return n ? (n.getAttribute('content') || '') : ''
+      }
+      var title = pick('meta[property="og:title"]') || pick('meta[name="twitter:title"]')
+      if (!title) {
+        var tt = doc.querySelector('title')
+        title = tt ? tt.textContent : ''
+      }
+      var desc = pick('meta[property="og:description"]') || pick('meta[name="description"]') || pick('meta[name="twitter:description"]')
+      var img = pick('meta[property="og:image"]') || pick('meta[name="twitter:image"]')
+      if (img) {
+        try { img = new URL(img, url).toString() } catch (e) { img = '' }
+      }
+      return {
+        title: String(title || '').trim().slice(0, 80),
+        desc: String(desc || '').trim().slice(0, 140),
+        image: img,
+        host: hostOf(url)
+      }
+    })
+  }
+
+  // 抓不到任何信息时，至少把对方的小图标放到域名旁边
+  function paintFavicon(a, url) {
+    if (!a || a.querySelector('.lk-fav')) return
+    var h = a.querySelector('.lk-h')
+    if (!h) return
+    var origin = ''
+    try { origin = new URL(url, location.href).origin } catch (e) { return }
+    var img = document.createElement('img')
+    img.className = 'lk-fav'
+    img.alt = ''
+    img.loading = 'lazy'
+    img.referrerPolicy = 'no-referrer'
+    img.onerror = function () { if (img.parentNode) img.parentNode.removeChild(img) }
+    img.src = origin + '/favicon.ico'
+    h.insertBefore(img, h.firstChild)
+  }
+
   function paintLink(a, meta) {
     if (!a || !meta) return
     var t = a.querySelector('.lk-t')
@@ -207,23 +258,37 @@
       if (c && c.title) { paintLink(a, c); return }
       var t = a.querySelector('.lk-t')
       var own = t ? t.textContent : ''
-      if (own && own !== hostOf(url)) {
+      var host = hostOf(url)
+      var keepOwn = !!own && own !== host
+      if (keepOwn) {
         // 说说里写了《标题》，标题就按作者写的来，只补简介和图
-        paintLink(a, { title: own, host: hostOf(url), desc: '', image: '' })
+        paintLink(a, { title: own, host: host, desc: '', image: '' })
       }
+
+      function settle(meta) {
+        if (!meta) { paintFavicon(a, url); return }
+        var merged = {
+          title: keepOwn ? own : (meta.title || host),
+          desc: meta.desc || '',
+          image: meta.image || '',
+          host: meta.host || host
+        }
+        linkCachePut(url, merged)
+        paintLink(a, merged)
+        if (!merged.image) paintFavicon(a, url)
+      }
+
+      if (sameSite(url)) {
+        // 站内文章：同源直接读页面，标题/简介/封面都能拿到
+        localMeta(url).then(settle).catch(function () { paintFavicon(a, url) })
+        return
+      }
+
       linkPreview(url).then(function (res) {
         var d = res && res.data
-        if (!d || !d.title) return
-        var keepOwn = own && own !== hostOf(url)
-        var meta = {
-          title: keepOwn ? own : d.title,
-          desc: d.desc || '',
-          image: d.image || '',
-          host: d.host || hostOf(url)
-        }
-        linkCachePut(url, meta)
-        paintLink(a, meta)
-      }).catch(function () { /* 后端不通就留域名 */ })
+        if (!d || !d.title) { paintFavicon(a, url); return }
+        settle(d)
+      }).catch(function () { paintFavicon(a, url) })
     })
   }
 
