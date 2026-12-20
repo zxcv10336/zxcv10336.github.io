@@ -10,7 +10,10 @@
     if (it.type === 'moment') {
       if (!it.id || used['m:' + it.id]) return;
       used['m:' + it.id] = 1;
-      picks.push({ kind: 'moment', id: it.id, text: it.text || '', by: it.by || '', at: it.at || '' });
+      picks.push({
+        kind: 'moment', id: it.id, text: it.text || '', by: it.by || '', at: it.at || '',
+        avatar: it.avatar || '', images: Array.isArray(it.images) ? it.images : []
+      });
       return;
     }
     var want = String(it.path || '').replace(/^source\//, '');
@@ -52,11 +55,24 @@
         <% if (pick.kind === 'moment') { %>
         <article class="post-card sqc-pick-mom">
             <a class="post-card-link" href="/moments/#<%- pick.id %>">
+                <div class="sqc-pick-who">
+                    <% if (pick.avatar) { %>
+                    <img class="sqc-pick-av" src="<%- pick.avatar %>" alt="">
+                    <% } else { %>
+                    <span class="sqc-pick-av sqc-pick-av-txt"><%- (pick.by || '匿').slice(0, 1) %></span>
+                    <% } %>
+                    <span class="sqc-pick-nm"><%- pick.by || '匿名' %></span>
+                    <% if (pick.at) { %><span class="sqc-pick-at"><%= pick.at.slice(0, 10) %></span><% } %>
+                </div>
                 <p class="sqc-pick-mom-text"><%- pick.text || '（这条说说没有文字）' %></p>
+                <% if (pick.images && pick.images.length) { %>
+                <div class="sqc-pick-figs">
+                    <% pick.images.forEach(function (src) { %><img src="<%- src %>" alt="" loading="lazy"><% }) %>
+                </div>
+                <% } %>
                 <div class="post-card-meta">
                     <span class="post-card-tag">说说</span>
                     <% if (pick.by) { %><span><i class="ri-user-star-line"></i><%= pick.by %>推荐</span><% } %>
-                    <% if (pick.at) { %><span><%= pick.at.slice(0, 10) %></span><% } %>
                 </div>
             </a>
         </article>

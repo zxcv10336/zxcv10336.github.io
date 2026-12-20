@@ -16,7 +16,9 @@ hexo.extend.generator.register('recommend_json', function (locals) {
         text: String(it.text || ''),
         url: '/moments/#' + id,
         by: it.by || '',
-        at: it.at || ''
+        at: it.at || '',
+        avatar: it.avatar || '',
+        images: Array.isArray(it.images) ? it.images.slice(0, 3) : []
       }
     }
     const want = String(it.path || '').replace(/^source\//, '')
