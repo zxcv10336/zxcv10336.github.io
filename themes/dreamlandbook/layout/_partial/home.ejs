@@ -77,6 +77,13 @@
                             <p class="post-card-excerpt"><%- truncate(strip_html(post.excerpt || post.content), { length: 120 }) %></p>
                             <div class="post-card-meta">
                                 <% if (post.sticky) { %><span class="post-card-sticky"><i class="ri-skip-up-line"></i>置顶</span><% } %>
+                                <%
+                                  // 48 小时内的文章打「新」标，写明几小时前：时效内容一眼能看见
+                                  var ageH = (Date.now() - post.date.valueOf()) / 3600000;
+                                  if (ageH >= 0 && ageH < 48) {
+                                %>
+                                <span class="post-card-fresh"><i class="ri-flashlight-line"></i><%= ageH < 1 ? '刚刚' : Math.floor(ageH) + ' 小时前' %></span>
+                                <% } %>
                                 <span><i class="ri-time-line"></i><%= min2read(post.content) %> 分钟</span>
                                 <span class="post-card-views" data-pv-post="<%- url_for(post.path) %>">阅读 <em>—</em></span>
                                 <% post.tags.data.slice(0, 3).forEach(function (tag) { %>

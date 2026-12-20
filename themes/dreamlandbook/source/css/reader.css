@@ -102,3 +102,25 @@ figure.highlight, .post-content pre { position: relative; }
 .sq-related time { flex: none; font-size: 12px; color: #a89a86; }
 .dark .sq-related { background: rgba(40, 36, 32, .6); border-color: rgba(200, 180, 160, .16); }
 .dark .sq-related a { color: #e6ddd2; }
+
+/* 时效标记：48 小时内 / 24 小时内更新 */
+.post-card-fresh,
+.sq-fresh {
+  display: inline-flex; align-items: center; gap: 2px;
+  font-style: normal;
+  font-size: 10.5px;
+  line-height: 1;
+  padding: 3px 7px;
+  border-radius: 999px;
+  color: #a33a2a;
+  background: rgba(163, 58, 42, .09);
+  border: 1px solid rgba(163, 58, 42, .22);
+  white-space: nowrap;
+}
+.sq-fresh { margin-left: 6px; font-size: 10px; padding: 2px 6px; }
+.dark .post-card-fresh,
+.dark .sq-fresh {
+  color: #e8a79a;
+  background: rgba(232, 167, 154, .12);
+  border-color: rgba(232, 167, 154, .28);
+}
