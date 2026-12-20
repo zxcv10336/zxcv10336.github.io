@@ -117,11 +117,193 @@
   function linkCard(text) {
     var lk = pickLink(text)
     if (!lk) return ''
-    return '<a class="sqc-mom-linkcard" href="' + esc(lk.url) + '" target="_blank" rel="noopener">' +
-      '<span class="lk-t">' + esc(lk.title) + '</span>' +
-      '<span class="lk-h">' + esc(lk.host) + '</span>' +
-      '<span class="lk-go">打开链接 ›</span>' +
+    var own = lk.title && lk.title !== lk.host
+    return '<a class="sqc-mom-linkcard" href="' + esc(lk.url) + '" data-lk="' + esc(lk.url) + '" target="_blank" rel="noopener">' +
+      '<span class="lk-main">' +
+        '<span class="lk-t">' + esc(lk.title) + '</span>' +
+        '<span class="lk-h">' + esc(lk.host) + '</span>' +
+        (own ? '' : '<span class="lk-d">正在读取页面信息…</span>') +
+      '</span>' +
+      '<span class="lk-go">打开 ›</span>' +
       '</a>'
+  }
+
+  /* ---------------- 链接卡：后端代抓标题 / 简介 / 缩略图 ---------------- */
+  var LINK_CACHE_KEY = 'sqc_link_cache_v1'
+  // 主后端若还是旧版（没 linkpreview），改走 CloudBase 这套，它 CORS 放开
+  var LINK_API = 'https://blog-comments-d2gksh59ma1ca2251-1302066905.ap-shanghai.app.tcloudbase.com/comments'
+
+  function linkPreview(url) {
+    return post({ action: 'linkpreview', url: url }).then(function (res) {
+      if (res && res.ok) return res
+      return fetch(LINK_API + '?_t=' + Date.now() + Math.floor(Math.random() * 1000), {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'linkpreview', url: url })
+      }).then(function (r) { return r.json() })
+    }).catch(function () { return null })
+  }
+
+  function linkCache() {
+    try { return JSON.parse(localStorage.getItem(LINK_CACHE_KEY) || '{}') } catch (e) { return {} }
+  }
+
+  function linkCachePut(url, meta) {
+    try {
+      var c = linkCache()
+      c[url] = { title: meta.title, desc: meta.desc, image: meta.image, host: meta.host, at: Date.now() }
+      var keys = Object.keys(c)
+      if (keys.length > 150) for (var i = 0; i < keys.length - 150; i++) delete c[keys[i]]
+      localStorage.setItem(LINK_CACHE_KEY, JSON.stringify(c))
+    } catch (e) { /* 隐私模式写不进就只能每次现抓 */ }
+  }
+
+  function paintLink(a, meta) {
+    if (!a || !meta) return
+    var t = a.querySelector('.lk-t')
+    var h = a.querySelector('.lk-h')
+    if (t && meta.title) t.textContent = meta.title
+    if (h && meta.host) h.textContent = meta.host
+    var d = a.querySelector('.lk-d')
+    if (meta.desc) {
+      if (!d) {
+        d = document.createElement('span')
+        d.className = 'lk-d'
+        ;(a.querySelector('.lk-main') || a).appendChild(d)
+      }
+      if (d.textContent !== meta.desc) d.textContent = meta.desc
+    } else if (d) {
+      d.parentNode.removeChild(d)
+    }
+    if (meta.image) {
+      var box = a.querySelector('.lk-thumb')
+      if (!box) {
+        box = document.createElement('span')
+        box.className = 'lk-thumb'
+        var img = document.createElement('img')
+        img.alt = ''
+        img.loading = 'lazy'
+        img.referrerPolicy = 'no-referrer'
+        img.onerror = function () { if (box && box.parentNode) box.parentNode.removeChild(box) }
+        box.appendChild(img)
+        var go = a.querySelector('.lk-go')
+        a.insertBefore(box, go || null)
+      }
+      var im = box.querySelector('img')
+      if (im && im.getAttribute('src') !== meta.image) im.src = meta.image
+      a.classList.add('has-thumb')
+    }
+  }
+
+  function enhanceLinks(root) {
+    var nodes = (root || document).querySelectorAll('[data-lk]:not([data-lk-done])')
+    if (!nodes.length) return
+    var cache = linkCache()
+    Array.prototype.forEach.call(nodes, function (a) {
+      a.setAttribute('data-lk-done', '1')
+      var url = a.getAttribute('data-lk')
+      if (!url) return
+      var c = cache[url]
+      if (c && c.title) { paintLink(a, c); return }
+      var t = a.querySelector('.lk-t')
+      var own = t ? t.textContent : ''
+      if (own && own !== hostOf(url)) {
+        // 说说里写了《标题》，标题就按作者写的来，只补简介和图
+        paintLink(a, { title: own, host: hostOf(url), desc: '', image: '' })
+      }
+      linkPreview(url).then(function (res) {
+        var d = res && res.data
+        if (!d || !d.title) return
+        var keepOwn = own && own !== hostOf(url)
+        var meta = {
+          title: keepOwn ? own : d.title,
+          desc: d.desc || '',
+          image: d.image || '',
+          host: d.host || hostOf(url)
+        }
+        linkCachePut(url, meta)
+        paintLink(a, meta)
+      }).catch(function () { /* 后端不通就留域名 */ })
+    })
+  }
+
+  function bootLinkCards() {
+    enhanceLinks(document)
+    if (window.MutationObserver) {
+      var mo = new MutationObserver(function () { enhanceLinks(document) })
+      mo.observe(document.body, { childList: true, subtree: true })
+    }
+  }
+
+  /* ---------------- 写作小工具：插链接 / 引用文章 ---------------- */
+  function insertText(ta, str) {
+    if (!ta) return
+    var st = typeof ta.selectionStart === 'number' ? ta.selectionStart : ta.value.length
+    var en = typeof ta.selectionEnd === 'number' ? ta.selectionEnd : st
+    ta.value = ta.value.slice(0, st) + str + ta.value.slice(en)
+    ta.selectionStart = ta.selectionEnd = st + str.length
+    ta.dispatchEvent(new Event('input'))
+    ta.focus()
+  }
+
+  function askLink(ta, msg) {
+    var raw = window.prompt('粘贴链接，自动补 https://', '')
+    if (!raw) return
+    var u = String(raw).trim()
+    if (/^www\./i.test(u)) u = 'https://' + u
+    if (!/^https?:\/\//i.test(u)) {
+      if (msg) msg.textContent = '这不像一个网址，要以 http 开头'
+      return
+    }
+    insertText(ta, (ta.value && !/\s$/.test(ta.value) ? ' ' : '') + u + ' ')
+    if (msg) msg.textContent = '链接加好了，发出去就是可点的'
+  }
+
+  function askArticle(ta, msg) {
+    fetch('/atom.xml?t=' + Date.now()).then(function (r) { return r.text() }).then(function (xml) {
+      var doc = new DOMParser().parseFromString(xml, 'text/xml')
+      var entries = doc.getElementsByTagName('entry')
+      var items = []
+      for (var i = 0; i < entries.length && items.length < 30; i++) {
+        var tt = entries[i].getElementsByTagName('title')[0]
+        var lk = entries[i].getElementsByTagName('link')[0]
+        var href = lk ? (lk.getAttribute('href') || lk.textContent) : ''
+        if (tt && href) items.push({ title: tt.textContent.trim(), url: href })
+      }
+      if (!items.length) {
+        if (msg) msg.textContent = '没读到文章列表，稍后再试'
+        return
+      }
+      showArticlePick(items, ta, msg)
+    }).catch(function () {
+      if (msg) msg.textContent = '读文章列表失败'
+    })
+  }
+
+  function showArticlePick(items, ta, msg) {
+    var mask = document.createElement('div')
+    mask.className = 'sqc-lkpick-mask'
+    var box = document.createElement('div')
+    box.className = 'sqc-lkpick'
+    box.innerHTML = '<div class="sqc-lkpick-head"><b>引用哪一篇</b><button type="button" class="sqc-lkpick-x">×</button></div>' +
+      '<div class="sqc-lkpick-list">' +
+      items.map(function (it, i) {
+        return '<button type="button" data-i="' + i + '"><b>' + esc(it.title) + '</b><span>' + esc(hostOf(it.url)) + '</span></button>'
+      }).join('') +
+      '</div>'
+    mask.appendChild(box)
+    document.body.appendChild(mask)
+    function close() { if (mask.parentNode) mask.parentNode.removeChild(mask) }
+    mask.addEventListener('click', function (e) { if (e.target === mask) close() })
+    box.querySelector('.sqc-lkpick-x').addEventListener('click', close)
+    box.querySelector('.sqc-lkpick-list').addEventListener('click', function (e) {
+      var b = e.target.closest('[data-i]')
+      if (!b) return
+      var it = items[Number(b.getAttribute('data-i'))]
+      close()
+      insertText(ta, (ta.value && !/\s$/.test(ta.value) ? ' ' : '') + '《' + it.title + '》 ' + it.url + ' ')
+      if (msg) msg.textContent = '引用加好了，卡片会自动读取文章标题'
+    })
   }
 
   function card(m, canDel) {
@@ -449,6 +631,10 @@
     text.addEventListener('input', function () {
       if (len) len.textContent = text.value.length
     })
+    var linkBtn = el('mom-link')
+    var refBtn = el('mom-ref')
+    if (linkBtn) linkBtn.addEventListener('click', function () { askLink(text, msg) })
+    if (refBtn) refBtn.addEventListener('click', function () { askArticle(text, msg) })
     el('mom-file').addEventListener('change', function (e) {
       var picked = Array.prototype.slice.call(e.target.files || [])
       for (var i = 0; i < picked.length; i++) {
@@ -766,6 +952,7 @@ function bindUserPage() {
     bindCompose()
     bindUserPage()
     hydrateAuth()
+    bootLinkCards()
     if (el('mom-list')) loadMoments(false)
   }
 
