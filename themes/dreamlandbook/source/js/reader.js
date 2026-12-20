@@ -9,7 +9,115 @@
     else document.addEventListener('DOMContentLoaded', fn);
   }
 
+  var lbReady = false;
+
+  /* 全站共用的看图灯箱：文章配图、说说配图、转发配图点开都是这一个，
+   * 同一组图片能左右翻，底部直接保存原图。 */
+  function setupLightbox() {
+    if (lbReady || !document.body) return;
+    lbReady = true;
+    var box = document.createElement('div');
+    box.className = 'sq-lightbox';
+    box.innerHTML =
+      '<button class="sq-lightbox-close" aria-label="关闭">×</button>' +
+      '<button class="sq-lightbox-prev" aria-label="上一张">‹</button>' +
+      '<img alt="">' +
+      '<button class="sq-lightbox-next" aria-label="下一张">›</button>' +
+      '<div class="sq-lightbox-bar">' +
+      '  <span class="sq-lightbox-count"></span>' +
+      '  <a class="sq-lightbox-dl" download>保存图片</a>' +
+      '  <button class="sq-lightbox-open">新窗口打开</button>' +
+      '</div>';
+    document.body.appendChild(box);
+
+    var big = box.querySelector('img');
+    var dl = box.querySelector('.sq-lightbox-dl');
+    var openBtn = box.querySelector('.sq-lightbox-open');
+    var counter = box.querySelector('.sq-lightbox-count');
+    var prev = box.querySelector('.sq-lightbox-prev');
+    var next = box.querySelector('.sq-lightbox-next');
+    var list = [], cur = 0;
+
+    function paint() {
+      var src = list[cur] || '';
+      big.src = src;
+      dl.href = src;
+      dl.setAttribute('download', 'image-' + (cur + 1));
+      openBtn.onclick = function () { window.open(src, '_blank', 'noopener'); };
+      counter.textContent = list.length > 1 ? (cur + 1) + ' / ' + list.length : '';
+      prev.style.display = list.length > 1 ? '' : 'none';
+      next.style.display = list.length > 1 ? '' : 'none';
+    }
+
+    function open(urls, idx) {
+      list = (urls || []).filter(Boolean);
+      if (!list.length) return;
+      cur = Math.max(0, Math.min(idx || 0, list.length - 1));
+      paint();
+      box.classList.add('on');
+      document.documentElement.style.overflow = 'hidden';
+    }
+
+    function go(step) {
+      if (list.length < 2) return;
+      cur = (cur + step + list.length) % list.length;
+      paint();
+    }
+
+    function close() {
+      box.classList.remove('on');
+      document.documentElement.style.overflow = '';
+    }
+
+    window.SqLightbox = { open: open, close: close };
+
+    prev.addEventListener('click', function (e) { e.stopPropagation(); go(-1); });
+    next.addEventListener('click', function (e) { e.stopPropagation(); go(1); });
+    box.addEventListener('click', function (e) { if (e.target === box) close(); });
+    box.querySelector('.sq-lightbox-close').addEventListener('click', close);
+    document.addEventListener('keydown', function (e) {
+      if (!box.classList.contains('on')) return;
+      if (e.key === 'Escape') close();
+      else if (e.key === 'ArrowLeft') go(-1);
+      else if (e.key === 'ArrowRight') go(1);
+    });
+
+    /* 手机上手势：左右滑翻页，往下滑关闭 */
+    var sx = 0, sy = 0, tracking = false;
+    box.addEventListener('touchstart', function (e) {
+      if (e.touches.length !== 1) return;
+      tracking = true;
+      sx = e.touches[0].clientX;
+      sy = e.touches[0].clientY;
+    }, { passive: true });
+    box.addEventListener('touchend', function (e) {
+      if (!tracking) return;
+      tracking = false;
+      var t = e.changedTouches[0];
+      var dx = t.clientX - sx, dy = t.clientY - sy;
+      if (Math.abs(dx) > 46 && Math.abs(dx) > Math.abs(dy)) go(dx < 0 ? 1 : -1);
+      else if (dy > 90 && Math.abs(dy) > Math.abs(dx)) close();
+    }, { passive: true });
+
+    /* 全站委托：正文、说说、转发里的配图都走这里，头像不参与 */
+    document.addEventListener('click', function (e) {
+      var img = e.target && e.target.closest ? e.target.closest('img') : null;
+      if (!img || box.contains(img)) return;
+      if (img.className && /(^|\s)sqc-(mom|fl|up)-av/.test(img.className)) return;
+      var scope = img.closest('.post-content, .sqc-mom-figs, .sqc-mom-fwd-figs, .sqc-fwd-figs');
+      if (!scope) return;
+      var all = [].filter.call(scope.querySelectorAll('img'), function (el) {
+        return !(el.className && /(^|\s)sqc-(mom|fl|up)-av/.test(el.className));
+      });
+      var at = all.indexOf(img);
+      open(all.map(function (el) { return el.currentSrc || el.src; }), at < 0 ? 0 : at);
+      e.preventDefault();
+    });
+  }
+
   ready(function () {
+    setupLightbox();
+
     /* ---------- 0. 页脚「随便走走」：从站内文章里随机抽一篇 ---------- */
     var rnd = document.querySelector('[data-random]');
     if (rnd) {
@@ -98,50 +206,7 @@
     });
 
     /* ---------- 3. 图片灯箱 ---------- */
-    var box = document.createElement('div');
-    box.className = 'sq-lightbox';
-    box.innerHTML =
-      '<button class="sq-lightbox-close" aria-label="关闭">×</button>' +
-      '<img alt="">' +
-      '<div class="sq-lightbox-bar">' +
-      '  <a class="sq-lightbox-dl" download>保存图片</a>' +
-      '  <button class="sq-lightbox-open">新窗口打开</button>' +
-      '</div>';
-    document.body.appendChild(box);
-
-    var big = box.querySelector('img');
-    var dl = box.querySelector('.sq-lightbox-dl');
-    var openBtn = box.querySelector('.sq-lightbox-open');
-
-    function close() {
-      box.classList.remove('on');
-      document.documentElement.style.overflow = '';
-    }
-
-    function show(src, alt) {
-      big.src = src;
-      big.alt = alt || '';
-      dl.href = src;
-      dl.setAttribute('download', (alt || 'image').slice(0, 40));
-      openBtn.onclick = function () { window.open(src, '_blank', 'noopener'); };
-      box.classList.add('on');
-      document.documentElement.style.overflow = 'hidden';
-    }
-
-    box.addEventListener('click', function (e) {
-      if (e.target === box) close();
-    });
-    box.querySelector('.sq-lightbox-close').addEventListener('click', close);
-    document.addEventListener('keydown', function (e) {
-      if (e.key === 'Escape') close();
-    });
-
-    Array.prototype.forEach.call(article.querySelectorAll('img'), function (img) {
-      if (img.closest('a') && img.closest('a').getAttribute('href')) return;
-      img.addEventListener('click', function () {
-        show(img.currentSrc || img.src, img.alt);
-      });
-    });
+    // 灯箱在 ready() 开头就建好了（文章页和说说页共用同一个），这里不再重复创建
 
     /* ---------- 4. 代码块一键复制 ---------- */
     Array.prototype.forEach.call(article.querySelectorAll('pre'), function (pre) {

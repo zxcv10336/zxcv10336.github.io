@@ -67,22 +67,40 @@
             <%
               // 「推荐」：博主/编辑在客户端长按文章就能写进 source/_data/recommend.json，
               // 这里读同一份清单，网页与 App 看到的是同一批文章
+              // 清单里文章和说说可以混着排，顺序就是博主在客户端里排的顺序
               var recData = site.data && site.data.recommend;
               var recPosts = [];
               if (page.current === 1 && recData && recData.items) {
                 var recPool = site.posts.toArray();
                 (recData.items || []).forEach(function (it) {
+                  if (it.type === 'moment') {
+                    if (it.id) recPosts.push({ kind: 'moment', id: it.id, text: it.text || '', by: it.by || '', at: it.at || '' });
+                    return;
+                  }
                   var want = String(it.path || '').replace(/^source\//, '');
                   for (var ri = 0; ri < recPool.length; ri++) {
-                    if (recPool[ri].source === want) { recPosts.push(recPool[ri]); break; }
+                    if (recPool[ri].source === want) { recPosts.push({ kind: 'post', post: recPool[ri] }); break; }
                   }
                 });
+                recPosts = recPosts.slice(0, 8);
               }
             %>
             <% if (recPosts.length) { %>
             <section class="home-rec" aria-label="推荐阅读">
                 <p class="home-rec-head"><i class="ri-star-smile-line"></i>推荐<em>博主挑的几篇</em></p>
-                <% recPosts.forEach(function (post) { %>
+                <% recPosts.forEach(function (rec) { %>
+                <% if (rec.kind === 'moment') { %>
+                <article class="post-card home-rec-card home-rec-moment">
+                    <a class="post-card-link" href="<%- url_for('/moments/') %>#<%- rec.id %>">
+                        <p class="home-rec-moment-text"><%- rec.text || '（这条说说没有文字）' %></p>
+                        <div class="post-card-meta">
+                            <span class="post-card-tag">说说</span>
+                            <% if (rec.by) { %><span><i class="ri-user-star-line"></i><%= rec.by %>推荐</span><% } %>
+                            <% if (rec.at) { %><span><%= rec.at.slice(0, 10) %></span><% } %>
+                        </div>
+                    </a>
+                </article>
+                <% } else { var post = rec.post; %>
                 <article class="post-card home-rec-card">
                     <a class="post-card-link" href="<%- url_for(post.path) %>">
                         <div class="post-card-head">
@@ -104,6 +122,7 @@
                         </div>
                     </a>
                 </article>
+                <% } %>
                 <% }) %>
             </section>
             <% } %>

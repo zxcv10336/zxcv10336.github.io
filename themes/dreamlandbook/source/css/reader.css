@@ -198,3 +198,29 @@ figure.highlight, .post-content pre { position: relative; }
   outline: none;
 }
 .saved-q:focus { border-color: var(--brand, #c0392b); }
+
+/* 多图灯箱：左右翻页按钮与张数计数（说说、正文共用） */
+.sq-lightbox-prev, .sq-lightbox-next {
+  position: absolute; top: 50%; transform: translateY(-50%);
+  width: 44px; height: 44px; border-radius: 999px;
+  border: 1px solid rgba(242, 236, 228, .28);
+  background: rgba(18, 15, 13, .55);
+  color: #f2ece4; font-size: 26px; line-height: 1;
+  cursor: pointer; z-index: 2;
+  display: flex; align-items: center; justify-content: center;
+}
+.sq-lightbox-prev { left: 10px; }
+.sq-lightbox-next { right: 10px; }
+.sq-lightbox-prev:hover, .sq-lightbox-next:hover {
+  background: rgba(242, 236, 228, .16); border-color: rgba(242, 236, 228, .5);
+}
+.sq-lightbox-count {
+  color: rgba(242, 236, 228, .75); font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+@media (max-width: 520px) {
+  .sq-lightbox-prev, .sq-lightbox-next { width: 38px; height: 38px; font-size: 22px; }
+  .sq-lightbox img { max-height: 74vh; }
+}
+/* 说说配图：鼠标移上去给个可点的提示 */
+.sqc-mom-figs img, .sqc-mom-fwd-figs img, .post-content img { cursor: zoom-in; }

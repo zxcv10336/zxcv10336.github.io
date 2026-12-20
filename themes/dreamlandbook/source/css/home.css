@@ -560,3 +560,15 @@ main { padding-bottom: 3.5rem; }
     background: var(--roy-theme);
     opacity: .85;
 }
+
+/* 推荐里的说说卡：没有日期列，正文顶格，底下一行小字标来源 */
+.home-rec-moment .post-card-link { padding: 15px 17px 13px; }
+.home-rec-moment-text {
+  margin: 0;
+  font-size: 14.5px; line-height: 1.72;
+  color: var(--main-font-color, #2c2622);
+  display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.home-rec-moment .post-card-meta { margin-top: 10px; gap: 10px; }
+.home-rec-moment .post-card-tag { font-size: 10px; }
