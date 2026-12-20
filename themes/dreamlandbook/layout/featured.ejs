@@ -33,7 +33,7 @@
     picks.push({ kind: 'post', post: byDate[j], by: '' });
   }
 %>
-<section class="sqc-page sqc-pick">
+<section class="sqc-page sqc-pick" data-featured>
     <header class="sqc-head">
         <p class="sqc-eyebrow">Featured</p>
         <h1 class="sqc-h1">精选</h1>
@@ -53,7 +53,7 @@
     <div class="sqc-pick-list">
         <% picks.forEach(function (pick) { %>
         <% if (pick.kind === 'moment') { %>
-        <article class="post-card sqc-pick-mom">
+        <article class="post-card sqc-pick-mom" data-mid="<%- pick.id %>">
             <a class="post-card-link" href="/moments/#<%- pick.id %>">
                 <div class="sqc-pick-who">
                     <% if (pick.avatar) { %>
@@ -103,3 +103,5 @@
         <% }) %>
     </div>
 </section>
+
+<script src="/js/featured.js" defer></script>
