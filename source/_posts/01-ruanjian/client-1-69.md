@@ -69,4 +69,4 @@ description: 这一版只做一件事——把看图做好。文章里的配图�
 - 下载慢：[jsDelivr 加速](https://cdn.jsdelivr.net/gh/zxcv10336/zxcv10336.github.io@main/source/downloads/BlogManager-latest.apk)
 - 版本：1.69.0，versionCode 177，minSdk 24（安卓 7.0 以上）
 
-装的时候留意一点：这一版签名没变，直接覆盖安装即可，不用先卸载。覆盖安装之后登录状态和草稿都还在。
+装的时候留意两点：这一版签名没变，直接覆盖安装即可，不用先卸载；上面这个链接给的是**去后端版**，评论、私信、投稿这些依赖云服务的功能在里面不可用，只能看文章、搜索、用 GitHub 令牌写文章。

@@ -65,7 +65,9 @@ description: 这个站是 Hexo 静态生成加 GitHub Pages，写文章靠提交
 
 ## 下载
 
-带后端的版本挂在这个站上，也可以去仓库的 Release 页拿——那里同时放了去后端版，只有文章浏览与发布，任何服务器地址和令牌都没编进去。
+这里挂的、以及公开仓库 Release 里放的，都是**去后端版**：包内没有任何服务器地址和密钥，能浏览文章、搜索、用 GitHub 令牌写文章和触发部署；评论、私信、投稿、账号这些依赖云函数的功能在里面是关着的。
+
+带后端那一份（评论审核、投稿箱、注册用户、站点设置全在）只装在我自己手机上，用 GitHub 登录之后再开管理端。公开的分发里不会出现它。
 
 - 直接下载：[BlogManager-latest.apk](https://github.com/zxcv10336/zxcv10336.github.io/releases/latest/download/BlogManager-latest.apk)
 - 开源仓库：[zxcv10336/zxcv10336.github.io](https://github.com/zxcv10336/zxcv10336.github.io)，`blog-manager-android/` 目录，MIT

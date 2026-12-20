@@ -1,7 +1,7 @@
 name: Sync latest APK
 
-# 每次在博客仓库发新 Release，就自动把「带后端」安装包换进站点，
-# 再重新构建并部署一次，下载按钮永远是最新版，不用手动替换文件。
+# 每次在博客仓库发新 Release，就自动把 Release 里的主安装包（公开分发的
+# 去后端版）换进站点，再重新构建并部署一次，下载按钮永远是最新版，不用手动替换文件。
 
 on:
   release:
@@ -26,7 +26,7 @@ jobs:
           ref: main
           fetch-depth: 0
 
-      - name: Fetch latest with-backend APK
+      - name: Fetch release APK
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
