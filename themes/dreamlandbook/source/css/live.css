@@ -1601,7 +1601,11 @@ html.dark .sqc-empty-title { color: #e6e1db; }
   border-radius: 16px;
   box-shadow: 0 1px 0 rgba(255, 255, 255, .6) inset, 0 6px 18px rgba(120, 84, 60, .05);
 }
-.adm-block:first-of-type { margin-top: 0; }
+/* 这里原本是 :first-of-type。投稿审核是 div、活跃度是 section，
+   section 恰好是父级里第一个 section，于是它被判成「首个块」、上边距清零，
+   跟上面的投稿卡贴在一起。改成看是不是第一个子元素，并显式保证相邻块留同样的空。 */
+.adm-block:first-child { margin-top: 0; }
+.adm-block + .adm-block { margin-top: 1rem; }
 .adm-block[hidden] { display: none; }
 
 .adm-block-head {
