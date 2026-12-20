@@ -26,6 +26,49 @@
       });
     }
 
+    /* ---------- 0.5 文章目录：桌面右侧浮起，长文先看结构再决定从哪读 ---------- */
+    (function buildToc() {
+      var body = document.querySelector('.post-content');
+      if (!body) return;
+      var hs = body.querySelectorAll('h2, h3');
+      if (hs.length < 3) return;
+      var nav = document.createElement('nav');
+      nav.className = 'sqc-toc';
+      var title = document.createElement('p');
+      title.className = 'sqc-toc-title';
+      title.textContent = '目录';
+      nav.appendChild(title);
+      var ul = document.createElement('ul');
+      nav.appendChild(ul);
+      var links = [];
+      Array.prototype.forEach.call(hs, function (h, i) {
+        if (!h.id) h.id = 'toc-' + i;
+        var li = document.createElement('li');
+        li.className = h.tagName === 'H3' ? 'lv3' : 'lv2';
+        var a = document.createElement('a');
+        a.href = '#' + h.id;
+        a.textContent = h.textContent.trim();
+        a.addEventListener('click', function (e) {
+          e.preventDefault();
+          h.scrollIntoView({ behavior: 'smooth', block: 'start' });
+          history.replaceState(null, '', '#' + h.id);
+        });
+        li.appendChild(a);
+        ul.appendChild(li);
+        links.push(a);
+      });
+      document.body.appendChild(nav);
+      var onScroll = function () {
+        var cur = 0;
+        for (var i = 0; i < hs.length; i++) {
+          if (hs[i].getBoundingClientRect().top < 120) cur = i;
+        }
+        links.forEach(function (a, i) { a.classList.toggle('on', i === cur); });
+      };
+      document.addEventListener('scroll', onScroll, { passive: true });
+      onScroll();
+    })();
+
     /* ---------- 1. 阅读进度条 ---------- */
     var bar = document.createElement('div');
     bar.className = 'sq-reader-bar';

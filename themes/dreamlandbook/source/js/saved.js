@@ -28,10 +28,24 @@
     try { localStorage.setItem('ysy:collect', JSON.stringify(list)); } catch (e) { }
   }
 
+  var sortBy = 'time';
+
+  function q() {
+    var el = document.getElementById('saved-q');
+    return el ? el.value.trim().toLowerCase() : '';
+  }
+
   function render() {
     var box = document.getElementById('saved-list');
     if (!box) return;
     var list = read().filter(function (i) { return i && i.url && i.title; });
+    var kw = q();
+    if (kw) {
+      list = list.filter(function (i) { return i.title.toLowerCase().indexOf(kw) >= 0; });
+    }
+    if (sortBy === 'title') {
+      list = list.slice().sort(function (a, b) { return String(a.title).localeCompare(String(b.title), 'zh'); });
+    }
     var count = document.getElementById('saved-count');
     if (count) count.textContent = String(list.length);
     if (!list.length) {
@@ -69,6 +83,22 @@
     }
   }
 
-  if (document.readyState !== 'loading') render();
-  else document.addEventListener('DOMContentLoaded', render);
+  function bindSearch() {
+    var el = document.getElementById('saved-q');
+    if (!el || el.dataset.bound) return;
+    el.dataset.bound = '1';
+    var timer = null;
+    el.addEventListener('input', function () {
+      clearTimeout(timer);
+      timer = setTimeout(render, 120);
+    });
+  }
+
+  function boot() {
+    bindSearch();
+    render();
+  }
+
+  if (document.readyState !== 'loading') boot();
+  else document.addEventListener('DOMContentLoaded', boot);
 })();
