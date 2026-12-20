@@ -88,6 +88,42 @@
       '</footer>'
   }
 
+  /* 正文里的链接：转成可点的，首个链接再出一条长方形预览卡 */
+  function linkify(html) {
+    return html.replace(/(https?:\/\/[^\s<，。！？、）】」〉》]+)/g, function (all) {
+      var tail = ''
+      var m = all.match(/[.,;:!?)]+$/)
+      if (m) { tail = m[0]; all = all.slice(0, -tail.length) }
+      return '<a class="sqc-mom-link" href="' + all + '" target="_blank" rel="noopener">' + all + '</a>' + tail
+    })
+  }
+
+  function hostOf(url) {
+    try { return new URL(url).hostname.replace(/^www\./, '') } catch (e) { return url }
+  }
+
+  function pickLink(text) {
+    if (!text) return null
+    var m = text.match(/(https?:\/\/[^\s，。！？、）】」〉》]+)/)
+    if (!m) return null
+    var url = m[0].replace(/[.,;:!?)]+$/, '')
+    if (url.length < 10) return null
+    var head = text.slice(Math.max(0, m.index - 90), m.index)
+    var t = head.match(/《([^》]{1,60})》/g)
+    var title = t && t.length ? t[t.length - 1].replace(/[《》]/g, '') : hostOf(url)
+    return { url: url, title: title, host: hostOf(url) }
+  }
+
+  function linkCard(text) {
+    var lk = pickLink(text)
+    if (!lk) return ''
+    return '<a class="sqc-mom-linkcard" href="' + esc(lk.url) + '" target="_blank" rel="noopener">' +
+      '<span class="lk-t">' + esc(lk.title) + '</span>' +
+      '<span class="lk-h">' + esc(lk.host) + '</span>' +
+      '<span class="lk-go">打开链接 ›</span>' +
+      '</a>'
+  }
+
   function card(m, canDel) {
     var imgs = (m.images || []).map(function (u) {
       return '<a class="sqc-mom-fig" href="' + esc(u) + '" target="_blank" rel="noopener">' +
@@ -97,7 +133,7 @@
     var quote = ''
     if (m.kind === 'forward') {
       var src = m.src || {}
-      var q = src.text ? esc(src.text).replace(/\n/g, '<br>') : '（原说说没有文字）'
+      var q = src.text ? linkify(esc(src.text).replace(/\n/g, '<br>')) : '（原说说没有文字）'
       quote = '<div class="sqc-mom-quote"><b>' + esc(src.name || '读者') + '</b><p>' + q + '</p></div>'
     }
     return '<article class="sqc-mom-card" data-id="' + esc(m.id) + '" data-mid="' + esc(m.mid || m.id) + '">' +
@@ -110,7 +146,8 @@
         '<span class="sqc-mom-time">' + esc(when(m.createdAt)) + '</span>' +
         (canDel ? '<button type="button" class="sqc-mom-del" data-del="' + esc(m.id) + '" data-kind="' + esc(m.kind || 'moment') + '">删除</button>' : '') +
       '</header>' +
-      (m.text ? '<p class="sqc-mom-text">' + esc(m.text).replace(/\n/g, '<br>') + '</p>' : '') +
+      (m.text ? '<p class="sqc-mom-text">' + linkify(esc(m.text).replace(/\n/g, '<br>')) + '</p>' : '') +
+      linkCard(m.text) +
       quote +
       (imgs ? '<div class="sqc-mom-figs' + ((m.images || []).length === 1 ? ' is-one' : '') + '">' + imgs + '</div>' : '') +
       actsBar(m) +

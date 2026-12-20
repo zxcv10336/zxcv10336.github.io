@@ -1894,6 +1894,12 @@ html.dark body.has-friends-tint::before {
 .sqc-mom-del:hover { color: #9e3b2e; border-color: rgba(158, 59, 46, .3); }
 .sqc-mom-foot { display: flex; align-items: center; gap: .6rem; margin-top: .7rem; }
 .sqc-mom-text { margin: .7rem 0 0; font-size: .88rem; line-height: 1.85; color: #3b332c; word-break: break-word; }
+.sqc-mom-text a.sqc-mom-link { color: #a33b2a; text-decoration: none; border-bottom: 1px solid rgba(163, 59, 42, .32); word-break: break-all; }
+.sqc-mom-text a.sqc-mom-link:hover { border-bottom-color: rgba(163, 59, 42, .7); }
+.sqc-mom-linkcard { display: flex; flex-direction: column; gap: .12rem; margin-top: .6rem; padding: .58rem .75rem .5rem; border-radius: .72rem; background: rgba(255, 255, 255, .62); border: 1px solid rgba(0, 0, 0, .07); text-decoration: none; }
+.sqc-mom-linkcard .lk-t { font-size: .83rem; font-weight: 700; color: #3b332c; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sqc-mom-linkcard .lk-h { font-size: .7rem; color: #9a8f85; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sqc-mom-linkcard .lk-go { font-size: .68rem; color: #a33b2a; margin-top: .1rem; }
 .sqc-mom-figs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .5rem; margin-top: .75rem; }
 .sqc-mom-figs.is-one { grid-template-columns: minmax(0, 1fr); }
 .sqc-mom-fig { display: block; border-radius: 12px; overflow: hidden; background: rgba(120, 96, 72, .06); }
