@@ -942,14 +942,14 @@
     var when = r.at ? ((new Date(Number(r.at)).getMonth() + 1) + '/' + new Date(Number(r.at)).getDate()) : '';
     var html = '';
     if (parsed.text) html += '<div class="dm-bub">' + esc(parsed.text).replace(/\n/g, '<br>') + '</div>';
-    html += '<a class="dm-ref" href="' + esc(href) + '" target="_blank" rel="noopener noreferrer">' +
+    html += '<a class="dm-ref dm-ref--' + (isMom ? 'moment' : 'post') + '" href="' + esc(href) + '" target="_blank" rel="noopener noreferrer">' +
       '<span class="dm-ref-head"><em>' + (isMom ? '说说' : '文章') + '</em><i>' +
         esc(r.a || '') + (when ? ((r.a ? ' · ' : '') + when) : '') + '</i></span>' +
       '<span class="dm-ref-body"><span class="dm-ref-main"><b>' + esc(r.t || '') + '</b>' +
         (r.s ? '<span class="dm-ref-sum">' + esc(r.s) + '</span>' : '') + '</span>' +
         (r.c ? '<span class="dm-ref-cover" style="background-image:url(&quot;' + esc(r.c).replace(/"/g, '%22') + '&quot;)"></span>' : '') +
       '</span>' +
-      '<span class="dm-ref-foot">点开看' + (isMom ? '这条说说' : '全文') + '</span>' +
+      '<span class="dm-ref-foot">点开看' + (isMom ? '这条说说 ›' : '全文 ›') + '</span>' +
     '</a>';
     return html;
   }
