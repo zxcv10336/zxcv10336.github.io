@@ -145,9 +145,25 @@
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s7-6.2 7-11a7 7 0 1 0-14 0c0 4.8 7 11 7 11Z"/><circle cx="12" cy="10" r="2.6"/></svg>
                 <span>位置</span>
               </button>
+              <button type="button" class="dm-tool" data-tool="ref" title="引用文章或说说">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9.6 7.4c-2 0-3.6 1.7-3.6 3.7 0 2 1.6 3.5 3.5 3.5.4 0 .8 0 1.1-.1-.4 1.7-1.7 2.8-3.4 3"/><path d="M18.2 7.4c-2 0-3.6 1.7-3.6 3.7 0 2 1.6 3.5 3.5 3.5.4 0 .8 0 1.1-.1-.4 1.7-1.7 2.8-3.4 3"/></svg>
+                <span>引用</span>
+              </button>
               <span class="dm-tool-status" id="dm-tool-status"></span>
             </div>
             <div class="dm-emoji" id="dm-emoji" hidden></div>
+            <div class="dm-refbar" id="dm-refbar" hidden>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9.6 7.4c-2 0-3.6 1.7-3.6 3.7 0 2 1.6 3.5 3.5 3.5.4 0 .8 0 1.1-.1-.4 1.7-1.7 2.8-3.4 3"/><path d="M18.2 7.4c-2 0-3.6 1.7-3.6 3.7 0 2 1.6 3.5 3.5 3.5.4 0 .8 0 1.1-.1-.4 1.7-1.7 2.8-3.4 3"/></svg>
+              <span id="dm-refbar-title"></span>
+              <button type="button" id="dm-refbar-x" aria-label="取消引用">×</button>
+            </div>
+            <div class="dm-refpick" id="dm-refpick" hidden>
+              <div class="dm-refpick-tabs">
+                <button type="button" class="is-on" data-tab="post">文章</button>
+                <button type="button" data-tab="moment">说说</button>
+              </div>
+              <div class="dm-refpick-list" id="dm-refpick-list"></div>
+            </div>
             <div class="dm-editor">
               <textarea class="sqc-input dm-text" id="dm-text" rows="2" maxlength="1000" placeholder="写点什么…" disabled></textarea>
               <button type="button" class="sqc-submit" id="dm-send" disabled>发送</button>
@@ -646,6 +662,10 @@
   }
   function dmBubble(m) {
     var kind = m.kind || 'text';
+    if (kind === 'text') {
+      var parsedRef = refStrip(m.content);
+      if (parsedRef.ref) return dmRefBubble(parsedRef);
+    }
     if (kind === 'location') {
       var lat = Number(m.lat) || 0, lng = Number(m.lng) || 0;
       var place = m.place || m.content || '我的位置';
@@ -794,11 +814,13 @@
   function sendDm() {
     var text = (dmText.value || '').trim();
     if (!dmPeer) { dmStatus.textContent = '先选一个会话'; return; }
-    if (!text) return;
+    if (!text && !dmPendingRef) return;
     dmSend.disabled = true;
-    post({ action: 'dmsend', token: token, toUid: dmPeer, content: text }).then(function (res) {
+    var content = dmPendingRef ? refCompose(text, dmPendingRef) : text;
+    post({ action: 'dmsend', token: token, toUid: dmPeer, content: content }).then(function (res) {
       if (!res || !res.ok) throw new Error((res && res.error) || 'failed');
       dmText.value = '';
+      clearDmRef();
       return post({ action: 'dmthread', token: token, withUid: dmPeer }).then(function (r2) {
         if (r2 && r2.ok) paintDmLog((r2.data || {}).items || []);
         loadDm();
@@ -806,6 +828,130 @@
     }).catch(function (e) {
       dmStatus.textContent = '发送失败：' + (e.message === 'no_user' ? '找不到这位读者' : (e.message === 'need_follow' ? '对方还没关注你，互关之后才能继续发消息' : e.message));
     }).then(function () { dmSend.disabled = false; });
+  }
+
+  // ---------------- 私信引用：文章 / 说说 ----------------
+  // 引用卡编进正文里：[[ref:base64]]，两套后端都当普通文本存，App 与网页各自解出来画卡。
+  var dmPendingRef = null;
+  var dmRefbar = el('dm-refbar'), dmRefbarTitle = el('dm-refbar-title');
+  var dmRefPick = el('dm-refpick'), dmRefPickList = el('dm-refpick-list');
+  var dmRefTab = 'post', dmRefPosts = null, dmRefMoms = null;
+  var REF_LIMIT = 990;
+
+  function refB64(str) { return btoa(unescape(encodeURIComponent(str))); }
+  function refUnB64(b64) {
+    try { return decodeURIComponent(escape(atob(b64))); } catch (e) { return ''; }
+  }
+  function refCut(s, max) { s = s || ''; return s.length <= max ? s : s.slice(0, max); }
+  function refMark(r) {
+    return '[[ref:' + refB64(JSON.stringify({
+      k: r.k || 'post',
+      id: refCut(r.id, 120),
+      t: refCut(r.t, 40),
+      s: refCut(r.s, 60),
+      c: refCut(r.c, 140),
+      a: refCut(r.a, 12),
+      at: Number(r.at) || 0
+    })) + ']]';
+  }
+  function refCompose(text, ref) {
+    var mark = refMark(ref);
+    var head = (text || '').trim();
+    if (!head) head = (ref.k === 'moment' ? '【引用说说】' : '【引用文章】') + (ref.t || '');
+    var room = REF_LIMIT - mark.length - 2;
+    if (room < 40) { mark = refMark({ k: ref.k, id: ref.id, t: ref.t, a: ref.a, at: ref.at }); room = REF_LIMIT - mark.length - 2; }
+    if (head.length > room) head = head.slice(0, Math.max(0, room - 1)) + '…';
+    return head + '\n\n' + mark;
+  }
+  function refStrip(content) {
+    var out = { text: content || '', ref: null };
+    var m = /\[\[ref:([A-Za-z0-9+/=]+)\]\]/.exec(out.text);
+    if (!m) return out;
+    out.text = out.text.replace(m[0], '').trim();
+    if (out.text.indexOf('【引用') === 0) {
+      var nl = out.text.indexOf('\n');
+      out.text = nl >= 0 ? out.text.slice(nl + 1).trim() : '';
+    }
+    try {
+      var j = JSON.parse(refUnB64(m[1]));
+      if (j && (j.t || j.id)) out.ref = j;
+    } catch (e) { /* 解不开就当普通文字 */ }
+    return out;
+  }
+  function setDmRef(ref) {
+    dmPendingRef = ref;
+    dmRefbarTitle.textContent = (ref.k === 'moment' ? '说说 · ' : '文章 · ') + (ref.t || '');
+    dmRefbar.hidden = false;
+    dmRefPick.hidden = true;
+    dmEmojiBox.hidden = true;
+    dmTip('');
+    try { dmText.focus(); } catch (e) {}
+  }
+  function clearDmRef() {
+    dmPendingRef = null;
+    dmRefbar.hidden = true;
+  }
+  function paintRefPick() {
+    if (!dmRefPickList) return;
+    var list = dmRefTab === 'post' ? dmRefPosts : dmRefMoms;
+    if (list === null) { dmRefPickList.innerHTML = '<p class="dm-refpick-empty">读取中…</p>'; loadRefList(dmRefTab); return; }
+    if (!list.length) { dmRefPickList.innerHTML = '<p class="dm-refpick-empty">没有可引用的内容</p>'; return; }
+    dmRefPickList.innerHTML = list.map(function (it, i) {
+      return '<button type="button" class="dm-refpick-item" data-i="' + i + '">' +
+        '<b>' + esc(it.t) + '</b>' +
+        (it.sub ? '<i>' + esc(it.sub) + '</i>' : '') +
+      '</button>';
+    }).join('');
+  }
+  function loadRefList(tab) {
+    if (tab === 'post') {
+      fetch('/search.json?t=' + Date.now())
+        .then(function (r) { return r.json(); })
+        .then(function (rows) {
+          dmRefPosts = (rows || []).slice(0, 40).map(function (p) {
+            return {
+              k: 'post', id: p.url, u: p.url, t: p.title || p.url,
+              s: (p.text || '').replace(/\s+/g, ' ').trim().slice(0, 60),
+              a: '升卿', at: p.date ? Date.parse(p.date) : 0, sub: p.date || ''
+            };
+          });
+          if (dmRefTab === 'post') paintRefPick();
+        })
+        .catch(function () { dmRefPickList.innerHTML = '<p class="dm-refpick-empty">读不到文章列表</p>'; });
+      return;
+    }
+    post({ action: 'momentlist', skip: 0, size: 20 }).then(function (res) {
+      var items = (res && res.ok && res.data && res.data.items) || [];
+      dmRefMoms = items.slice(0, 20).map(function (m) {
+        var one = String(m.text || '').replace(/\s+/g, ' ').trim();
+        return {
+          k: 'moment', id: m.id, t: one.slice(0, 40) || '一条带图的说说',
+          s: one.length > 40 ? one.slice(0, 140) : '',
+          c: (m.images && m.images[0]) || '', a: m.name || '',
+          at: Number(m.createdAt) || 0, sub: (m.name || '') + (one ? ' · ' + one.slice(0, 18) : '')
+        };
+      });
+      if (dmRefTab === 'moment') paintRefPick();
+    }).catch(function () { dmRefPickList.innerHTML = '<p class="dm-refpick-empty">读不到说说</p>'; });
+  }
+  /** 引用卡：一张长方形预览，点开去原文 */
+  function dmRefBubble(parsed) {
+    var r = parsed.ref;
+    var isMom = r.k === 'moment';
+    var href = r.u || (isMom ? ('/moments/#' + (r.id || '')) : (r.id || '/'));
+    var when = r.at ? ((new Date(Number(r.at)).getMonth() + 1) + '/' + new Date(Number(r.at)).getDate()) : '';
+    var html = '';
+    if (parsed.text) html += '<div class="dm-bub">' + esc(parsed.text).replace(/\n/g, '<br>') + '</div>';
+    html += '<a class="dm-ref" href="' + esc(href) + '" target="_blank" rel="noopener noreferrer">' +
+      '<span class="dm-ref-head"><em>' + (isMom ? '说说' : '文章') + '</em><i>' +
+        esc(r.a || '') + (when ? ((r.a ? ' · ' : '') + when) : '') + '</i></span>' +
+      '<span class="dm-ref-body"><span class="dm-ref-main"><b>' + esc(r.t || '') + '</b>' +
+        (r.s ? '<span class="dm-ref-sum">' + esc(r.s) + '</span>' : '') + '</span>' +
+        (r.c ? '<span class="dm-ref-cover" style="background-image:url(&quot;' + esc(r.c).replace(/"/g, '%22') + '&quot;)"></span>' : '') +
+      '</span>' +
+      '<span class="dm-ref-foot">点开看' + (isMom ? '这条说说' : '全文') + '</span>' +
+    '</a>';
+    return html;
   }
 
   // ---------------- 私信工具栏：表情 / 图片 / 文件 / 位置 ----------------
@@ -982,10 +1128,29 @@
     var tool = b.getAttribute('data-tool');
     if (tool === 'emoji') { dmEmojiBox.hidden = !dmEmojiBox.hidden; return; }
     if (!dmPeer) { dmTip('先选一个会话'); return; }
+    if (tool === 'ref') { dmRefPick.hidden = false; paintRefPick(); return; }
     if (tool === 'image') { dmImgInput.value = ''; dmImgInput.click(); return; }
     if (tool === 'file') { dmFileInput.value = ''; dmFileInput.click(); return; }
     if (tool === 'loc') sendLocation();
   });
+  dmRefPick.querySelector('.dm-refpick-tabs').addEventListener('click', function (e) {
+    var b = e.target.closest ? e.target.closest('button[data-tab]') : null;
+    if (!b) return;
+    dmRefTab = b.getAttribute('data-tab');
+    var self = this;
+    Array.prototype.slice.call(self.querySelectorAll('button')).forEach(function (x) {
+      x.classList.toggle('is-on', x === b);
+    });
+    paintRefPick();
+  });
+  dmRefPickList.addEventListener('click', function (e) {
+    var b = e.target.closest ? e.target.closest('.dm-refpick-item') : null;
+    if (!b) return;
+    var list = dmRefTab === 'post' ? dmRefPosts : dmRefMoms;
+    var it = list && list[Number(b.getAttribute('data-i'))];
+    if (it) setDmRef(it);
+  });
+  el('dm-refbar-x').addEventListener('click', function () { clearDmRef(); dmTip(''); });
   dmImgInput.addEventListener('change', function () {
     var f = dmImgInput.files && dmImgInput.files[0];
     if (f) sendImage(f);
