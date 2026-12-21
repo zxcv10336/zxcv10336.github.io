@@ -134,12 +134,19 @@
       });
     }
 
-    /* ---------- 0.5 文章目录：桌面右侧浮起，长文先看结构再决定从哪读 ---------- */
+    /* ---------- 0.5 文章目录：宽屏浮在正文右侧，窄屏收进正文顶部一张可折叠的卡 ---------- */
     (function buildToc() {
       var body = document.querySelector('.post-content');
       if (!body) return;
       var hs = body.querySelectorAll('h2, h3');
       if (hs.length < 3) return;
+
+      var jump = function (h) {
+        h.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        history.replaceState(null, '', '#' + h.id);
+      };
+
+      // 宽屏：右侧浮层（CSS 里 1600 以上才显示）
       var nav = document.createElement('nav');
       nav.className = 'sqc-toc';
       var title = document.createElement('p');
@@ -148,24 +155,41 @@
       nav.appendChild(title);
       var ul = document.createElement('ul');
       nav.appendChild(ul);
+
+      // 窄屏：正文顶部一张折叠卡，别再去挤正文两侧
+      var det = document.createElement('details');
+      det.className = 'sqc-toc-inline';
+      var sum = document.createElement('summary');
+      sum.textContent = '本文目录 · ' + hs.length + ' 节';
+      det.appendChild(sum);
+      var ul2 = document.createElement('ul');
+      det.appendChild(ul2);
+
       var links = [];
       Array.prototype.forEach.call(hs, function (h, i) {
         if (!h.id) h.id = 'toc-' + i;
-        var li = document.createElement('li');
-        li.className = h.tagName === 'H3' ? 'lv3' : 'lv2';
-        var a = document.createElement('a');
-        a.href = '#' + h.id;
-        a.textContent = h.textContent.trim();
-        a.addEventListener('click', function (e) {
-          e.preventDefault();
-          h.scrollIntoView({ behavior: 'smooth', block: 'start' });
-          history.replaceState(null, '', '#' + h.id);
+        var lv = h.tagName === 'H3' ? 'lv3' : 'lv2';
+        [[ul, links], [ul2, null]].forEach(function (pair) {
+          var li = document.createElement('li');
+          li.className = lv;
+          var a = document.createElement('a');
+          a.href = '#' + h.id;
+          a.textContent = h.textContent.trim();
+          a.addEventListener('click', function (e) {
+            e.preventDefault();
+            jump(h);
+          });
+          li.appendChild(a);
+          pair[0].appendChild(li);
+          if (pair[1]) pair[1].push(a);
         });
-        li.appendChild(a);
-        ul.appendChild(li);
-        links.push(a);
       });
+
       document.body.appendChild(nav);
+      if (body.firstChild) body.insertBefore(det, body.firstChild);
+      else body.appendChild(det);
+
+      // 浮层里跟着滚动高亮当前一节
       var onScroll = function () {
         var cur = 0;
         for (var i = 0; i < hs.length; i++) {

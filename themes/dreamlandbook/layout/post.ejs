@@ -15,11 +15,7 @@
   };
 %>
 <script type="application/ld+json"><%- JSON.stringify(ld) %></script>
-<%- css('lib/tocbot/tocbot.min.css') %>
-<!-- toc -->
-<% if (toc(page.content).length !== 0) { %>
-    <%- partial('_partial/toc') %>
-<% } %>
+<!-- 目录由 reader.js 的 .sqc-toc 提供，主题自带的 tocbot 目录已停用（右侧会叠成两列） -->
 <section class="rounded-sm px-6 pb-12 max-w-6xl mx-auto md:px-12 bg-background bg-opacity-80 dark:bg-opacity-80 dark:bg-background-dark">
 <%
   // 从正文里取第一张图作为封面
@@ -955,4 +951,3 @@
 </section>
 <!-- js inspect -->
 <%- partial('_plugins/code_unfold') %>
-<%- partial('_plugins/tocbot') %>
