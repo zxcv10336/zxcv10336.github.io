@@ -419,6 +419,59 @@ async function fetchSiteMeta(rawUrl) {
   return meta
 }
 
+// ---------------- 群组：多人会话 ----------------
+// 三张文档集合：groups 群本体、groupusers 成员与已读位置、groupmsgs 消息。
+// 消息和私信一样用 encDm 加密落库，接口只把明文回给群成员。
+const GROUP_MAX_MEMBERS = 60
+
+async function groupOf(gid) {
+  const r = await api('/commands', { commands: [{ find: 'groups', filter: { _id: gid }, limit: 1 }] })
+  return firstBatch(r)[0] || null
+}
+
+async function groupMembers(gid) {
+  const r = await api('/commands', {
+    commands: [{ find: 'groupusers', filter: { gid, gone: { $ne: true } }, sort: { joinedAt: 1 }, limit: 200 }]
+  })
+  return firstBatch(r)
+}
+
+/** 成员表里的一行；不在群里返回 null。 */
+async function groupSeat(gid, uid) {
+  const r = await api('/commands', { commands: [{ find: 'groupusers', filter: { gid, uid }, limit: 1 }] })
+  const row = firstBatch(r)[0]
+  if (!row || row.gone) return null
+  return row
+}
+
+async function groupPublic(gid, g, me, seats) {
+  const rows = seats || await groupMembers(gid)
+  const ids = rows.map((x) => x.uid).filter(Boolean)
+  const amap = {}
+  if (ids.length) {
+    try {
+      const ur = await api('/commands', { commands: [{ find: 'users', filter: { _id: { $in: ids } }, limit: 200 }] })
+      firstBatch(ur).forEach((u) => { amap[u._id] = { name: u.name || '', avatar: u.avatar || '', role: u.role || 'user' } })
+    } catch (e) { /* 头像取不到不影响 */ }
+  }
+  return {
+    gid,
+    name: g.name || '群聊',
+    avatar: g.avatar || '',
+    ownerUid: g.ownerUid || '',
+    isOwner: (g.ownerUid || '') === me,
+    members: rows.map((x) => ({
+      uid: x.uid,
+      name: (amap[x.uid] || {}).name || x.name || '',
+      avatar: (amap[x.uid] || {}).avatar || '',
+      role: (amap[x.uid] || {}).role || 'user',
+      owner: x.uid === (g.ownerUid || '')
+    })),
+    createdAt: num(g.createdAt),
+    updatedAt: num(g.updatedAt)
+  }
+}
+
 async function main(event) {
   const body = event && typeof event === 'object' ? event : {}
   if (!Object.keys(body).length) return { statusCode: 204, headers: CORS, body: '' }
@@ -847,10 +900,21 @@ async function main(event) {
       const blkMe = await blockedOrNull(me)
       if (blkMe) return out(403, { ok: false, error: 'blocked', reason: blkMe.reason })
       const toUid = clean(body.toUid, 60)
-      const peer = await userById(toUid)
+      let peer = await userById(toUid)
+      let toGroup = ''
+      if (!peer) {
+        // 群里的附件：toUid 传的是群号，成员才能传
+        const g = await groupOf(toUid)
+        if (g) {
+          const seat = await groupSeat(toUid, me._id)
+          if (!seat) return out(403, { ok: false, error: 'not_member' })
+          toGroup = toUid
+          peer = { _id: toUid }
+        }
+      }
       if (!peer) return out(404, { ok: false, error: 'no_user' })
       if (peer._id === me._id) return out(400, { ok: false, error: 'self' })
-      const blkPeer = await blockedOrNull(peer)
+      const blkPeer = toGroup ? null : await blockedOrNull(peer)
       if (blkPeer) return out(403, { ok: false, error: 'peer_blocked' })
       const size = num(body.size)
       if (size > 20 * 1024 * 1024) return out(413, { ok: false, error: 'file_too_large' })
@@ -1555,6 +1619,339 @@ async function main(event) {
         }
       }
       return out(200, { ok: true, data: { notes } })
+    }
+
+    // ---------------- 群组：多人会话 ----------------
+    if (action === 'groupcreate') {
+      const t = clean(body.token, 120)
+      const s0 = await findSession(t)
+      if (!s0) return out(401, { ok: false, error: 'session_expired' })
+      const me = await userById(s0.uid)
+      if (!me) return out(401, { ok: false, error: 'session_expired' })
+      const name = clean(body.name, 24) || (me.name || '我') + '的群'
+      const raw = Array.isArray(body.uids) ? body.uids : []
+      const uids = []
+      for (const u of raw.slice(0, GROUP_MAX_MEMBERS - 1)) {
+        const id = clean(String(u), 60)
+        if (id && id !== me._id && uids.indexOf(id) < 0) uids.push(id)
+      }
+      const valid = []
+      for (const id of uids) {
+        const u = await userById(id)
+        if (u) valid.push({ uid: id, name: u.name || '' })
+      }
+      const now = Date.now()
+      const gidr = await api('/commands', {
+        commands: [{
+          insert: 'groups',
+          documents: [{
+            name, ownerUid: me._id, avatar: '',
+            members: [me._id].concat(valid.map((x) => x.uid)),
+            createdAt: now, updatedAt: now, lastAt: now
+          }]
+        }]
+      })
+      const gidOut = ((((gidr.list || [])[0] || [])[0] || {}).cursor || {}).insertedIds?.[0] || ''
+      if (!gidOut) return out(500, { ok: false, error: 'create_failed' })
+      const seats = [{ gid: gidOut, uid: me._id, name: me.name || '', joinedAt: now, lastRead: now, muted: false }]
+      valid.forEach((x) => seats.push({ gid: gidOut, uid: x.uid, name: x.name, joinedAt: now, lastRead: 0, muted: false }))
+      await api('/commands', { commands: [{ insert: 'groupusers', documents: seats }] })
+      await api('/commands', {
+        commands: [{
+          insert: 'groupmsgs',
+          documents: [{
+            gid: gidOut, fromUid: me._id, fromName: me.name || '',
+            content: encDm('[:sys:] ' + (me.name || '群主') + ' 建了群「' + name + '」'), enc: true,
+            kind: 'sys', createdAt: now
+          }]
+        }]
+      })
+      return out(200, { ok: true, data: { gid: gidOut, name } })
+    }
+
+    if (action === 'grouplist') {
+      const t = clean(body.token, 120)
+      const s0 = await findSession(t)
+      if (!s0) return out(401, { ok: false, error: 'session_expired' })
+      const me = s0.uid
+      const mine = await api('/commands', {
+        commands: [{ find: 'groupusers', filter: { uid: me, gone: { $ne: true } }, limit: 200 }]
+      })
+      const seats = firstBatch(mine)
+      if (!seats.length) return out(200, { ok: true, data: { items: [], unread: 0 } })
+      const gids = seats.map((x) => x.gid).filter(Boolean)
+      const gr = await api('/commands', {
+        commands: [{ find: 'groups', filter: { _id: { $in: gids } }, limit: 200 }]
+      })
+      const groups = {}
+      firstBatch(gr).forEach((g) => { groups[g._id] = g })
+      const msgs = await api('/commands', {
+        commands: [{ find: 'groupmsgs', filter: { gid: { $in: gids } }, sort: { createdAt: -1 }, limit: 400 }]
+      })
+      const last = {}
+      const unread = {}
+      firstBatch(msgs).forEach((m) => {
+        if (!last[m.gid]) last[m.gid] = m
+        const seat = seats.find((x) => x.gid === m.gid)
+        const since = seat ? num(seat.lastRead) : 0
+        if (m.fromUid !== me && num(m.createdAt) > since && (m.kind || 'text') !== 'sys') {
+          unread[m.gid] = (unread[m.gid] || 0) + 1
+        }
+      })
+      const items = gids.filter((gid) => groups[gid]).map((gid) => {
+        const g = groups[gid]
+        const lm = last[gid]
+        return {
+          gid,
+          name: g.name || '群聊',
+          avatar: g.avatar || '',
+          memberCount: (g.members || []).length,
+          isOwner: (g.ownerUid || '') === me,
+          last: lm ? decDm(lm.content || '') : '',
+          lastFrom: lm ? (lm.fromName || '') : '',
+          lastKind: lm ? (lm.kind || 'text') : 'text',
+          at: lm ? num(lm.createdAt) : num(g.createdAt),
+          unread: unread[gid] || 0
+        }
+      })
+      items.sort((a, b) => b.at - a.at)
+      const total = items.reduce((n, x) => n + x.unread, 0)
+      return out(200, { ok: true, data: { items, unread: total } })
+    }
+
+    if (action === 'groupthread') {
+      const t = clean(body.token, 120)
+      const s0 = await findSession(t)
+      if (!s0) return out(401, { ok: false, error: 'session_expired' })
+      const me = s0.uid
+      const gid = clean(body.gid, 60)
+      if (!gid) return out(400, { ok: false, error: 'missing_gid' })
+      const g = await groupOf(gid)
+      if (!g) return out(404, { ok: false, error: 'no_group' })
+      const seat = await groupSeat(gid, me)
+      if (!seat) return out(403, { ok: false, error: 'not_member' })
+      const r = await api('/commands', {
+        commands: [{ find: 'groupmsgs', filter: { gid }, sort: { createdAt: -1 }, limit: 200 }]
+      })
+      const rows = firstBatch(r).reverse()
+      const now = Date.now()
+      try {
+        await api('/commands', {
+          commands: [{ update: 'groupusers', updates: [{ q: { gid, uid: me }, u: { $set: { lastRead: now } }, multi: true }] }]
+        })
+      } catch (e) { /* 已读位置写失败不影响读 */ }
+      const info = await groupPublic(gid, g, me, null)
+      return out(200, {
+        ok: true,
+        data: {
+          group: info,
+          items: rows.map((m) => ({
+            id: m._id,
+            mine: m.fromUid === me,
+            fromUid: m.fromUid || '',
+            fromName: m.fromName || '',
+            content: decDm(m.content || ''),
+            createdAt: num(m.createdAt),
+            kind: m.kind || 'text',
+            fileId: m.fileId || '',
+            fileName: m.fileName || '',
+            fileSize: num(m.fileSize),
+            lat: num(m.locLat),
+            lng: num(m.locLng),
+            place: m.locName || ''
+          }))
+        }
+      })
+    }
+
+    if (action === 'groupsend') {
+      const t = clean(body.token, 120)
+      const s0 = await findSession(t)
+      if (!s0) return out(401, { ok: false, error: 'session_expired' })
+      const me = await userById(s0.uid)
+      if (!me) return out(401, { ok: false, error: 'session_expired' })
+      const blkMe = await blockedOrNull(me)
+      if (blkMe) return out(403, { ok: false, error: 'blocked', reason: blkMe.reason })
+      const gid = clean(body.gid, 60)
+      if (!gid) return out(400, { ok: false, error: 'missing_gid' })
+      const g = await groupOf(gid)
+      if (!g) return out(404, { ok: false, error: 'no_group' })
+      const seat = await groupSeat(gid, me._id)
+      if (!seat) return out(403, { ok: false, error: 'not_member' })
+      const kind = ['image', 'file', 'location', 'voice'].indexOf(String(body.kind || '')) >= 0 ? String(body.kind) : 'text'
+      const content = clean(body.content, 1000)
+      let fileName = clean(body.fileName, 120)
+      let fileSize = num(body.fileSize)
+      let dataUrl = ''
+      const preFileId = clean(body.fileId, 60)
+      if (kind === 'image' || kind === 'file' || kind === 'voice') {
+        if (preFileId) {
+          const pf = await api('/commands', { commands: [{ find: 'dmfiles', filter: { _id: preFileId }, limit: 1 }] })
+          const pd = firstBatch(pf)[0]
+          if (!pd || pd.fromUid !== me._id) return out(404, { ok: false, error: 'no_file' })
+          fileName = pd.name || fileName
+          fileSize = num(pd.size) || fileSize
+        } else {
+          const raw = String(body.data || '')
+          if (!raw || raw.length > 900000) return out(413, { ok: false, error: 'file_too_large' })
+          if (!/^data:[a-zA-Z0-9.+\/-]+;base64,/.test(raw)) return out(400, { ok: false, error: 'bad_file' })
+          dataUrl = raw
+        }
+      }
+      if (kind === 'text' && !content) return out(400, { ok: false, error: 'missing_content' })
+      if (kind === 'location' && !content) return out(400, { ok: false, error: 'missing_content' })
+      const now = Date.now()
+      let fileId = preFileId || ''
+      if (dataUrl) {
+        const fr = await api('/collections/dmfiles/documents', {
+          data: [{ fromUid: me._id, toUid: gid, name: fileName, size: fileSize, data: encDm(dataUrl), createdAt: now }]
+        })
+        fileId = (fr.insertedIds || [])[0] || ''
+      }
+      const label = kind === 'image' ? '[图片]' : kind === 'voice' ? '[语音]'
+        : kind === 'file' ? ('[文件] ' + (fileName || '')) : content
+      const doc = {
+        gid, fromUid: me._id, fromName: me.name || '',
+        content: encDm(label), enc: true, kind, createdAt: now
+      }
+      if (fileId) { doc.fileId = fileId; doc.fileName = fileName; doc.fileSize = fileSize }
+      if (kind === 'location') {
+        doc.locLat = num(body.lat); doc.locLng = num(body.lng); doc.locName = clean(body.place, 120)
+      }
+      const r = await api('/commands', { commands: [{ insert: 'groupmsgs', documents: [doc] }] })
+      try {
+        await api('/commands', {
+          commands: [{ update: 'groups', updates: [{ q: { _id: gid }, u: { $set: { lastAt: now, updatedAt: now } }, multi: false }] }]
+        })
+      } catch (e) { /* 群时间戳更新失败不影响发送 */ }
+      const id = ((r.list || [])[0] || [])[0] && ((r.list[0])[0].cursor || {}).insertedIds
+      return out(200, { ok: true, data: { id: (id && id[0]) || '', createdAt: now } })
+    }
+
+    if (action === 'groupinfo') {
+      const t = clean(body.token, 120)
+      const s0 = await findSession(t)
+      if (!s0) return out(401, { ok: false, error: 'session_expired' })
+      const gid = clean(body.gid, 60)
+      const g = await groupOf(gid)
+      if (!g) return out(404, { ok: false, error: 'no_group' })
+      const seat = await groupSeat(gid, s0.uid)
+      if (!seat) return out(403, { ok: false, error: 'not_member' })
+      return out(200, { ok: true, data: await groupPublic(gid, g, s0.uid, null) })
+    }
+
+    if (action === 'groupadd') {
+      const t = clean(body.token, 120)
+      const s0 = await findSession(t)
+      if (!s0) return out(401, { ok: false, error: 'session_expired' })
+      const gid = clean(body.gid, 60)
+      const g = await groupOf(gid)
+      if (!g) return out(404, { ok: false, error: 'no_group' })
+      if ((g.ownerUid || '') !== s0.uid) return out(403, { ok: false, error: 'not_owner' })
+      const members = g.members || []
+      const raw = Array.isArray(body.uids) ? body.uids : []
+      const added = []
+      for (const u of raw) {
+        if (members.length + added.length >= GROUP_MAX_MEMBERS) break
+        const id = clean(String(u), 60)
+        if (!id || members.indexOf(id) >= 0 || added.indexOf(id) >= 0) continue
+        const uu = await userById(id)
+        if (!uu) continue
+        added.push(id)
+        const seat = await groupSeat(gid, id)
+        if (seat) {
+          await api('/commands', {
+            commands: [{ update: 'groupusers', updates: [{ q: { gid, uid: id }, u: { $set: { gone: false, lastRead: 0 } }, multi: true }] }]
+          })
+        } else {
+          await api('/commands', {
+            commands: [{ insert: 'groupusers', documents: [{ gid, uid: id, name: uu.name || '', joinedAt: Date.now(), lastRead: 0, muted: false }] }]
+          })
+        }
+        await api('/commands', {
+          commands: [{
+            insert: 'groupmsgs',
+            documents: [{
+              gid, fromUid: s0.uid, fromName: '', kind: 'sys', createdAt: Date.now(),
+              content: encDm('[:sys:] ' + (uu.name || '有人') + ' 加入了群聊'), enc: true
+            }]
+          }]
+        })
+      }
+      if (added.length) {
+        await api('/commands', {
+          commands: [{ update: 'groups', updates: [{ q: { _id: gid }, u: { $set: { members: members.concat(added), updatedAt: Date.now() } }, multi: false }] }]
+        })
+      }
+      return out(200, { ok: true, data: { added } })
+    }
+
+    if (action === 'groupkick') {
+      const t = clean(body.token, 120)
+      const s0 = await findSession(t)
+      if (!s0) return out(401, { ok: false, error: 'session_expired' })
+      const gid = clean(body.gid, 60)
+      const g = await groupOf(gid)
+      if (!g) return out(404, { ok: false, error: 'no_group' })
+      if ((g.ownerUid || '') !== s0.uid) return out(403, { ok: false, error: 'not_owner' })
+      const uid = clean(body.uid, 60)
+      if (!uid || uid === s0.uid) return out(400, { ok: false, error: 'bad_uid' })
+      await api('/commands', {
+        commands: [{ update: 'groupusers', updates: [{ q: { gid, uid }, u: { $set: { gone: true } }, multi: true }] }]
+      })
+      const members = (g.members || []).filter((x) => x !== uid)
+      await api('/commands', {
+        commands: [{ update: 'groups', updates: [{ q: { _id: gid }, u: { $set: { members, updatedAt: Date.now() } }, multi: false }] }]
+      })
+      return out(200, { ok: true })
+    }
+
+    if (action === 'groupquit') {
+      const t = clean(body.token, 120)
+      const s0 = await findSession(t)
+      if (!s0) return out(401, { ok: false, error: 'session_expired' })
+      const gid = clean(body.gid, 60)
+      const g = await groupOf(gid)
+      if (!g) return out(404, { ok: false, error: 'no_group' })
+      if ((g.ownerUid || '') === s0.uid) return out(403, { ok: false, error: 'owner_quit' })
+      await api('/commands', {
+        commands: [{ update: 'groupusers', updates: [{ q: { gid, uid: s0.uid }, u: { $set: { gone: true } }, multi: true }] }]
+      })
+      const members = (g.members || []).filter((x) => x !== s0.uid)
+      await api('/commands', {
+        commands: [{ update: 'groups', updates: [{ q: { _id: gid }, u: { $set: { members, updatedAt: Date.now() } }, multi: false }] }]
+      })
+      return out(200, { ok: true })
+    }
+
+    if (action === 'grouprename') {
+      const t = clean(body.token, 120)
+      const s0 = await findSession(t)
+      if (!s0) return out(401, { ok: false, error: 'session_expired' })
+      const gid = clean(body.gid, 60)
+      const g = await groupOf(gid)
+      if (!g) return out(404, { ok: false, error: 'no_group' })
+      if ((g.ownerUid || '') !== s0.uid) return out(403, { ok: false, error: 'not_owner' })
+      const name = clean(body.name, 24)
+      if (!name) return out(400, { ok: false, error: 'missing_name' })
+      await api('/commands', {
+        commands: [{ update: 'groups', updates: [{ q: { _id: gid }, u: { $set: { name, updatedAt: Date.now() } }, multi: false }] }]
+      })
+      return out(200, { ok: true })
+    }
+
+    if (action === 'groupdel') {
+      const t = clean(body.token, 120)
+      const s0 = await findSession(t)
+      if (!s0) return out(401, { ok: false, error: 'session_expired' })
+      const gid = clean(body.gid, 60)
+      const g = await groupOf(gid)
+      if (!g) return out(404, { ok: false, error: 'no_group' })
+      if ((g.ownerUid || '') !== s0.uid) return out(403, { ok: false, error: 'not_owner' })
+      await api('/commands', { commands: [{ delete: 'groups', deletes: [{ q: { _id: gid }, multi: false }] }] })
+      await api('/commands', { commands: [{ delete: 'groupusers', deletes: [{ q: { gid }, multi: true }] }] })
+      await api('/commands', { commands: [{ delete: 'groupmsgs', deletes: [{ q: { gid }, multi: true }] }] })
+      return out(200, { ok: true })
     }
 
     if (action === 'userdel') {
