@@ -644,6 +644,10 @@ async function main(event) {
             page: n.page || '',
             commentId: n.commentId || '',
             fromName: n.fromName || '',
+            mid: n.mid || '',
+            submissionId: n.submissionId || '',
+            status: n.status || '',
+            fromUid: n.fromUid || '',
             excerpt: n.excerpt || '',
             createdAt: num(n.createdAt),
             read: !!n.read
@@ -1050,7 +1054,25 @@ async function main(event) {
           createdAt: now, reviewedAt: 0
         }]
       })
-      return out(200, { ok: true, data: { id: (r.insertedIds || [])[0], createdAt: now } })
+      const subId = (r.insertedIds || [])[0]
+      // 通知博主：有新稿子进待审队列（App 首页胶囊与消息页都能看到）
+      try {
+        await ensureCollection('notices')
+        const admins = await findUsers({ role: 'admin' }, 20)
+        const rows = admins.filter((a) => a._id !== me._id).map((a) => ({
+          uid: a._id,
+          kind: 'submit',
+          page: '/admin/',
+          submissionId: subId,
+          fromName: me.name || '',
+          fromUid: me._id,
+          excerpt: title,
+          createdAt: now,
+          read: false
+        }))
+        if (rows.length) await api('/collections/notices/documents', { data: rows })
+      } catch (e) { /* 通知失败不影响投稿本身 */ }
+      return out(200, { ok: true, data: { id: subId, createdAt: now } })
     }
 
     if (action === 'submitlist') {
@@ -1111,6 +1133,28 @@ async function main(event) {
           }]
         }]
       })
+      // 通知投稿者：通过或退回（退回写明原因）
+      try {
+        const targetUid = oneRow.uid
+        if (targetUid) {
+          await ensureCollection('notices')
+          const label = oneRow.title || oneRow.text || '投稿'
+          await api('/collections/notices/documents', {
+            data: [{
+              uid: targetUid,
+              kind: 'review',
+              page: '/admin/',
+              submissionId: id,
+              status: approve ? 'published' : 'rejected',
+              fromName: '博主',
+              fromUid: '',
+              excerpt: approve ? label : (label + (reason ? ' · ' + reason : '')),
+              createdAt: now,
+              read: false
+            }]
+          })
+        }
+      } catch (e) { /* 通知失败不影响审核 */ }
       return out(200, { ok: true, status: approve ? 'published' : 'rejected' })
     }
 

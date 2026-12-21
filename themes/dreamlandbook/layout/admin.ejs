@@ -538,12 +538,22 @@
         ? items.length + ' 条未读'
         : '没有未读消息';
       el('msg-read').hidden = !items.length;
+      var KIND_TEXT = {
+        reply: '回复了你', comment: '评论了文章',
+        momcomment: '评论了你的说说', momreply: '回复了你的说说评论',
+        like: '赞了你的说说', follow: '关注了你',
+        submit: '投了稿', review: '审核结果'
+      };
       msgList.innerHTML = items.slice(0, 20).map(function (n) {
-        var href = n.page ? esc(n.page) + (n.commentId ? '#c-' + esc(n.commentId) : '') : '#';
+        // 投稿和审核结果直接滚到投稿区，别打开一个空页面
+        var isSub = n.kind === 'submit' || n.kind === 'review';
+        var href = isSub ? '#adm-subs'
+          : (n.page ? esc(n.page) + (n.commentId ? '#c-' + esc(n.commentId) : '') : '#');
         return '<a class="adm-msg' + (n.read ? '' : ' is-new') + '" data-notice="' + esc(n.id) + '"'
-          + ' href="' + href + '" target="_blank" rel="noopener" title="点开跳到这条评论">' +
+          + ' href="' + href + '"' + (isSub ? '' : ' target="_blank" rel="noopener"')
+          + ' title="' + (isSub ? '点开去投稿区' : '点开跳到这条评论') + '">' +
           '<div class="adm-msg-head"><b>' + esc(n.fromName) + '</b>' +
-            '<span class="adm-mini">' + (n.kind === 'reply' ? '回复了你' : '评论了文章') + '</span>' +
+            '<span class="adm-mini">' + (KIND_TEXT[n.kind] || '有新消息') + '</span>' +
             '<time>' + fmt(n.createdAt) + '</time></div>' +
           '<div class="adm-msg-body">' + esc(n.excerpt) + '</div>' +
           '<div class="adm-item-page">' + esc(n.page) + '</div>' +
