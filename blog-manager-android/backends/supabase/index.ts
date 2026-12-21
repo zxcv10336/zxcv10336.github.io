@@ -1701,14 +1701,16 @@ async function main(event) {
       const items = gids.filter((gid) => groups[gid]).map((gid) => {
         const g = groups[gid]
         const lm = last[gid]
+        const lmText = lm ? decDm(lm.content || '').replace(/^\[:sys:\]\s*/, '') : ''
+        const lmSys = !!lm && (lm.kind || 'text') === 'sys'
         return {
           gid,
           name: g.name || '群聊',
           avatar: g.avatar || '',
           memberCount: (g.members || []).length,
           isOwner: (g.ownerUid || '') === me,
-          last: lm ? decDm(lm.content || '') : '',
-          lastFrom: lm ? (lm.fromName || '') : '',
+          last: lmText,
+          lastFrom: lmSys ? '' : (lm.fromName || ''),
           lastKind: lm ? (lm.kind || 'text') : 'text',
           at: lm ? num(lm.createdAt) : num(g.createdAt),
           unread: unread[gid] || 0
