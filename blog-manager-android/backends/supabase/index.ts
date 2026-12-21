@@ -869,10 +869,27 @@ async function main(event) {
         })
       } catch (e) { /* 忽略 */ }
       const peer = await userById(withUid)
+      // 关系一次性回给客户端：能不能打电话、陌生人还剩几条额度，全靠这里，
+      // 缺了它 App 只能当「没互关」，互关了还拦通话。
+      let relFollowing = false, relFollowedBy = false
+      try {
+        relFollowing = firstBatch(await api('/commands', {
+          commands: [{ find: 'follows', filter: { _id: me + '_' + withUid }, limit: 1 }]
+        })).length > 0
+        relFollowedBy = firstBatch(await api('/commands', {
+          commands: [{ find: 'follows', filter: { _id: withUid + '_' + me }, limit: 1 }]
+        })).length > 0
+      } catch (e) { }
+      const relMutual = relFollowing && relFollowedBy
+      const sentByMe = rows.filter((d) => d.fromUid === me && (d.kind || 'text') !== 'call').length
       return out(200, {
         ok: true,
         data: {
           peer: peer ? { uid: peer._id, name: peer.name || '', avatar: peer.avatar || '', role: peer.role || 'user' } : { uid: withUid, name: '', avatar: '' },
+          relation: {
+            following: relFollowing, followedBy: relFollowedBy, mutual: relMutual,
+            limited: !relMutual, canSend: relMutual || sentByMe === 0
+          },
           items: rows.map((d) => ({
             id: d._id,
             mine: d.fromUid === me,
@@ -1514,7 +1531,7 @@ async function main(event) {
       const f2 = firstBatch(await api('/commands', {
         commands: [{ find: 'follows', filter: { a: peer._id, b: me._id }, limit: 1 }]
       })).length > 0
-      if (!f1 || !f2) return out(403, { ok: false, error: 'not_friend' })
+      if (!f1 || !f2) return out(403, { ok: false, error: 'not_friend', message: '你们还没互相关注，先关注对方、对方回关后才能语音通话' })
       await ensureCollection('calls')
       const now = Date.now()
       // 一分钟内还响着的那通就沿用，别一键点出好几通幽灵电话
@@ -1705,6 +1722,17 @@ async function main(event) {
       const ids = page.map((m) => (m.__fwd ? (m.mid || m._id) : m._id)).filter(Boolean)
       const callerMl = body.token ? await resolveCaller(clean(body.token, 120)) : { admin: false, user: null }
       const meMl = callerMl.user
+      // 头像角标要身份：说说本身只存了作者昵称，role 每次按 uid 回查用户表
+      const roleMl = {}
+      const whoMl = Array.from(new Set(page.map((m) => m.uid).filter(Boolean)))
+      if (whoMl.length) {
+        try {
+          const ur = firstBatch(await api('/commands', {
+            commands: [{ find: 'users', filter: { _id: { $in: whoMl.slice(0, 200) } }, limit: 200 }]
+          }))
+          ur.forEach((u) => { roleMl[u._id] = u.role || 'user' })
+        } catch (e) { /* 查不到就当普通读者 */ }
+      }
       const likeN = {}, favN = {}, cmtN = {}, myL = {}, myF = {}
       if (ids.length) {
         try {
@@ -1734,6 +1762,7 @@ async function main(event) {
             id: m._id, mid: key, kind: 'forward',
             text: m.text || '', images: [], src: m.src || null,
             uid: m.uid || '', name: m.name || '读者', avatar: m.avatar || '',
+            role: roleMl[m.uid] || 'user',
             vis: m.vis || 'public', createdAt: num(m.createdAt),
             likeCount: likeN[key] || 0, favCount: favN[key] || 0, commentCount: cmtN[key] || 0,
             myLike: !!myL[key], myFav: !!myF[key]
@@ -1743,6 +1772,7 @@ async function main(event) {
           id: m._id, mid: m._id, kind: 'moment',
           text: m.text || '', images: Array.isArray(m.images) ? m.images : [],
           uid: m.uid || '', name: m.name || '读者', avatar: m.avatar || '',
+          role: roleMl[m.uid] || 'user',
           createdAt: num(m.createdAt), likes: likeN[m._id] || 0,
           likeCount: likeN[m._id] || 0, favCount: favN[m._id] || 0, commentCount: cmtN[m._id] || 0,
           myLike: !!myL[m._id], myFav: !!myF[m._id]
@@ -1924,6 +1954,49 @@ async function main(event) {
       } catch (e) { forwards = [] }
       const likes = await findMoments(likeIds)
       const favs = await findMoments(favIds)
+      // 头像角标：这几栏的作者身份统一回查一次用户表，别让编辑的星掉成普通人
+      try {
+        const whoUp = Array.from(new Set([]
+          .concat(moments.map((x) => x.uid), forwards.map((x) => x.uid),
+            likes.map((x) => x.uid), favs.map((x) => x.uid))
+          .filter(Boolean)))
+        const rmap = {}
+        if (whoUp.length) {
+          const ur = firstBatch(await api('/commands', {
+            commands: [{ find: 'users', filter: { _id: { $in: whoUp.slice(0, 200) } }, limit: 200 }]
+          }))
+          ur.forEach((u) => { rmap[u._id] = u.role || 'user' })
+        }
+        const fixRole = (arr) => arr.forEach((x) => {
+          x.role = rmap[x.uid] || (x.uid === user._id ? (user.role || 'user') : 'user')
+        })
+        fixRole(moments); fixRole(forwards); fixRole(likes); fixRole(favs)
+      } catch (e) {
+        [moments, forwards, likes, favs].forEach((arr) => arr.forEach((x) => {
+          if (!x.role) x.role = x.uid === user._id ? (user.role || 'user') : 'user'
+        }))
+      }
+      // 关注数 / 粉丝数：只数还存在的账号，删号留下的僵尸关注不算人头
+      let followCount = 0, fansCount = 0
+      try {
+        const aliveCount = async (kind) => {
+          const fl = firstBatch(await api('/commands', {
+            commands: [{
+              find: 'follows',
+              filter: kind === 'followers' ? { b: user._id } : { a: user._id },
+              limit: 500
+            }]
+          }))
+          const ids = Array.from(new Set(fl.map((x) => (kind === 'followers' ? x.a : x.b)).filter(Boolean)))
+          if (!ids.length) return 0
+          const us = firstBatch(await api('/commands', {
+            commands: [{ find: 'users', filter: { _id: { $in: ids.slice(0, 500) } }, limit: 500 }]
+          }))
+          return us.length
+        }
+        followCount = await aliveCount('following')
+        fansCount = await aliveCount('followers')
+      } catch (e) { /* 计数失败不影响主页 */ }
       // 评论栏要带上「被评的那条说说说了什么」
       const onIds = myComments.map((c) => c.mid).filter(Boolean)
       let onMap = {}
@@ -1966,6 +2039,7 @@ async function main(event) {
             isMe: !!(meUp && meUp._id === user._id),
             following, followedBy,
             mutual: following && followedBy,
+            followCount, fansCount,
             privacy: {
               showForwards: pv.showForwards !== false,
               showLikes: pv.showLikes !== false,
