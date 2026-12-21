@@ -1468,6 +1468,220 @@ async function main(event) {
       return out(200, { ok: true })
     }
 
+    /* ================= 语音通话：信令 + 音频中继 =================
+      没有独立的 WebRTC 服务器，也没有推送通道：信令和语音块全放这套免费后端，
+      主叫和被叫各自轮询。通话记录在 calls，音频块在 callchunks，过期的自己清掉。 */
+
+    async function callDocById(id) {
+      const r = await api('/commands', { commands: [{ find: 'calls', filter: { _id: id }, limit: 1 }] })
+      return firstBatch(r)[0] || null
+    }
+
+    function callPublic(c) {
+      return {
+        id: c._id, from: c.from, to: c.to,
+        fromName: c.fromName || '', fromAvatar: c.fromAvatar || '',
+        state: c.state || 'ringing', offer: c.offer || '', answer: c.answer || '',
+        iceF: Array.isArray(c.iceF) ? c.iceF : [],
+        iceT: Array.isArray(c.iceT) ? c.iceT : [],
+        createdAt: num(c.createdAt), answeredAt: num(c.answeredAt), endedAt: num(c.endedAt)
+      }
+    }
+
+    async function setCall(id, patch) {
+      await api('/commands', {
+        commands: [{ update: 'calls', updates: [{ q: { _id: id }, u: { $set: patch }, multi: false }] }]
+      })
+    }
+
+    if (action === 'callstart') {
+      const t = clean(body.token, 120)
+      const s = t ? await findSession(t) : null
+      if (!s) return out(401, { ok: false, error: 'session_expired' })
+      const me = await userById(s.uid)
+      if (!me) return out(401, { ok: false, error: 'session_expired' })
+      const blkMe = await blockedOrNull(me)
+      if (blkMe) return out(403, { ok: false, error: 'blocked' })
+      const peer = await userById(clean(body.to, 60))
+      if (!peer) return out(404, { ok: false, error: 'no_user' })
+      if (peer._id === me._id) return out(400, { ok: false, error: 'self' })
+      const blkPeer = await blockedOrNull(peer)
+      if (blkPeer) return out(403, { ok: false, error: 'peer_blocked' })
+      // 只有互关好友能打通
+      const f1 = firstBatch(await api('/commands', {
+        commands: [{ find: 'follows', filter: { a: me._id, b: peer._id }, limit: 1 }]
+      })).length > 0
+      const f2 = firstBatch(await api('/commands', {
+        commands: [{ find: 'follows', filter: { a: peer._id, b: me._id }, limit: 1 }]
+      })).length > 0
+      if (!f1 || !f2) return out(403, { ok: false, error: 'not_friend' })
+      await ensureCollection('calls')
+      const now = Date.now()
+      // 一分钟内还响着的那通就沿用，别一键点出好几通幽灵电话
+      const recent = firstBatch(await api('/commands', {
+        commands: [{ find: 'calls', filter: { from: me._id, to: peer._id, state: 'ringing' }, sort: { createdAt: -1 }, limit: 1 }]
+      }))[0]
+      if (recent && now - num(recent.createdAt) < 60000) return out(200, { ok: true, data: { id: recent._id } })
+      const r = await api('/collections/calls/documents', {
+        data: [{
+          from: me._id, to: peer._id, fromName: me.name || '', fromAvatar: me.avatar || '',
+          state: 'ringing', offer: '', answer: '', iceF: [], iceT: [],
+          createdAt: now, answeredAt: 0, endedAt: 0
+        }]
+      })
+      // 顺手把两人更早的僵尸响铃标掉，省得来电看守一直查
+      await api('/commands', {
+        commands: [{ update: 'calls', updates: [{ q: { state: 'ringing', createdAt: { $lt: now - 120000 } }, u: { $set: { state: 'missed', endedAt: now } }, multi: true }] }]
+      }).catch(() => {})
+      return out(200, { ok: true, data: { id: (r.insertedIds || [])[0] } })
+    }
+
+    if (action === 'callstate') {
+      const t = clean(body.token, 120)
+      const s = t ? await findSession(t) : null
+      if (!s) return out(401, { ok: false, error: 'session_expired' })
+      const c = await callDocById(clean(body.id, 60))
+      if (!c) return out(404, { ok: false, error: 'missing' })
+      if (c.from !== s.uid && c.to !== s.uid && !s.admin) return out(403, { ok: false, error: 'forbidden' })
+      return out(200, { ok: true, data: callPublic(c) })
+    }
+
+    /** 有没有人在打给我：只认 60 秒内还在响的。 */
+    if (action === 'callincoming') {
+      const t = clean(body.token, 120)
+      const s = t ? await findSession(t) : null
+      if (!s) return out(401, { ok: false, error: 'session_expired' })
+      const now = Date.now()
+      const rows = firstBatch(await api('/commands', {
+        commands: [{ find: 'calls', filter: { to: s.uid, state: 'ringing', createdAt: { $gt: now - 60000 } }, sort: { createdAt: -1 }, limit: 1 }]
+      }))
+      const c = rows[0]
+      if (!c) return out(200, { ok: true, data: null })
+      const caller = await userById(c.from)
+      if (caller) {
+        c.fromName = c.fromName || caller.name || ''
+        c.fromAvatar = c.fromAvatar || caller.avatar || ''
+      }
+      return out(200, { ok: true, data: callPublic(c) })
+    }
+
+    if (action === 'calloffer') {
+      const t = clean(body.token, 120)
+      const s = t ? await findSession(t) : null
+      if (!s) return out(401, { ok: false, error: 'session_expired' })
+      const id = clean(body.id, 60)
+      const c = await callDocById(id)
+      if (!c) return out(404, { ok: false, error: 'missing' })
+      if (c.from !== s.uid) return out(403, { ok: false, error: 'forbidden' })
+      await setCall(id, { offer: String(body.offer || '').slice(0, 20000) })
+      return out(200, { ok: true })
+    }
+
+    if (action === 'callanswer') {
+      const t = clean(body.token, 120)
+      const s = t ? await findSession(t) : null
+      if (!s) return out(401, { ok: false, error: 'session_expired' })
+      const id = clean(body.id, 60)
+      const c = await callDocById(id)
+      if (!c) return out(404, { ok: false, error: 'missing' })
+      if (c.to !== s.uid) return out(403, { ok: false, error: 'forbidden' })
+      await setCall(id, {
+        answer: String(body.answer || '').slice(0, 20000),
+        state: 'answered', answeredAt: Date.now()
+      })
+      return out(200, { ok: true })
+    }
+
+    if (action === 'callice') {
+      const t = clean(body.token, 120)
+      const s = t ? await findSession(t) : null
+      if (!s) return out(401, { ok: false, error: 'session_expired' })
+      const id = clean(body.id, 60)
+      const c = await callDocById(id)
+      if (!c) return out(404, { ok: false, error: 'missing' })
+      if (c.from !== s.uid && c.to !== s.uid) return out(403, { ok: false, error: 'forbidden' })
+      const key = body.side === 'to' ? 'iceT' : 'iceF'
+      const list = Array.isArray(c[key]) ? c[key].slice(0, 60) : []
+      const cand = String(body.cand || '').slice(0, 2000)
+      if (cand) list.push({ m: clean(body.mid, 20) || '0', i: num(body.idx), c: cand })
+      await setCall(id, { [key]: list })
+      return out(200, { ok: true })
+    }
+
+    if (action === 'callend' || action === 'calldecline') {
+      const t = clean(body.token, 120)
+      const s = t ? await findSession(t) : null
+      if (!s) return out(401, { ok: false, error: 'session_expired' })
+      const id = clean(body.id, 60)
+      const c = await callDocById(id)
+      if (!c) return out(404, { ok: false, error: 'missing' })
+      if (c.from !== s.uid && c.to !== s.uid && !s.admin) return out(403, { ok: false, error: 'forbidden' })
+      if (['ended', 'declined', 'missed'].indexOf(String(c.state)) >= 0) return out(200, { ok: true })
+      const answered = num(c.answeredAt) > 0
+      const state = action === 'calldecline' ? 'declined' : (answered ? 'ended' : 'missed')
+      await setCall(id, { state, endedAt: Date.now() })
+      return out(200, { ok: true })
+    }
+
+    /** 上行一块语音：一个块一条文档，8000Hz μ-law 大约 320ms 一块。 */
+    if (action === 'callaudio') {
+      const t = clean(body.token, 120)
+      const s = t ? await findSession(t) : null
+      if (!s) return out(401, { ok: false, error: 'session_expired' })
+      const id = clean(body.id, 60)
+      const c = await callDocById(id)
+      if (!c) return out(404, { ok: false, error: 'missing' })
+      if (c.from !== s.uid && c.to !== s.uid) return out(403, { ok: false, error: 'forbidden' })
+      if (String(c.state) !== 'answered') return out(409, { ok: false, error: 'not_answered' })
+      const d = String(body.d || '')
+      if (!d || d.length > 200000) return out(413, { ok: false, error: 'too_large' })
+      await ensureCollection('callchunks')
+      await api('/collections/callchunks/documents', {
+        data: [{ callId: id, fromUid: s.uid, seq: num(body.seq), d, createdAt: Date.now() }]
+      })
+      // 顺手清掉两分钟前的块，别让免费额度被历史语音撑爆
+      if (Math.random() < 0.05) {
+        api('/commands', {
+          commands: [{ delete: 'callchunks', deletes: [{ q: { callId: id, createdAt: { $lt: Date.now() - 120000 } }, limit: 200 }] }]
+        }).catch(() => {})
+      }
+      return out(200, { ok: true })
+    }
+
+    /** 取对方刚说的：挂 5 秒长轮询，没新块就回空表，省得客户端一秒问几十次。 */
+    if (action === 'callaudiofetch') {
+      const t = clean(body.token, 120)
+      const s = t ? await findSession(t) : null
+      if (!s) return out(401, { ok: false, error: 'session_expired' })
+      const id = clean(body.id, 60)
+      const peer = clean(body.peer, 60)
+      if (!id || !peer) return out(400, { ok: false, error: 'missing_id' })
+      const c = await callDocById(id)
+      if (!c) return out(404, { ok: false, error: 'missing' })
+      if (c.from !== s.uid && c.to !== s.uid) return out(403, { ok: false, error: 'forbidden' })
+      const since = num(body.since)
+      const deadline = Date.now() + 5000
+      let items = []
+      while (true) {
+        items = firstBatch(await api('/commands', {
+          commands: [{
+            find: 'callchunks',
+            filter: { callId: id, fromUid: peer, seq: { $gt: since } },
+            sort: { seq: 1 },
+            limit: 40
+          }]
+        }))
+        if (items.length > 0) break
+        if (String(c.state) !== 'answered') break
+        if (Date.now() >= deadline) break
+        await new Promise((r2) => setTimeout(r2, 200))
+      }
+      return out(200, {
+        ok: true,
+        data: { items: items.map((x) => ({ seq: num(x.seq), d: x.d || '' })) }
+      })
+    }
+
     if (action === 'momentlist') {
       const size = Math.min(30, Math.max(5, Number(body.size) || 20))
       const skip = Math.max(0, Number(body.skip) || 0)
