@@ -1279,6 +1279,195 @@ async function main(event) {
       return out(200, { ok: true, data: { id: (r.insertedIds || [])[0], createdAt: now, status: 'pending' } })
     }
 
+    /* ---- 说说互动：点赞、收藏、评论（App 与网页共用） ---- */
+    if (action === 'momlike' || action === 'momfav') {
+      const t = clean(body.token, 120)
+      if (!t) return out(401, { ok: false, error: 'no_token' })
+      const s = await findSession(t)
+      if (!s) return out(401, { ok: false, error: 'session_expired' })
+      const me = await userById(s.uid)
+      if (!me) return out(401, { ok: false, error: 'session_expired' })
+      const mid = clean(body.id, 60)
+      if (!mid) return out(400, { ok: false, error: 'missing_id' })
+      const kind = action === 'momlike' ? 'like' : 'fav'
+      const target = firstBatch(await api('/commands', {
+        commands: [{ find: 'submissions', filter: { _id: mid }, limit: 1 }]
+      }))[0]
+      if (!target) return out(404, { ok: false, error: 'no_moment' })
+      await ensureCollection('mreact')
+      const mine = firstBatch(await api('/commands', {
+        commands: [{ find: 'mreact', filter: { mid, uid: me._id, kind }, limit: 1 }]
+      }))
+      const on = body.on !== false
+      if (on && !mine.length) {
+        await api('/collections/mreact/documents', {
+          data: [{ mid, uid: me._id, kind, createdAt: Date.now() }]
+        })
+        // 通知作者：赞和收藏都进通知栈
+        if (target.uid && target.uid !== me._id) {
+          try {
+            await ensureCollection('notices')
+            await api('/collections/notices/documents', {
+              data: [{
+                uid: target.uid,
+                kind: kind === 'like' ? 'like' : 'fav',
+                page: '/moments/',
+                mid,
+                fromName: me.name || '',
+                fromUid: me._id,
+                excerpt: String(target.text || '').slice(0, 40),
+                createdAt: Date.now(),
+                read: false
+              }]
+            })
+          } catch (e) { /* 通知失败不影响点赞 */ }
+        }
+      } else if (!on && mine.length) {
+        await api('/commands', {
+          commands: [{ delete: 'mreact', deletes: [{ q: { mid, uid: me._id, kind }, limit: 1 }] }]
+        })
+      }
+      const all = firstBatch(await api('/commands', {
+        commands: [{ find: 'mreact', filter: { mid, kind }, limit: 500 }]
+      }))
+      return out(200, { ok: true, data: { on, count: all.length } })
+    }
+
+    if (action === 'momcomments') {
+      const mid = clean(body.id, 60)
+      if (!mid) return out(400, { ok: false, error: 'missing_id' })
+      await ensureCollection('momcomments')
+      const rows = firstBatch(await api('/commands', {
+        commands: [{ find: 'momcomments', filter: { mid }, sort: { createdAt: 1 }, limit: 200 }]
+      }))
+      return out(200, {
+        ok: true,
+        data: {
+          items: rows.map((c) => ({
+            id: c._id, uid: c.uid || '', name: c.name || '读者', avatar: c.avatar || '',
+            text: c.text || '', role: c.role || 'user', createdAt: num(c.createdAt)
+          }))
+        }
+      })
+    }
+
+    if (action === 'momcommentadd') {
+      const t = clean(body.token, 120)
+      if (!t) return out(401, { ok: false, error: 'no_token' })
+      const s = await findSession(t)
+      if (!s) return out(401, { ok: false, error: 'session_expired' })
+      const me = await userById(s.uid)
+      if (!me) return out(401, { ok: false, error: 'session_expired' })
+      const blkC = await blockedOrNull(me)
+      if (blkC) return out(403, { ok: false, error: 'blocked', reason: blkC.reason })
+      const mid = clean(body.id, 60)
+      if (!mid) return out(400, { ok: false, error: 'missing_id' })
+      const text = String(body.text || '').slice(0, 500).trim()
+      if (!text) return out(400, { ok: false, error: 'missing_text' })
+      const target = firstBatch(await api('/commands', {
+        commands: [{ find: 'submissions', filter: { _id: mid }, limit: 1 }]
+      }))[0]
+      if (!target) return out(404, { ok: false, error: 'no_moment' })
+      await ensureCollection('momcomments')
+      const now = Date.now()
+      const r = await api('/collections/momcomments/documents', {
+        data: [{
+          mid, uid: me._id, name: me.name || '', avatar: me.avatar || '',
+          role: me.role || 'user', text, createdAt: now
+        }]
+      })
+      // 通知说说作者
+      if (target.uid && target.uid !== me._id) {
+        try {
+          await ensureCollection('notices')
+          await api('/collections/notices/documents', {
+            data: [{
+              uid: target.uid,
+              kind: 'momcomment',
+              page: '/moments/',
+              mid,
+              fromName: me.name || '',
+              fromUid: me._id,
+              excerpt: text.slice(0, 60),
+              createdAt: now,
+              read: false
+            }]
+          })
+        } catch (e) { /* 通知失败不影响评论 */ }
+      }
+      return out(200, {
+        ok: true,
+        data: {
+          id: (r.insertedIds || [])[0], mid, uid: me._id, name: me.name || '',
+          avatar: me.avatar || '', role: me.role || 'user', text, createdAt: now
+        }
+      })
+    }
+
+    /* ---- 转发：存进 forwards 集合，条目本身就是一条完整的转发卡片 ---- */
+    if (action === 'momforward') {
+      const t = clean(body.token, 120)
+      if (!t) return out(401, { ok: false, error: 'no_token' })
+      const s = await findSession(t)
+      if (!s) return out(401, { ok: false, error: 'session_expired' })
+      const me = await userById(s.uid)
+      if (!me) return out(401, { ok: false, error: 'session_expired' })
+      const blkF = await blockedOrNull(me)
+      if (blkF) return out(403, { ok: false, error: 'blocked', reason: blkF.reason })
+      const id = clean(body.id, 60)
+      if (!id) return out(400, { ok: false, error: 'missing_id' })
+      const target = firstBatch(await api('/commands', {
+        commands: [{ find: 'submissions', filter: { _id: id }, limit: 1 }]
+      }))[0]
+      if (!target) return out(404, { ok: false, error: 'no_moment' })
+      const text = String(body.text || '').slice(0, 500).trim()
+      const vis = body.vis === 'private' ? 'private' : 'public'
+      await ensureCollection('forwards')
+      const now = Date.now()
+      const src = {
+        uid: target.uid || '', name: target.name || '', text: target.text || '',
+        images: Array.isArray(target.images) ? target.images : [], createdAt: num(target.createdAt)
+      }
+      const r = await api('/collections/forwards/documents', {
+        data: [{
+          mid: id, src, uid: me._id, name: me.name || '', avatar: me.avatar || '',
+          text, vis, createdAt: now
+        }]
+      })
+      if (target.uid && target.uid !== me._id) {
+        try {
+          await ensureCollection('notices')
+          await api('/collections/notices/documents', {
+            data: [{
+              uid: target.uid, kind: 'forward', page: '/moments/', mid: id,
+              fromName: me.name || '', fromUid: me._id,
+              excerpt: text || String(target.text || '').slice(0, 40),
+              createdAt: now, read: false
+            }]
+          })
+        } catch (e) { /* 通知失败不影响转发 */ }
+      }
+      return out(200, { ok: true, data: { id: (r.insertedIds || [])[0], mid: id, createdAt: now } })
+    }
+
+    if (action === 'fwddel') {
+      const t = clean(body.token, 120)
+      if (!t) return out(401, { ok: false, error: 'no_token' })
+      const callerFd = await resolveCaller(t)
+      if (!callerFd.user && !callerFd.admin) return out(401, { ok: false, error: 'session_expired' })
+      const id = clean(body.id, 60)
+      if (!id) return out(400, { ok: false, error: 'missing_id' })
+      const row = firstBatch(await api('/commands', {
+        commands: [{ find: 'forwards', filter: { _id: id }, limit: 1 }]
+      }))[0]
+      if (!row) return out(404, { ok: false, error: 'missing' })
+      if (!callerFd.admin && row.uid !== (callerFd.user && callerFd.user._id)) return out(403, { ok: false, error: 'forbidden' })
+      await api('/commands', {
+        commands: [{ delete: 'forwards', deletes: [{ q: { _id: id }, limit: 1 }] }]
+      })
+      return out(200, { ok: true })
+    }
+
     if (action === 'momentlist') {
       const size = Math.min(30, Math.max(5, Number(body.size) || 20))
       const skip = Math.max(0, Number(body.skip) || 0)
@@ -1290,12 +1479,61 @@ async function main(event) {
           limit: 500
         }]
       })
-      const rows = firstBatch(r)
-      const items = rows.slice(skip, skip + size).map((m) => ({
-        id: m._id, text: m.text || '', images: Array.isArray(m.images) ? m.images : [],
-        uid: m.uid || '', name: m.name || '读者', avatar: m.avatar || '',
-        createdAt: num(m.createdAt), likes: num(m.likes)
-      }))
+      let fwRows = []
+      try {
+        fwRows = firstBatch(await api('/commands', {
+          commands: [{ find: 'forwards', filter: { vis: 'public' }, sort: { createdAt: -1 }, limit: 300 }]
+        })).map((x) => ({ ...x, __fwd: true }))
+      } catch (e) { fwRows = [] }
+      const rows = firstBatch(r).concat(fwRows)
+        .sort((p1, p2) => num(p2.createdAt) - num(p1.createdAt))
+      const page = rows.slice(skip, skip + size)
+      const ids = page.map((m) => (m.__fwd ? (m.mid || m._id) : m._id)).filter(Boolean)
+      const callerMl = body.token ? await resolveCaller(clean(body.token, 120)) : { admin: false, user: null }
+      const meMl = callerMl.user
+      const likeN = {}, favN = {}, cmtN = {}, myL = {}, myF = {}
+      if (ids.length) {
+        try {
+          const lr = firstBatch(await api('/commands', {
+            commands: [{ find: 'mreact', filter: { mid: { $in: ids } }, limit: 1000 }]
+          }))
+          lr.forEach((x) => {
+            const k = x.kind || 'like'
+            if (k === 'like') {
+              likeN[x.mid] = (likeN[x.mid] || 0) + 1
+              if (meMl && x.uid === meMl._id) myL[x.mid] = true
+            } else {
+              favN[x.mid] = (favN[x.mid] || 0) + 1
+              if (meMl && x.uid === meMl._id) myF[x.mid] = true
+            }
+          })
+          const cr = firstBatch(await api('/commands', {
+            commands: [{ find: 'momcomments', filter: { mid: { $in: ids } }, limit: 1000 }]
+          }))
+          cr.forEach((x) => { cmtN[x.mid] = (cmtN[x.mid] || 0) + 1 })
+        } catch (e) { /* 集合还没建就按 0 算 */ }
+      }
+      const items = page.map((m) => {
+        const key = m.__fwd ? (m.mid || m._id) : m._id
+        if (m.__fwd) {
+          return {
+            id: m._id, mid: key, kind: 'forward',
+            text: m.text || '', images: [], src: m.src || null,
+            uid: m.uid || '', name: m.name || '读者', avatar: m.avatar || '',
+            vis: m.vis || 'public', createdAt: num(m.createdAt),
+            likeCount: likeN[key] || 0, favCount: favN[key] || 0, commentCount: cmtN[key] || 0,
+            myLike: !!myL[key], myFav: !!myF[key]
+          }
+        }
+        return {
+          id: m._id, mid: m._id, kind: 'moment',
+          text: m.text || '', images: Array.isArray(m.images) ? m.images : [],
+          uid: m.uid || '', name: m.name || '读者', avatar: m.avatar || '',
+          createdAt: num(m.createdAt), likes: likeN[m._id] || 0,
+          likeCount: likeN[m._id] || 0, favCount: favN[m._id] || 0, commentCount: cmtN[m._id] || 0,
+          myLike: !!myL[m._id], myFav: !!myF[m._id]
+        }
+      })
       return out(200, { ok: true, data: { items, total: rows.length, hasMore: skip + size < rows.length } })
     }
 
@@ -1312,6 +1550,95 @@ async function main(event) {
       if (!callerM.admin && row.uid !== (callerM.user && callerM.user._id)) return out(403, { ok: false, error: 'forbidden' })
       await api('/commands', { commands: [{ delete: 'submissions', deletes: [{ q: { _id: id }, limit: 1 }] }] })
       return out(200, { ok: true })
+    }
+
+    /* ---- 关注关系：一人一条，id 就是 a_b，天然去重 ---- */
+    if (action === 'follow') {
+      const t = clean(body.token, 120)
+      if (!t) return out(401, { ok: false, error: 'no_token' })
+      const s = await findSession(t)
+      if (!s) return out(401, { ok: false, error: 'session_expired' })
+      const me = await userById(s.uid)
+      if (!me) return out(401, { ok: false, error: 'session_expired' })
+      const uid = clean(body.uid, 60)
+      if (!uid) return out(400, { ok: false, error: 'missing_user' })
+      if (uid === me._id) return out(400, { ok: false, error: 'self_follow' })
+      const target = await userById(uid)
+      if (!target) return out(404, { ok: false, error: 'missing_user' })
+      await ensureCollection('follows')
+      const rid = me._id + '_' + uid
+      const on = body.on !== false
+      const exist = firstBatch(await api('/commands', {
+        commands: [{ find: 'follows', filter: { _id: rid }, limit: 1 }]
+      }))
+      if (on && !exist.length) {
+        await api('/collections/follows/documents', {
+          data: [{ _id: rid, a: me._id, b: uid, createdAt: Date.now() }]
+        })
+        try {
+          await ensureCollection('notices')
+          await api('/collections/notices/documents', {
+            data: [{
+              uid, kind: 'follow', page: '',
+              fromName: me.name || '', fromUid: me._id,
+              excerpt: '关注了你', createdAt: Date.now(), read: false
+            }]
+          })
+        } catch (e) { /* 通知失败不影响关注 */ }
+      } else if (!on && exist.length) {
+        await api('/commands', {
+          commands: [{ delete: 'follows', deletes: [{ q: { _id: rid }, limit: 1 }] }]
+        })
+      }
+      // 回给前端双向状态，按钮一次到位
+      const others = firstBatch(await api('/commands', {
+        commands: [{ find: 'follows', filter: { a: uid, b: me._id }, limit: 1 }]
+      }))
+      return out(200, { ok: true, data: { on, followedBy: others.length > 0, mutual: on && others.length > 0 } })
+    }
+
+    if (action === 'followlist') {
+      const kind = body.kind === 'followers' ? 'followers' : 'following'
+      const callerFl = body.token ? await resolveCaller(clean(body.token, 120)) : { admin: false, user: null }
+      let who = clean(body.uid, 60)
+      if (!who && callerFl.user) who = callerFl.user._id
+      if (!who) return out(400, { ok: false, error: 'missing_user' })
+      const filter = kind === 'followers' ? { b: who } : { a: who }
+      let rel = []
+      try {
+        rel = firstBatch(await api('/commands', {
+          commands: [{ find: 'follows', filter, sort: { createdAt: -1 }, limit: 300 }]
+        }))
+      } catch (e) { rel = [] }
+      const ids = rel.map((x) => (kind === 'followers' ? x.a : x.b)).filter(Boolean)
+      const users = []
+      for (const id of ids.slice(0, 120)) {
+        const u = await userById(id)
+        if (u) users.push(u)
+      }
+      const meId = callerFl.user && callerFl.user._id
+      let mine = [], theirs = []
+      if (meId && users.length) {
+        try {
+          mine = firstBatch(await api('/commands', {
+            commands: [{ find: 'follows', filter: { a: meId }, limit: 1000 }]
+          })).map((x) => x.b)
+          theirs = firstBatch(await api('/commands', {
+            commands: [{ find: 'follows', filter: { b: meId }, limit: 1000 }]
+          })).map((x) => x.a)
+        } catch (e) { }
+      }
+      const items = users.map((u) => {
+        const following = mine.indexOf(u._id) >= 0
+        const followedBy = theirs.indexOf(u._id) >= 0
+        return {
+          uid: u._id, name: u.name || '读者', avatar: u.avatar || '',
+          role: u.role || 'user', bio: u.bio || u.sign || '',
+          createdAt: num(u.createdAt), self: meId === u._id,
+          following, followedBy, mutual: following && followedBy
+        }
+      })
+      return out(200, { ok: true, data: { kind, items } })
     }
 
     /* 个人主页：某个读者自己发过的文章（投稿已上线）和说说 */
@@ -1336,18 +1663,103 @@ async function main(event) {
         path: x.publishedPath || '', createdAt: num(x.createdAt)
       }))
       const moments = rows.filter(isMoment).map((x) => ({
-        id: x._id, text: x.text || '', images: Array.isArray(x.images) ? x.images : [],
+        id: x._id, mid: x._id, kind: 'moment', text: x.text || '',
+        images: Array.isArray(x.images) ? x.images : [],
+        uid: x.uid || '', name: x.name || '', avatar: x.avatar || '',
         createdAt: num(x.createdAt), likes: num(x.likes)
       }))
+      // 转发过 / 点赞过 / 收藏过 / 评论过的说说，都归到这个人主页的对应栏目
+      const snapOf = (m) => ({
+        id: m._id, mid: m.mid || m._id, kind: m.kind || 'moment',
+        text: m.text || '', images: Array.isArray(m.images) ? m.images : [],
+        uid: m.uid || '', name: m.name || '', avatar: m.avatar || '',
+        createdAt: num(m.createdAt), likes: num(m.likes),
+        src: m.src || null
+      })
+      const findMoments = async (ids) => {
+        if (!ids.length) return []
+        try {
+          const rr = firstBatch(await api('/commands', {
+            commands: [{ find: 'submissions', filter: { _id: { $in: ids.slice(0, 40) } }, limit: 40 }]
+          }))
+          const order = {}
+          ids.forEach((x, i) => { order[x] = i })
+          return rr.filter((x) => x && !(x.status && x.status !== 'published'))
+            .sort((p1, p2) => (order[p1._id] || 0) - (order[p2._id] || 0))
+            .map(snapOf)
+        } catch (e) { return [] }
+      }
+      let forwardIds = [], likeIds = [], favIds = [], myComments = []
+      try {
+        forwardIds = []
+        likeIds = firstBatch(await api('/commands', {
+          commands: [{ find: 'mreact', filter: { uid: user._id, kind: 'like' }, sort: { createdAt: -1 }, limit: 30 }]
+        })).map((x) => x.mid).filter(Boolean)
+        favIds = firstBatch(await api('/commands', {
+          commands: [{ find: 'mreact', filter: { uid: user._id, kind: 'fav' }, sort: { createdAt: -1 }, limit: 30 }]
+        })).map((x) => x.mid).filter(Boolean)
+        myComments = firstBatch(await api('/commands', {
+          commands: [{ find: 'momcomments', filter: { uid: user._id }, sort: { createdAt: -1 }, limit: 30 }]
+        }))
+      } catch (e) { }
+      let forwards = []
+      try {
+        forwards = firstBatch(await api('/commands', {
+          commands: [{ find: 'forwards', filter: { uid: user._id }, sort: { createdAt: -1 }, limit: 30 }]
+        })).map(snapOf)
+      } catch (e) { forwards = [] }
+      const likes = await findMoments(likeIds)
+      const favs = await findMoments(favIds)
+      // 评论栏要带上「被评的那条说说说了什么」
+      const onIds = myComments.map((c) => c.mid).filter(Boolean)
+      let onMap = {}
+      if (onIds.length) {
+        try {
+          const rr = firstBatch(await api('/commands', {
+            commands: [{ find: 'submissions', filter: { _id: { $in: onIds.slice(0, 40) } }, limit: 40 }]
+          }))
+          rr.forEach((x) => { onMap[x._id] = x })
+        } catch (e) { }
+      }
+      const comments = myComments.map((c) => ({
+        id: c._id, uid: c.uid || '', name: c.name || '读者', avatar: c.avatar || '',
+        text: c.text || '', role: c.role || 'user', createdAt: num(c.createdAt),
+        onText: (onMap[c.mid] && onMap[c.mid].text) || '', onName: (onMap[c.mid] && onMap[c.mid].name) || ''
+      }))
+      // 关注关系 + 隐私开关（App 个人主页头部和四个栏目开关都读这里）
+      const callerUp = body.token ? await resolveCaller(clean(body.token, 120)) : { admin: false, user: null }
+      const meUp = callerUp.user
+      let following = false, followedBy = false
+      if (meUp && meUp._id !== user._id) {
+        try {
+          following = firstBatch(await api('/commands', {
+            commands: [{ find: 'follows', filter: { _id: meUp._id + '_' + user._id }, limit: 1 }]
+          })).length > 0
+          followedBy = firstBatch(await api('/commands', {
+            commands: [{ find: 'follows', filter: { _id: user._id + '_' + meUp._id }, limit: 1 }]
+          })).length > 0
+        } catch (e) { }
+      }
+      const pv = user.privacy || {}
       return out(200, {
         ok: true,
         data: {
           user: {
             uid: user._id, name: user.name || '读者', avatar: user.avatar || '',
             bio: user.bio || user.sign || '', city: user.city || '',
-            createdAt: num(user.createdAt), role: user.role || 'user'
+            createdAt: num(user.createdAt), role: user.role || 'user',
+            self: !!(meUp && meUp._id === user._id),
+            isMe: !!(meUp && meUp._id === user._id),
+            following, followedBy,
+            mutual: following && followedBy,
+            privacy: {
+              showForwards: pv.showForwards !== false,
+              showLikes: pv.showLikes !== false,
+              showFavs: pv.showFavs !== false,
+              showComments: pv.showComments !== false
+            }
           },
-          posts, moments
+          posts, moments, forwards, likes, favs, comments
         }
       })
     }
