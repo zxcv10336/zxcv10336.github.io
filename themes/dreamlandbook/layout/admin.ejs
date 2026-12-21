@@ -122,10 +122,41 @@
       </div>
       <div class="dm-wrap">
         <aside class="dm-side">
+          <div class="dm-groups">
+            <div class="dm-groups-head">
+              <span>群聊</span>
+              <button type="button" class="dm-groups-add" id="dm-group-new" title="新建群聊">＋</button>
+            </div>
+            <div class="dm-group-list" id="dm-group-list"></div>
+          </div>
           <div class="dm-convs" id="dm-convs"></div>
         </aside>
         <section class="dm-main">
-          <div class="dm-head" id="dm-head">选择一个会话</div>
+          <div class="dm-head" id="dm-head">
+            <b id="dm-head-name">选择一个会话</b>
+            <button type="button" class="dm-head-set" id="dm-head-set" hidden>群设置</button>
+          </div>
+          <div class="dm-gset" id="dm-gset" hidden>
+            <div class="dm-gset-top">
+              <b>群设置</b>
+              <button type="button" id="dm-gset-x" aria-label="关闭">×</button>
+            </div>
+            <div class="dm-gset-acts" id="dm-gset-acts">
+              <button type="button" data-act="rename">改群名</button>
+              <button type="button" data-act="invite">拉人进群</button>
+              <button type="button" data-act="quit">退出群聊</button>
+              <button type="button" data-act="del" class="is-danger">解散群聊</button>
+            </div>
+            <div class="dm-gset-list" id="dm-gset-list"></div>
+          </div>
+          <div class="dm-gpick" id="dm-gpick" hidden>
+            <div class="dm-gpick-top">
+              <b>拉人进群</b>
+              <button type="button" id="dm-gpick-x" aria-label="关闭">×</button>
+            </div>
+            <div class="dm-gpick-list" id="dm-gpick-list"></div>
+            <button type="button" class="sqc-submit" id="dm-gpick-ok">加入群聊</button>
+          </div>
           <div class="dm-log" id="dm-log"></div>
           <div class="dm-input">
             <div class="dm-tools" id="dm-tools">
@@ -335,6 +366,9 @@
   var listEl = el('adm-list'), statusEl = el('adm-status'), filterEl = el('adm-filter');
   var dmBox = el('adm-dm'), dmConvs = el('dm-convs'), dmHead = el('dm-head'), dmLog = el('dm-log');
   var dmText = el('dm-text'), dmSend = el('dm-send'), dmPick = el('dm-pick'), dmStatus = el('dm-status');
+  var dmHeadName = el('dm-head-name'), dmHeadSet = el('dm-head-set');
+  var dmGset = el('dm-gset'), dmGsetList = el('dm-gset-list'), dmGpick = el('dm-gpick'), dmGpickList = el('dm-gpick-list');
+  var dmGid = '', dmGroupsData = [], dmGroupCur = null, dmGpickSel = {};
   var dmPeer = null, dmTimer = null, dmConvsData = [];
 
   function esc(s) {
@@ -607,6 +641,7 @@
         ? '共 ' + dmConvsData.length + ' 个会话' + (d.unread ? ' · 未读 ' + d.unread + ' 条' : '')
         : '还没有私信';
       renderDmConvs();
+      loadGroups();
     }).catch(function () { dmStatus.textContent = '私信读取失败，稍后重试'; });
   }
   function loadDmPeers() {
@@ -698,8 +733,13 @@
       return;
     }
     dmLog.innerHTML = items.map(function (m) {
+      if ((m.kind || '') === 'sys') {
+        var sysText = String(m.content || '').replace(/^\[:sys:\]\s*/, '');
+        return '<div class="dm-row is-sys"><span class="dm-sys">' + esc(sysText) + '</span></div>';
+      }
+      var who = dmGid && m.fromName ? '<em class="dm-from">' + esc(m.fromName) + '</em>' : '';
       return '<div class="dm-row' + (m.mine ? ' is-mine' : '') + '">' +
-        dmBubble(m) +
+        who + dmBubble(m) +
         '<time>' + fmt(m.createdAt) + '</time>' +
       '</div>';
     }).join('');
@@ -797,21 +837,25 @@
   function openDm(uid, name) {
     if (!token) return;
     dmPeer = uid;
-    dmHead.innerHTML = '<b>' + esc(name || '读者') + '</b>';
+    dmGid = '';
+    dmHeadPaint(name || '读者', false);
+    dmGset.hidden = true; dmGpick.hidden = true;
     dmText.disabled = false; dmSend.disabled = false;
     dmLog.innerHTML = '<p class="dm-empty">读取中…</p>';
     if (typeof dmTip === 'function') dmTip('');
     var eb = el('dm-emoji'); if (eb) eb.hidden = true;
     renderDmConvs();
+    renderGroups();
     post({ action: 'dmthread', token: token, withUid: uid }).then(function (res) {
       if (!res || !res.ok) throw new Error((res && res.error) || 'failed');
       var d = res.data || {};
-      if (d.peer && d.peer.name) dmHead.innerHTML = '<b>' + esc(d.peer.name) + '</b>';
+      if (d.peer && d.peer.name) dmHeadPaint(d.peer.name, false);
       paintDmLog(d.items || []);
       loadDm();
     }).catch(function () { dmLog.innerHTML = '<p class="dm-empty">读取失败，稍后重试。</p>'; });
   }
   function sendDm() {
+    if (dmGid) return sendGroupDm();
     var text = (dmText.value || '').trim();
     if (!dmPeer) { dmStatus.textContent = '先选一个会话'; return; }
     if (!text && !dmPendingRef) return;
@@ -829,6 +873,288 @@
       dmStatus.textContent = '发送失败：' + (e.message === 'no_user' ? '找不到这位读者' : (e.message === 'need_follow' ? '对方还没关注你，互关之后才能继续发消息' : e.message));
     }).then(function () { dmSend.disabled = false; });
   }
+
+  // ---------------- 群聊：多人会话 ----------------
+  var dmGpickMode = 'create', dmGpickName = '';
+
+  function dmHeadPaint(name, isGroup) {
+    dmHeadName.textContent = name || '选择一个会话';
+    dmHeadSet.hidden = !isGroup;
+    if (!isGroup) { dmGset.hidden = true; dmGpick.hidden = true; }
+  }
+
+  function dmLastText(g) {
+    var k = g.lastKind || 'text';
+    if (k === 'image') return '[图片]';
+    if (k === 'file') return '[文件]';
+    if (k === 'voice') return '[语音]';
+    if (k === 'location') return '[位置]';
+    return g.last || '';
+  }
+
+  function renderGroups() {
+    var box = el('dm-group-list');
+    if (!dmGroupsData.length) {
+      box.innerHTML = '<p class="dm-groups-empty">还没有群聊，点右上角 ＋ 建一个</p>';
+      return;
+    }
+    box.innerHTML = dmGroupsData.map(function (g) {
+      return '<button type="button" class="dm-group' + (dmGid === g.gid ? ' is-on' : '') +
+        '" data-gid="' + esc(g.gid) + '" data-name="' + esc(g.name) + '">' +
+        '<span class="dm-group-ic">群</span>' +
+        '<span class="dm-conv-main"><b>' + esc(g.name || '群聊') + '</b>' +
+          '<span class="dm-conv-last">' + (g.last ? (g.lastFrom ? esc(g.lastFrom) + '：' : '') + esc(dmLastText(g)) : esc(g.memberCount + ' 人')) + '</span></span>' +
+        '<span class="dm-conv-side"><time>' + dmFmt(g.at) + '</time>' +
+          (g.unread ? '<em class="dm-dot">' + g.unread + '</em>' : '') + '</span>' +
+      '</button>';
+    }).join('');
+  }
+
+  function loadGroups() {
+    if (!token) return;
+    post({ action: 'grouplist', token: token }).then(function (res) {
+      if (!res || !res.ok) return;
+      dmGroupsData = (res.data || {}).items || [];
+      renderGroups();
+    }).catch(function () {});
+  }
+
+  function refreshGroupThread() {
+    if (!dmGid) return Promise.resolve();
+    return loadGroupThread().then(function () { loadDm(); });
+  }
+
+  function openGroup(gid, name) {
+    if (!token) return;
+    dmGid = gid; dmPeer = '';
+    dmHeadPaint(name || '群聊', true);
+    dmText.disabled = false; dmSend.disabled = false;
+    dmLog.innerHTML = '<p class="dm-empty">读取中…</p>';
+    dmTip('');
+    var eb = el('dm-emoji'); if (eb) eb.hidden = true;
+    dmGset.hidden = true; dmGpick.hidden = true;
+    renderDmConvs(); renderGroups();
+    loadGroupThread().then(function () { loadDm(); });
+  }
+
+  function loadGroupThread() {
+    if (!dmGid) return Promise.resolve();
+    return post({ action: 'groupthread', token: token, gid: dmGid }).then(function (res) {
+      if (!res || !res.ok) throw new Error((res && res.error) || 'failed');
+      var d = res.data || {};
+      dmGroupCur = d.group || null;
+      if (dmGroupCur && dmGroupCur.name) dmHeadPaint(dmGroupCur.name, true);
+      paintDmLog(d.items || []);
+    }).catch(function () { dmLog.innerHTML = '<p class="dm-empty">读取失败，稍后重试。</p>'; });
+  }
+
+  function sendGroupDm() {
+    var text = (dmText.value || '').trim();
+    if (!text && !dmPendingRef) return;
+    dmSend.disabled = true;
+    var content = dmPendingRef ? refCompose(text, dmPendingRef) : text;
+    post({ action: 'groupsend', token: token, gid: dmGid, content: content }).then(function (res) {
+      if (!res || !res.ok) throw new Error((res && res.error) || 'failed');
+      dmText.value = '';
+      clearDmRef();
+      return refreshGroupThread();
+    }).catch(function (e) {
+      dmStatus.textContent = '发送失败：' + (e.message === 'not_member' ? '你已不在这个群里' : e.message);
+    }).then(function () { dmSend.disabled = false; });
+  }
+
+  function askText(title, value, onOk) {
+    var wrap = document.createElement('div');
+    wrap.className = 'ysy-modal';
+    wrap.innerHTML = '<div class="ysy-modal-mask"></div>'
+      + '<div class="ysy-modal-panel" role="dialog" aria-modal="true">'
+      + '<h3 class="ysy-modal-title"></h3>'
+      + '<input type="text" class="sqc-input dm-asktext" maxlength="24" placeholder="群名称，最多 24 个字">'
+      + '<div class="ysy-modal-actions"><button type="button" data-ok>确定</button>'
+      + '<button type="button" data-cancel>取消</button></div></div>';
+    wrap.querySelector('.ysy-modal-title').textContent = title || '';
+    var inp = wrap.querySelector('.dm-asktext');
+    inp.value = value || '';
+    var close = mountModal(wrap);
+    wrap.querySelector('.ysy-modal-mask').addEventListener('click', close);
+    wrap.querySelector('[data-cancel]').addEventListener('click', close);
+    wrap.querySelector('[data-ok]').addEventListener('click', function () {
+      var v = (inp.value || '').trim();
+      if (!v) { inp.focus(); return; }
+      close();
+      if (onOk) onOk(v);
+    });
+    setTimeout(function () { try { inp.focus(); } catch (e) {} }, 60);
+  }
+
+  /** 群设置：成员列表 + 改群名 / 拉人 / 退群 / 解散 */
+  function openGroupSet() {
+    if (!dmGid) return;
+    dmGpick.hidden = true;
+    dmGset.hidden = false;
+    dmGsetList.innerHTML = '<p class="dm-gset-empty">读取中…</p>';
+    post({ action: 'groupinfo', token: token, gid: dmGid }).then(function (res) {
+      if (!res || !res.ok) throw new Error((res && res.error) || 'failed');
+      dmGroupCur = res.data || null;
+      paintGroupSet();
+    }).catch(function () { dmGsetList.innerHTML = '<p class="dm-gset-empty">读不到群信息</p>'; });
+  }
+
+  function paintGroupSet() {
+    var g = dmGroupCur;
+    if (!g) return;
+    var isOwner = !!g.isOwner;
+    var acts = el('dm-gset-acts');
+    Array.prototype.slice.call(acts.querySelectorAll('button')).forEach(function (b) {
+      var act = b.getAttribute('data-act');
+      b.hidden = (act === 'quit' && isOwner) || ((act === 'rename' || act === 'invite' || act === 'del') && !isOwner);
+    });
+    var rows = (g.members || []).map(function (m) {
+      var role = m.owner ? '群主' : m.role === 'admin' ? '博主' : m.role === 'editor' ? '编辑' : '成员';
+      var kick = isOwner && !m.owner
+        ? '<button type="button" class="dm-gset-kick" data-kick="' + esc(m.uid) + '" data-name="' + esc(m.name) + '">移出</button>'
+        : '';
+      return '<div class="dm-gset-row">' + dmAvatar(m.avatar, m.name) +
+        '<span class="dm-gset-main"><b>' + esc(m.name || '读者') + '</b><i>' + role + '</i></span>' + kick + '</div>';
+    }).join('');
+    dmGsetList.innerHTML = '<p class="dm-gset-count">' + (g.members || []).length + ' 位成员</p>' + rows;
+  }
+
+  function showGroupPick(mode, name) {
+    dmGpickMode = mode;
+    dmGpickName = name || '';
+    dmGpickSel = {};
+    dmGset.hidden = true;
+    dmGpick.hidden = false;
+    dmGpickList.innerHTML = '<p class="dm-gpick-empty">读取读者…</p>';
+    post({ action: 'dmpeers', token: token }).then(function (res) {
+      if (!res || !res.ok) throw new Error((res && res.error) || 'failed');
+      var have = {};
+      ((dmGroupCur && dmGroupCur.members) || []).forEach(function (m) { have[m.uid] = 1; });
+      var rows = (res.data || []).filter(function (u) { return !have[u.uid] && u.uid !== myUid(); });
+      if (!rows.length) { dmGpickList.innerHTML = '<p class="dm-gpick-empty">没有可以拉的人了</p>'; return; }
+      dmGpickList.innerHTML = rows.map(function (u) {
+        return '<button type="button" class="dm-gpick-item" data-uid="' + esc(u.uid) + '" data-name="' + esc(u.name) + '">' +
+          dmAvatar(u.avatar, u.name) +
+          '<span class="dm-gset-main"><b>' + esc(u.name || '读者') + '</b><i>' +
+            (u.role === 'admin' ? '博主' : u.role === 'editor' ? '编辑' : '读者') + '</i></span>' +
+          '<span class="dm-gpick-tick">✓</span></button>';
+      }).join('');
+    }).catch(function (e) {
+      dmGpickList.innerHTML = '<p class="dm-gpick-empty">读取读者失败：' + esc(e.message === 'forbidden' ? '只有博主能拉人' : e.message) + '</p>';
+    });
+  }
+
+  function myUid() {
+    try { return (JSON.parse(localStorage.getItem('ysy_user') || '{}') || {}).uid || ''; } catch (e) { return ''; }
+  }
+
+  el('dm-group-list').addEventListener('click', function (e) {
+    var b = e.target.closest ? e.target.closest('.dm-group') : null;
+    if (!b) return;
+    openGroup(b.getAttribute('data-gid'), b.getAttribute('data-name'));
+  });
+  el('dm-group-new').addEventListener('click', function () {
+    if (!token) { askTip('还没登录', '登录之后才能建群。'); return; }
+    askText('新建群聊', '', function (name) {
+      dmGroupCur = null;
+      showGroupPick('create', name);
+    });
+  });
+  dmHeadSet.addEventListener('click', openGroupSet);
+  el('dm-gset-x').addEventListener('click', function () { dmGset.hidden = true; });
+  el('dm-gpick-x').addEventListener('click', function () { dmGpick.hidden = true; });
+  el('dm-gset-acts').addEventListener('click', function (e) {
+    var b = e.target.closest ? e.target.closest('button[data-act]') : null;
+    if (!b || b.hidden) return;
+    var act = b.getAttribute('data-act');
+    if (act === 'rename') {
+      askText('改群名', (dmGroupCur && dmGroupCur.name) || '', function (name) {
+        post({ action: 'grouprename', token: token, gid: dmGid, name: name }).then(function (res) {
+          if (!res || !res.ok) throw new Error((res && res.error) || 'failed');
+          dmHeadPaint(name, true);
+          loadGroups();
+          openGroupSet();
+        }).catch(function (err) { dmStatus.textContent = '改名失败：' + err.message; });
+      });
+      return;
+    }
+    if (act === 'invite') { showGroupPick('invite', ''); return; }
+    if (act === 'quit') {
+      askConfirm('退出群聊', '退出之后就收不到这个群的消息了，确定退出？', '退出', function () {
+        post({ action: 'groupquit', token: token, gid: dmGid }).then(function (res) {
+          if (!res || !res.ok) throw new Error((res && res.error) || 'failed');
+          dmGid = ''; dmGroupCur = null;
+          dmHeadPaint('选择一个会话', false);
+          dmLog.innerHTML = '<p class="dm-empty">已退出这个群聊。</p>';
+          dmText.disabled = true; dmSend.disabled = true;
+          loadGroups();
+        }).catch(function (err) {
+          dmStatus.textContent = err.message === 'owner_quit' ? '群主不能直接退出，可以解散群聊' : '退出失败：' + err.message;
+        });
+      });
+      return;
+    }
+    if (act === 'del') {
+      askConfirm('解散群聊', '解散后群消息全部删除，所有人都看不到，确定解散？', '解散', function () {
+        post({ action: 'groupdel', token: token, gid: dmGid }).then(function (res) {
+          if (!res || !res.ok) throw new Error((res && res.error) || 'failed');
+          dmGid = ''; dmGroupCur = null;
+          dmHeadPaint('选择一个会话', false);
+          dmLog.innerHTML = '<p class="dm-empty">这个群已经解散。</p>';
+          dmText.disabled = true; dmSend.disabled = true;
+          loadGroups();
+        }).catch(function (err) { dmStatus.textContent = '解散失败：' + err.message; });
+      });
+    }
+  });
+  dmGsetList.addEventListener('click', function (e) {
+    var b = e.target.closest ? e.target.closest('.dm-gset-kick') : null;
+    if (!b) return;
+    var uid = b.getAttribute('data-kick');
+    var nm = b.getAttribute('data-name') || '这位成员';
+    askConfirm('移出群聊', '把 ' + nm + ' 移出这个群？', '移出', function () {
+      post({ action: 'groupkick', token: token, gid: dmGid, uid: uid }).then(function (res) {
+        if (!res || !res.ok) throw new Error((res && res.error) || 'failed');
+        openGroupSet();
+        loadGroupThread();
+      }).catch(function (err) { dmStatus.textContent = '移出失败：' + err.message; });
+    });
+  });
+  dmGpickList.addEventListener('click', function (e) {
+    var b = e.target.closest ? e.target.closest('.dm-gpick-item') : null;
+    if (!b) return;
+    var uid = b.getAttribute('data-uid');
+    if (dmGpickSel[uid]) delete dmGpickSel[uid];
+    else dmGpickSel[uid] = b.getAttribute('data-name') || '';
+    b.classList.toggle('is-on', !!dmGpickSel[uid]);
+  });
+  el('dm-gpick-ok').addEventListener('click', function () {
+    var uids = Object.keys(dmGpickSel);
+    if (!uids.length) { askTip('还没选人', '先点几个要拉进群的人。'); return; }
+    var btn = el('dm-gpick-ok');
+    btn.disabled = true;
+    var task;
+    if (dmGpickMode === 'create') {
+      task = post({ action: 'groupcreate', token: token, name: dmGpickName, uids: uids }).then(function (res) {
+        if (!res || !res.ok) throw new Error((res && res.error) || 'failed');
+        var d = res.data || {};
+        dmGpick.hidden = true;
+        loadGroups();
+        openGroup(d.gid || '', d.name || dmGpickName);
+      });
+    } else {
+      task = post({ action: 'groupadd', token: token, gid: dmGid, uids: uids }).then(function (res) {
+        if (!res || !res.ok) throw new Error((res && res.error) || 'failed');
+        dmGpick.hidden = true;
+        loadGroups();
+        loadGroupThread();
+        openGroupSet();
+      });
+    }
+    task.catch(function (err) { dmStatus.textContent = '操作失败：' + err.message; })
+      .then(function () { btn.disabled = false; });
+  });
 
   // ---------------- 私信引用：文章 / 说说 ----------------
   // 引用卡编进正文里：[[ref:base64]]，两套后端都当普通文本存，App 与网页各自解出来画卡。
@@ -990,6 +1316,19 @@
     });
   }
   function dmSendPayload(extra) {
+    if (dmGid) {
+      var gbody = { action: 'groupsend', token: token, gid: dmGid };
+      for (var gk in extra) if (Object.prototype.hasOwnProperty.call(extra, gk)) gbody[gk] = extra[gk];
+      return post(gbody).then(function (res) {
+        if (!res || !res.ok) {
+          var gc = (res && res.error) || 'failed';
+          if (gc === 'file_too_large') throw new Error('文件太大');
+          if (gc === 'not_member') throw new Error('你已不在这个群里');
+          throw new Error(gc);
+        }
+        return refreshGroupThread();
+      });
+    }
     if (!dmPeer) { dmTip('先选一个会话'); return Promise.reject(new Error('先选一个会话')); }
     var body = { action: 'dmsend', token: token, toUid: dmPeer };
     for (var k in extra) if (Object.prototype.hasOwnProperty.call(extra, k)) body[k] = extra[k];
@@ -1033,7 +1372,7 @@
     if (file.size > 20 * 1024 * 1024) return Promise.reject(new Error('文件超过 20MB'));
     dmTip('上传中…');
     return post({
-      action: 'dmfilebegin', token: token, toUid: dmPeer,
+      action: 'dmfilebegin', token: token, toUid: dmGid || dmPeer,
       name: file.name || (kind === 'image' ? 'image.jpg' : 'file'),
       size: file.size, mime: file.type || ''
     }).then(function (res) {
@@ -1108,7 +1447,7 @@
   }
 
   function sendLocation() {
-    if (!dmPeer) { dmTip('先选一个会话'); return; }
+    if (!dmPeer && !dmGid) { dmTip('先选一个会话'); return; }
     if (!navigator.geolocation) { dmTip('这个浏览器不支持定位'); return; }
     dmTip('定位中…');
     navigator.geolocation.getCurrentPosition(function (pos) {
@@ -1127,7 +1466,7 @@
     if (!b) return;
     var tool = b.getAttribute('data-tool');
     if (tool === 'emoji') { dmEmojiBox.hidden = !dmEmojiBox.hidden; return; }
-    if (!dmPeer) { dmTip('先选一个会话'); return; }
+    if (!dmPeer && !dmGid) { dmTip('先选一个会话'); return; }
     if (tool === 'ref') { dmRefPick.hidden = false; paintRefPick(); return; }
     if (tool === 'image') { dmImgInput.value = ''; dmImgInput.click(); return; }
     if (tool === 'file') { dmFileInput.value = ''; dmFileInput.click(); return; }
