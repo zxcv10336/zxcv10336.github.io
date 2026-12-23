@@ -290,6 +290,7 @@ const openShareSheet = (url, title) => {
   const inWechat = /MicroMessenger/i.test(navigator.userAgent)
 
   const acts = [
+    { act: 'poster', icon: 'ri-image-line', label: '图片卡' },
     { act: 'copy', icon: 'ri-link', label: '复制链接' },
     { act: 'copyall', icon: 'ri-file-copy-2-line', label: '标题+链接' },
     { act: 'wechat', icon: 'ri-wechat-fill', label: '微信' }
@@ -313,7 +314,7 @@ const openShareSheet = (url, title) => {
   wrap.innerHTML = '<div class="ysy-modal-mask" data-close></div>' +
     '<div class="ysy-modal-panel" role="dialog" aria-modal="true" aria-label="分享这篇文章">' +
     '<h3 class="ysy-modal-title">分享这篇文章</h3>' +
-    '<p class="ysy-modal-sub">' + (inWechat ? '微信里请点右上角 ⋯ 转发给朋友或朋友圈' : '选一个去处，链接会带上标题') + '</p>' +
+    '<p class="ysy-modal-sub">' + (inWechat ? '微信里请点右上角 ⋯ 转发给朋友或朋友圈' : '发张图比发链接好看：图片卡每次配色都不同') + '</p>' +
     '<div class="share-grid">' + acts.map(cell).join('') + outs.map(linkCell).join('') + '</div>' +
     '<p class="ysy-modal-tip">' + url + '</p>' +
     '<div class="ysy-modal-actions"><button type="button" data-close>关闭</button></div>' +
@@ -330,6 +331,17 @@ const openShareSheet = (url, title) => {
     const btn = e.target.closest('[data-act]')
     if (!btn) return
     const act = btn.dataset.act
+    if (act === 'poster') {
+      // 海报的手艺在 live.js 里（canvas 合成 + 换一张 + 分享图片），这里只负责把入口接上
+      const posterBtn = document.querySelector('#post-share [data-act="poster"]')
+      close()
+      if (posterBtn) {
+        posterBtn.click()
+      } else {
+        dlf.toast('海报组件没加载，刷新一下再试', 'default', 'ri-image-line')
+      }
+      return
+    }
     if (act === 'copy' || act === 'copyall' || act === 'wechat') {
       const text = act === 'copyall' ? title + '\n' + url : url
       copyToClipboard(text).then((ok) => {
