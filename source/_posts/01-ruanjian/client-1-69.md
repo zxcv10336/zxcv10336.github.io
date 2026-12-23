@@ -65,7 +65,7 @@ description: 这一版只做一件事——把看图做好。文章里的配图�
 
 ## 下载
 
-- 直接下载：[BlogManager-latest.apk](https://github.com/zxcv10336/zxcv10336.github.io/releases/latest/download/BlogManager-latest.apk)
+- 直接下载：[BlogManager-latest.apk](/downloads/BlogManager-latest.apk)
 - 下载慢：[jsDelivr 加速](https://cdn.jsdelivr.net/gh/zxcv10336/zxcv10336.github.io@main/source/downloads/BlogManager-latest.apk)
 - 版本：1.69.0，versionCode 177，minSdk 24（安卓 7.0 以上）
 
