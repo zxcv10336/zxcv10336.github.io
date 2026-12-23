@@ -31,6 +31,62 @@
 %>
 <title><% if (pageTitle) { %><%= pageTitle %> | <% } %><%= config.title %></title>
 
+<%
+  // 分享卡片：发到微信/群聊/其它平台时，标题、摘要、封面都从这一份里取
+  var ogTitle = (pageTitle || config.title || '').trim();
+  var ogDesc = page.description || '';
+  if (!ogDesc && page.excerpt) ogDesc = strip_html(page.excerpt);
+  if (!ogDesc) ogDesc = config.description || '';
+  ogDesc = String(ogDesc).replace(/\s+/g, ' ').trim();
+  if (ogDesc.length > 140) ogDesc = ogDesc.slice(0, 140) + '…';
+
+  var ogImage = '';
+  if (page.cover) ogImage = page.cover;
+  else if (page.photos && page.photos.length) ogImage = page.photos[0];
+  else if (page.content) {
+    var m = /<img[^>]+src=["']([^"']+)["']/i.exec(page.content);
+    if (m) ogImage = m[1];
+  }
+  // 没有可以用作封面的图（首页、分类页）就退回站点图标，至少让卡片不是空白
+  var ogImageIsCover = !!ogImage;
+  if (!ogImage && theme.favicon) ogImage = theme.favicon;
+
+  var siteBase = (config.url || '').replace(/\/$/, '');
+  if (ogImage && !/^https?:\/\//i.test(ogImage)) {
+    // 分享卡片里必须给绝对地址，相对路径在微信里会取不到图
+    ogImage = siteBase + (ogImage.charAt(0) === '/' ? ogImage : '/' + ogImage);
+  }
+  var ogUrl = siteBase + url_for(page.path || '/');
+%>
+<meta property="og:type" content="<%= is_post() ? 'article' : 'website' %>">
+<meta property="og:site_name" content="<%= config.title %>">
+<meta property="og:locale" content="zh_CN">
+<meta property="og:title" content="<%= ogTitle %>">
+<meta property="og:description" content="<%= ogDesc %>">
+<meta property="og:url" content="<%= ogUrl %>">
+<% if (ogImage) { %>
+<meta property="og:image" content="<%= ogImage %>">
+<% } %>
+<meta name="twitter:card" content="<%= ogImageIsCover ? 'summary_large_image' : 'summary' %>">
+<meta name="twitter:title" content="<%= ogTitle %>">
+<meta name="twitter:description" content="<%= ogDesc %>">
+<% if (ogImage) { %>
+<meta name="twitter:image" content="<%= ogImage %>">
+<% } %>
+<% if (is_post()) { %>
+<script type="application/ld+json"><%- JSON.stringify({
+  '@context': 'https://schema.org',
+  '@type': 'BlogPosting',
+  headline: ogTitle,
+  description: ogDesc,
+  datePublished: page.date ? page.date.toISOString() : undefined,
+  dateModified: page.updated ? page.updated.toISOString() : (page.date ? page.date.toISOString() : undefined),
+  author: { '@type': 'Person', name: config.author || config.title },
+  image: ogImage || undefined,
+  mainEntityOfPage: ogUrl
+}) %></script>
+<% } %>
+
 <% if (theme.favicon) { %>
 <link rel="icon" href="<%- url_for(theme.favicon) %>">
 <link rel="apple-touch-icon" href="<%- url_for(theme.favicon) %>">

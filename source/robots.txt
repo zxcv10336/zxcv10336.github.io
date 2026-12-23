@@ -1,0 +1,6 @@
+User-agent: *
+Allow: /
+Disallow: /admin/
+Disallow: /downloads/
+
+Sitemap: https://zxcv10336.github.io/sitemap.xml
