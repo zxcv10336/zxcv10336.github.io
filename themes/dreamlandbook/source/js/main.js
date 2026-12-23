@@ -280,42 +280,89 @@ const flashButton = (btn, text) => {
   }, 1500)
 }
 
+/**
+ * 分享面板：不指望系统 share 一个通道——桌面浏览器没有，微信内置也不给。
+ * 面板里给能真点得动的：复制、微信提示、微博、QQ、Telegram、X，有系统分享再挂一个。
+ */
+const openShareSheet = (url, title) => {
+  const u = encodeURIComponent(url)
+  const t = encodeURIComponent(title)
+  const inWechat = /MicroMessenger/i.test(navigator.userAgent)
+
+  const acts = [
+    { act: 'copy', icon: 'ri-link', label: '复制链接' },
+    { act: 'copyall', icon: 'ri-file-copy-2-line', label: '标题+链接' },
+    { act: 'wechat', icon: 'ri-wechat-fill', label: '微信' }
+  ]
+  if (navigator.share) acts.push({ act: 'system', icon: 'ri-share-forward-line', label: '系统分享' })
+
+  const outs = [
+    { href: 'https://service.weibo.com/share/share.php?url=' + u + '&title=' + t, icon: 'ri-weibo-fill', label: '微博' },
+    { href: 'https://connect.qq.com/widget/shareqq/index.html?url=' + u + '&title=' + t, icon: 'ri-qq-fill', label: 'QQ' },
+    { href: 'https://t.me/share/url?url=' + u + '&text=' + t, icon: 'ri-telegram-fill', label: 'TG' },
+    { href: 'https://twitter.com/intent/tweet?url=' + u + '&text=' + t, icon: 'ri-twitter-fill', label: 'X' }
+  ]
+
+  const cell = (a) => '<button type="button" class="share-cell" data-act="' + a.act + '">' +
+    '<span class="share-ico"><i class="' + a.icon + '"></i></span><em>' + a.label + '</em></button>'
+  const linkCell = (a) => '<a class="share-cell" href="' + a.href + '" target="_blank" rel="noopener nofollow">' +
+    '<span class="share-ico"><i class="' + a.icon + '"></i></span><em>' + a.label + '</em></a>'
+
+  const wrap = document.createElement('div')
+  wrap.className = 'ysy-modal'
+  wrap.innerHTML = '<div class="ysy-modal-mask" data-close></div>' +
+    '<div class="ysy-modal-panel" role="dialog" aria-modal="true" aria-label="分享这篇文章">' +
+    '<h3 class="ysy-modal-title">分享这篇文章</h3>' +
+    '<p class="ysy-modal-sub">' + (inWechat ? '微信里请点右上角 ⋯ 转发给朋友或朋友圈' : '选一个去处，链接会带上标题') + '</p>' +
+    '<div class="share-grid">' + acts.map(cell).join('') + outs.map(linkCell).join('') + '</div>' +
+    '<p class="ysy-modal-tip">' + url + '</p>' +
+    '<div class="ysy-modal-actions"><button type="button" data-close>关闭</button></div>' +
+    '</div>'
+  document.body.appendChild(wrap)
+  const raf = window.requestAnimationFrame || ((f) => setTimeout(f, 16))
+  raf(() => wrap.classList.add('is-open'))
+  const close = () => {
+    wrap.classList.remove('is-open')
+    setTimeout(() => wrap.remove(), 280)
+  }
+  wrap.addEventListener('click', (e) => {
+    if (e.target.closest('[data-close]')) { close(); return }
+    const btn = e.target.closest('[data-act]')
+    if (!btn) return
+    const act = btn.dataset.act
+    if (act === 'copy' || act === 'copyall' || act === 'wechat') {
+      const text = act === 'copyall' ? title + '\n' + url : url
+      copyToClipboard(text).then((ok) => {
+        if (!ok) { showManualCopy(text); return }
+        if (act === 'wechat') {
+          dlf.toast(inWechat ? '链接已复制，也可以点右上角 ⋯ 直接转发' : '链接已复制，去微信粘贴给朋友', 'default', 'ri-wechat-fill')
+        } else {
+          dlf.toast(act === 'copyall' ? '标题和链接都复制了' : '链接已复制', 'default', 'ri-link')
+        }
+        close()
+      })
+      return
+    }
+    if (act === 'system') {
+      navigator.share({ title: title, text: title, url: url }).then(close).catch((err) => {
+        if (err && (err.name === 'AbortError' || err.name === 'NotAllowedError')) return
+        close()
+        showManualCopy(url)
+      })
+    }
+  })
+}
+
 const registerShare = () => {
   const wrap = document.getElementById('post-share')
   if (!wrap) return
   const url = wrap.dataset.url || location.href
   const title = wrap.dataset.title || document.title
 
-  const doCopy = (btn) => {
-    copyToClipboard(url).then((ok) => {
-      if (ok) {
-        flashButton(btn, '已复制')
-        dlf.toast('链接已复制', 'default', 'ri-link')
-      } else {
-        showManualCopy(url)
-      }
-    })
-  }
-
   wrap.addEventListener('click', (e) => {
     const btn = e.target.closest('[data-share]')
     if (!btn) return
-    const type = btn.dataset.share
-
-    if (type === 'system') {
-      if (navigator.share) {
-        navigator.share({ title: title, text: title, url: url }).catch((err) => {
-          // 用户主动取消不打扰
-          if (err && (err.name === 'AbortError' || err.name === 'NotAllowedError')) return
-          doCopy(btn)
-        })
-        return
-      }
-      doCopy(btn)
-      return
-    }
-
-    doCopy(btn)
+    openShareSheet(url, title)
   })
 }
 

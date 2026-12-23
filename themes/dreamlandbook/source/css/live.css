@@ -2505,3 +2505,56 @@ button.sqc-compose-file { font-family: inherit; line-height: 1.2; }
   .dm-group-list { max-height: 9rem; }
   .dm-gset, .dm-gpick { width: 100%; border-left: 0; }
 }
+
+/* ================= 分享面板 ================= */
+.share-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: .55rem;
+  margin: .2rem 0 .1rem;
+}
+
+.share-cell {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: .32rem;
+  padding: .55rem 0 .45rem;
+  border: 0;
+  border-radius: .7rem;
+  background: rgba(128, 128, 128, .08);
+  color: inherit;
+  font-size: .72rem;
+  text-decoration: none;
+  cursor: pointer;
+  transition: background .18s, transform .1s;
+}
+
+.share-cell:hover { background: rgba(128, 128, 128, .16); }
+.share-cell:active { transform: translateY(1px); }
+.share-cell em { font-style: normal; opacity: .82; white-space: nowrap; }
+
+.share-ico {
+  width: 2.15rem;
+  height: 2.15rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  background: rgba(128, 128, 128, .12);
+  font-size: 1.05rem;
+}
+
+.share-cell[data-act="wechat"] .share-ico { color: #07C160; }
+.share-cell[data-act="system"] .share-ico { color: var(--roy-theme); }
+
+html.dark .share-cell { background: rgba(255, 255, 255, .07); }
+html.dark .share-cell:hover { background: rgba(255, 255, 255, .13); }
+html.dark .share-ico { background: rgba(255, 255, 255, .1); }
+
+/* 小屏收成 4 列，图标略小，四个字以内的标签不换行 */
+@media (max-width: 420px) {
+  .share-grid { gap: .45rem; }
+  .share-ico { width: 1.95rem; height: 1.95rem; font-size: .98rem; }
+  .share-cell { font-size: .68rem; }
+}
