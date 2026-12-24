@@ -1,6 +1,13 @@
 {
-  "updatedAt": "2026-12-25T00:32:16+08:00",
+  "updatedAt": "2026-12-25T00:32:20+08:00",
   "items": [
+    {
+      "type": "post",
+      "path": "source\/_posts\/04-kaogong\/ziliao-susuan.md",
+      "title": "资料分析：三个速算动作，和它们开始骗你的那条线",
+      "by": "升卿",
+      "at": "2026-12-25T00:32:20+08:00"
+    },
     {
       "type": "post",
       "path": "source\/_posts\/12-yanjiusheng\/zaizhi-yizhou.md",
