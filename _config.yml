@@ -27,6 +27,12 @@ code_dir: downloads/code
 i18n_dir: :lang
 skip_render:
 
+marked:
+  gfm: true
+  breaks: true
+  smartypants: false   # 关掉，否则中文里的直引号会被一律转成右引号
+  modifyAnchors: 0
+
 # Writing
 new_post_name: :title.md
 default_layout: post

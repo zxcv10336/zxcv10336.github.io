@@ -1,0 +1,561 @@
+/* ---------- 正文顶部的折叠目录卡 ----------
+   这套组件原来用的是 --ink / --ink-soft 两个没定义的变量，
+   深色模式下预览里那行「本文目录 · 6 节」几乎看不见，这里统一接管。 */
+.post-content .sqc-toc-inline {
+  margin: 0 0 1.9em !important;
+  padding: 11px 16px !important;
+  border: 1px solid var(--pc-rule) !important;
+  border-radius: 10px;
+  background: var(--pc-wash);
+  font-size: 13px;
+  line-height: 1.7;
+}
+
+.post-content .sqc-toc-inline > summary {
+  font-weight: 600;
+  letter-spacing: .02em;
+  color: var(--pc-ink);
+}
+
+.post-content .sqc-toc-inline > summary::after {
+  font-size: 11.5px;
+  letter-spacing: .08em;
+  color: var(--pc-soft);
+}
+
+.post-content .sqc-toc-inline ul {
+  margin: 9px 0 3px !important;
+  padding-left: 0 !important;
+  border-left: 1px solid var(--pc-rule);
+}
+
+.post-content .sqc-toc-inline li { margin: 1px 0 !important; }
+.post-content .sqc-toc-inline li.lv3 { padding-left: 26px !important; }
+
+.post-content .sqc-toc-inline a {
+  padding: 4px 0 4px 12px;
+  color: var(--pc-soft);
+}
+
+.post-content .sqc-toc-inline a:hover { color: var(--pc-accent); }
+
+/* ---------- 选中文字 ---------- */
+.post-content ::selection {
+  background: rgba(240, 180, 80, .22);
+  color: inherit;
+}
+
+/* ==========================================================================
+   refine.css —— 正文排版与元素精修（纸墨风，深浅色通用）
+   只作用于文章正文 .post-content，不动首页与其它页面。
+   加载顺序放在 main.css / heti.css 之后，用 :where 降低被覆盖的概率。
+   ========================================================================== */
+
+.post-content {
+  --pc-ink: #1e1e22;
+  --pc-soft: #62626b;
+  --pc-rule: rgba(22, 22, 28, .10);
+  --pc-wash: rgba(22, 22, 28, .035);
+  --pc-accent: var(--roy-theme, #18181b);
+  --pc-code-bg: #17171b;
+  --pc-code-ink: #e7e7ec;
+  --pc-card: #ffffff;
+  font-size: 17.5px;
+  line-height: 1.9;
+  letter-spacing: .012em;
+  color: var(--pc-ink);
+  max-width: 38em;
+  margin-left: auto;
+  margin-right: auto;
+}
+
+html.dark .post-content {
+  --pc-ink: #e9e9ee;
+  --pc-soft: #a3a3ad;
+  --pc-rule: rgba(255, 255, 255, .13);
+  --pc-wash: rgba(255, 255, 255, .055);
+  --pc-accent: #d5d5dd;
+  --pc-code-bg: #101014;
+  --pc-code-ink: #e9e9ee;
+  --pc-card: #1b1b20;
+}
+
+/* ---------- 段落：不缩进，靠段间距分开 ---------- */
+.post-content p {
+  margin: 0 0 1.05em !important;
+  text-indent: 0 !important;
+  word-break: break-word;
+}
+
+.post-content > p:first-child { margin-top: 0 !important; }
+
+/* 中日韩与西文之间留一点气口 */
+.post-content p,
+.post-content li,
+.post-content blockquote {
+  text-autospace: normal;
+}
+
+/* 加粗：不靠纯黑堆重量，垫一层极淡底色 */
+.post-content strong {
+  font-weight: 650;
+  color: var(--pc-ink);
+  background: linear-gradient(transparent 64%, var(--pc-wash) 64%);
+}
+
+.post-content em { font-style: italic; }
+.post-content del { color: var(--pc-soft); }
+
+/* ---------- 标题层级 ---------- */
+.post-content h1,
+.post-content h2,
+.post-content h3,
+.post-content h4,
+.post-content h5 {
+  color: var(--pc-ink);
+  font-weight: 650;
+  line-height: 1.5;
+  letter-spacing: -.004em;
+  scroll-margin-top: 96px;
+}
+
+.post-content h2 {
+  position: relative;
+  margin: 2.5em 0 .95em !important;
+  padding: .55em 0 0 15px;
+  font-size: 1.44em;
+  border-top: 1px solid var(--pc-rule);
+}
+
+.post-content h2::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 1.05em;
+  bottom: .22em;
+  width: 3px;
+  border-radius: 2px;
+  background: var(--pc-accent);
+  opacity: .82;
+}
+
+.post-content h3 {
+  position: relative;
+  margin: 2em 0 .75em !important;
+  padding-left: 15px;
+  font-size: 1.16em;
+}
+
+.post-content h3::before {
+  content: "";
+  position: absolute;
+  left: 1px;
+  top: .62em;
+  width: 7px;
+  height: 7px;
+  border-radius: 2px;
+  background: var(--pc-accent);
+  opacity: .45;
+}
+
+.post-content h4 {
+  margin: 1.7em 0 .6em !important;
+  font-size: 1.02em;
+  letter-spacing: .02em;
+}
+
+/* ---------- 链接：细下划线，hover 加深 ---------- */
+.post-content a {
+  color: inherit;
+  text-decoration: none;
+  box-shadow: inset 0 -1px 0 var(--pc-rule);
+  transition: box-shadow .18s ease, color .18s ease;
+  overflow-wrap: anywhere;
+}
+
+.post-content a:hover {
+  color: var(--pc-accent);
+  box-shadow: inset 0 -2px 0 var(--pc-accent);
+}
+
+/* 附件下载链接保持块状，别被上面的行内样式打散 */
+.post-content a[href^="/files/"] {
+  box-shadow: none;
+}
+
+/* ---------- 引用：左侧实线 + 淡底，去掉原来的引号图标 ---------- */
+.post-content blockquote {
+  position: relative;
+  margin: 1.7em 0 !important;
+  padding: .95em 1.15em .95em 1.25em !important;
+  border-left: 3px solid var(--pc-accent) !important;
+  border-radius: 0 10px 10px 0;
+  background: var(--pc-wash);
+  color: var(--pc-ink);
+  font-size: .96em;
+  opacity: .92;
+  font-style: normal;
+}
+
+.post-content blockquote::before { display: none !important; }
+
+.post-content blockquote p {
+  margin-bottom: .55em !important;
+}
+
+.post-content blockquote p:last-child { margin-bottom: 0 !important; }
+
+/* ---------- 行内代码 ---------- */
+.post-content :not(pre) > code {
+  font-family: ui-monospace, SFMono-Regular, "JetBrains Mono", Menlo, Consolas, monospace;
+  font-size: .88em;
+  padding: .16em .44em;
+  margin: 0 .06em;
+  border-radius: 5px;
+  border: 1px solid var(--pc-rule);
+  background: var(--pc-wash);
+  color: var(--pc-ink);
+  white-space: nowrap;
+}
+
+/* ---------- 代码块 ----------
+   Hexo 的结构是：figure.highlight > .table-wrap > table > (td.gutter | td.code) > pre
+   所以卡片要在 figure 上，不能压到里面的 pre。 */
+.post-content figure.highlight {
+  position: relative;
+  margin: 1.6em 0 !important;
+  padding: 0 !important;
+  border: 1px solid rgba(0, 0, 0, .10);
+  border-radius: 12px;
+  background: var(--pc-code-bg) !important;
+  box-shadow: 0 16px 40px -28px rgba(0, 0, 0, .55);
+  overflow: hidden;
+}
+
+html.dark .post-content figure.highlight {
+  border-color: rgba(255, 255, 255, .09);
+}
+
+/* 顶栏：一条极淡的分割线 + 三个小圆点，给右上角按钮腾出位置 */
+.post-content figure.highlight::before {
+  content: "";
+  display: block;
+  height: 30px;
+  background-color: rgba(255, 255, 255, .05);
+  border-bottom: 1px solid rgba(255, 255, 255, .06);
+  background-image:
+    radial-gradient(circle, rgba(255, 255, 255, .40) 2.2px, transparent 2.4px),
+    radial-gradient(circle, rgba(255, 255, 255, .26) 2.2px, transparent 2.4px),
+    radial-gradient(circle, rgba(255, 255, 255, .16) 2.2px, transparent 2.4px);
+  background-repeat: no-repeat;
+  background-size: 9px 9px, 9px 9px, 9px 9px;
+  background-position: 13px 16px, 26px 16px, 39px 16px;
+}
+
+.post-content figure.highlight .table-wrap {
+  overflow-x: auto;
+  overflow-y: hidden;
+}
+
+.post-content figure.highlight table {
+  width: auto !important;
+  min-width: 100%;
+  margin: 0 !important;
+  border: 0 !important;
+  border-radius: 0;
+  border-collapse: collapse;
+  background: transparent;
+  font-size: 13.5px;
+  line-height: 1.78;
+}
+
+.post-content figure.highlight table tr:hover,
+.post-content figure.highlight table tbody tr:hover {
+  background: transparent !important;
+}
+
+.post-content figure.highlight td {
+  padding: 0 !important;
+  border: 0 !important;
+  vertical-align: top;
+  background: transparent;
+}
+
+/* 行号列：右对齐、压暗、不可选、一条竖细线隔开 */
+.post-content figure.highlight td.gutter {
+  padding: 12px 10px 14px 14px !important;
+  border-right: 1px solid rgba(255, 255, 255, .06) !important;
+  color: rgba(255, 255, 255, .26) !important;
+  text-align: right;
+  user-select: none;
+  -webkit-user-select: none;
+  width: 1%;
+  white-space: nowrap;
+}
+
+.post-content figure.highlight td.code {
+  padding: 12px 16px 14px !important;
+}
+
+.post-content figure.highlight pre {
+  margin: 0 !important;
+  padding: 0 !important;
+  border: 0 !important;
+  border-radius: 0;
+  background: transparent !important;
+  box-shadow: none !important;
+  overflow: visible;
+  color: var(--pc-code-ink);
+  font-family: ui-monospace, SFMono-Regular, "JetBrains Mono", Menlo, Consolas, monospace;
+  font-size: 13.5px !important;
+  line-height: 1.78 !important;
+  tab-size: 2;
+  white-space: pre;
+}
+
+.post-content figure.highlight span.line,
+.post-content figure.highlight code {
+  background: transparent !important;
+  font-size: inherit;
+  line-height: inherit;
+}
+
+/* 没有 figure 包裹的裸代码块，兜底也做成一张卡片 */
+.post-content > pre {
+  position: relative;
+  margin: 1.6em 0 !important;
+  padding: 40px 1.15em 1.1em !important;
+  border: 1px solid rgba(0, 0, 0, .10);
+  border-radius: 12px;
+  background-color: var(--pc-code-bg) !important;
+  color: var(--pc-code-ink);
+  font-size: 13.5px !important;
+  line-height: 1.78 !important;
+  box-shadow: inset 0 30px 0 rgba(255, 255, 255, .055), 0 16px 40px -28px rgba(0, 0, 0, .55);
+  overflow-x: auto;
+  overflow-y: hidden;
+  white-space: pre;
+  tab-size: 2;
+}
+
+/* 复制按钮：统一成深色卡片里的浅色芯片，挂在卡片右上角 */
+.post-content .sq-copy-btn {
+  position: absolute;
+  top: 6px;
+  right: 10px;
+  z-index: 3;
+  height: 20px;
+  padding: 0 9px;
+  font-size: 11px;
+  line-height: 18px;
+  letter-spacing: .06em;
+  color: rgba(255, 255, 255, .60);
+  background: rgba(255, 255, 255, .07);
+  border: 1px solid rgba(255, 255, 255, .12);
+  border-radius: 999px;
+  cursor: pointer;
+  transition: color .16s, background .16s, border-color .16s;
+}
+
+.post-content .sq-copy-btn:hover {
+  color: #fff;
+  background: rgba(255, 255, 255, .16);
+  border-color: rgba(255, 255, 255, .24);
+}
+
+/* 长代码块会被 code_unfold 包一层 .highlight-container，卡片视觉交给这层，
+   否则底部「展开代码」条会浮在卡片外面、颜色还是主题色（深色模式下反白）。 */
+.post-content .highlight-container {
+  position: relative;
+  margin: 1.6em 0;
+  border: 1px solid rgba(0, 0, 0, .10);
+  border-radius: 12px;
+  background: var(--pc-code-bg);
+  box-shadow: 0 16px 40px -28px rgba(0, 0, 0, .55);
+  overflow: hidden;
+}
+
+html.dark .post-content .highlight-container {
+  border-color: rgba(255, 255, 255, .09);
+}
+
+.post-content .highlight-container > .highlight-wrap > figure.highlight {
+  margin: 0 !important;
+  border: 0 !important;
+  border-radius: 0;
+  background: transparent !important;
+  box-shadow: none !important;
+}
+
+/* 折叠时底部淡出，别硬切一刀 */
+.post-content .highlight-container .highlight-wrap {
+  position: relative;
+}
+
+.post-content .highlight-container:not(.on) .highlight-wrap::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 64px;
+  background: linear-gradient(to bottom, rgba(23, 23, 27, 0), var(--pc-code-bg));
+  pointer-events: none;
+}
+
+.post-content .highlight-container .highlight-footer {
+  position: relative;
+  bottom: auto;
+  margin: 0 !important;
+  width: 100% !important;
+  height: 34px !important;
+  background: rgba(255, 255, 255, .04) !important;
+  border-top: 1px solid rgba(255, 255, 255, .06);
+}
+
+.post-content .highlight-container .show-btn,
+.post-content .highlight-container .hide-btn {
+  gap: 4px;
+  font-size: 11.5px;
+  letter-spacing: .1em;
+  color: rgba(255, 255, 255, .58);
+}
+
+.post-content .highlight-container .show-btn:hover,
+.post-content .highlight-container .hide-btn:hover {
+  color: #fff;
+}
+
+/* ---------- 表格：圆角外框 + 细分隔线 + 行悬停 ---------- */
+.post-content table {
+  width: 100%;
+  margin: 1.7em 0 !important;
+  border-collapse: separate !important;
+  border-spacing: 0;
+  border: 1px solid var(--pc-rule);
+  border-radius: 10px;
+  overflow: hidden;
+  font-size: .93em;
+  line-height: 1.65;
+}
+
+.post-content thead th {
+  background: var(--pc-wash);
+  font-weight: 650;
+  text-align: left;
+  letter-spacing: .01em;
+}
+
+.post-content th { white-space: nowrap; }
+
+.post-content th,
+.post-content td {
+  padding: .62em .85em !important;
+  border: 0 !important;
+  border-bottom: 1px solid var(--pc-rule) !important;
+  vertical-align: top;
+}
+
+.post-content tr:last-child td { border-bottom: 0 !important; }
+.post-content tbody tr:hover { background: var(--pc-wash); }
+
+@media (max-width: 640px) {
+  .post-content table {
+    display: block;
+    overflow-x: auto;
+    white-space: nowrap;
+  }
+}
+
+/* ---------- 图片与图注 ---------- */
+.post-content img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  margin: 1.7em auto !important;
+  border-radius: 10px;
+  border: 1px solid var(--pc-rule);
+  box-shadow: 0 16px 40px -30px rgba(0, 0, 0, .55);
+}
+
+/* 独占一段的斜体就是图注：居中、缩小、褪色，换成无衬线跟正文区分开 */
+.post-content p > em:only-child {
+  display: block;
+  margin-top: -.8em !important;
+  font-family: -apple-system, "PingFang SC", "Hiragino Sans GB", "Noto Sans SC", "Microsoft YaHei", "Noto Serif SC", sans-serif !important;
+  font-size: 12.5px !important;
+  font-weight: 400 !important;
+  font-style: normal !important;
+  letter-spacing: .01em !important;
+  word-spacing: 0 !important;
+  line-height: 1.7;
+  text-align: center;
+  text-justify: none;
+  color: var(--pc-soft);
+}
+
+/* ---------- 列表 ---------- */
+.post-content ul,
+.post-content ol {
+  margin: 1.15em 0 !important;
+  padding-left: 1.4em !important;
+}
+
+.post-content li {
+  margin: .45em 0 !important;
+  padding-left: .1em;
+}
+
+.post-content li::marker { color: var(--pc-accent); }
+.post-content ol > li::marker { font-weight: 650; }
+
+.post-content li > p { margin-bottom: .4em !important; }
+
+/* ---------- 分隔线：一条细线，中间一颗小菱形 ---------- */
+.post-content hr {
+  position: relative;
+  height: 1px !important;
+  margin: 2.6em 0 !important;
+  border: 0 !important;
+  background: var(--pc-rule) !important;
+  overflow: visible;
+}
+
+.post-content hr::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 7px;
+  height: 7px;
+  transform: translate(-50%, -50%) rotate(45deg);
+  background: var(--pc-card);
+  border: 1px solid var(--pc-rule);
+}
+
+/* ---------- 数学公式 ---------- */
+.post-content .katex-display {
+  margin: 1.5em 0 !important;
+  padding: .35em .2em;
+  overflow-x: auto;
+  overflow-y: hidden;
+}
+
+.post-content .katex { font-size: 1.06em; }
+.post-content .katex-display::-webkit-scrollbar { height: 6px; }
+.post-content .katex-display::-webkit-scrollbar-thumb {
+  background: var(--pc-rule);
+  border-radius: 3px;
+}
+
+/* ---------- 窄屏收一收尺寸 ---------- */
+@media (max-width: 640px) {
+  .post-content {
+    font-size: 16.5px;
+    line-height: 1.85;
+    letter-spacing: .008em;
+  }
+  .post-content h2 { font-size: 1.3em; margin-top: 2.1em !important; }
+  .post-content pre > code { font-size: 12.5px !important; }
+  .post-content img { border-radius: 8px; margin: 1.3em auto !important; }
+}

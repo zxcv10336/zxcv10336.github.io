@@ -234,6 +234,11 @@
 
     /* ---------- 4. 代码块一键复制 ---------- */
     Array.prototype.forEach.call(article.querySelectorAll('pre'), function (pre) {
+      // 行号列里的 pre 不算代码块，否则每个代码块会冒出两个「复制」
+      if (pre.closest && pre.closest('td.gutter')) return;
+      // 按钮挂到整张卡片（figure.highlight）右上角，横向滚动时不跟着跑
+      var host = (pre.closest && pre.closest('figure.highlight')) || pre;
+      if (host !== pre && host.querySelector('.sq-copy-btn')) return;
       var btn = document.createElement('button');
       btn.className = 'sq-copy-btn';
       btn.type = 'button';
@@ -261,8 +266,7 @@
           document.body.removeChild(ta);
         }
       });
-      (pre.parentNode && pre.parentNode.classList && pre.parentNode.classList.contains('highlight')
-        ? pre.parentNode : pre).appendChild(btn);
+      host.appendChild(btn);
     });
   });
 })();

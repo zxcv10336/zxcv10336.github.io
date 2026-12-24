@@ -951,3 +951,28 @@
 </section>
 <!-- js inspect -->
 <%- partial('_plugins/code_unfold') %>
+
+<% if (/\$\$|\\\(|\\\[/.test(String(page.content || ''))) { %>
+<!-- 数学公式：本地方案，不依赖外部 CDN；只处理 $$ … $$ 与 \(…\)、\[…\]，单 $ 不认，免得正文里的价格被当公式 -->
+<link rel="stylesheet" href="/lib/katex/katex.min.css">
+<script src="/lib/katex/katex.min.js" defer></script>
+<script src="/lib/katex/auto-render.min.js" defer></script>
+<script>
+  document.addEventListener('DOMContentLoaded', function () {
+    var box = document.getElementById('pc-article') || document.querySelector('.post-content');
+    if (!box || !window.renderMathInElement) return;
+    try {
+      renderMathInElement(box, {
+        delimiters: [
+          { left: '$$', right: '$$', display: true },
+          { left: '\\[', right: '\\]', display: true },
+          { left: '\\(', right: '\\)', display: false }
+        ],
+        throwOnError: false,
+        strict: false,
+        ignoredTags: ['script', 'noscript', 'style', 'textarea', 'pre', 'code']
+      });
+    } catch (e) { /* 公式坏了不该拖垮整页 */ }
+  });
+</script>
+<% } %>
