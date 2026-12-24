@@ -2001,6 +2001,17 @@ html.dark body.has-friends-tint::before {
   box-shadow: 0 1px 2px rgba(80, 55, 30, .04);
 }
 .sqc-mom-card-flat { background: rgba(255, 255, 255, .58); }
+/* 从单条链接跳进来时，那一张卡片描一圈朱红，别让人自己找 */
+.sqc-mom-card.is-target {
+  border-color: rgba(158, 59, 46, .46);
+  box-shadow: 0 0 0 3px rgba(158, 59, 46, .12), 0 6px 18px rgba(80, 55, 30, .08);
+  animation: sqc-target-in .6s ease;
+}
+@keyframes sqc-target-in {
+  from { box-shadow: 0 0 0 8px rgba(158, 59, 46, .2); }
+}
+.sqc-target-miss { margin: 0 0 .8rem; }
+
 .sqc-mom-head { display: flex; align-items: center; gap: .55rem; }
 .sqc-mom-who { display: inline-flex; align-items: center; gap: .55rem; text-decoration: none; color: inherit; }
 .sqc-mom-av {

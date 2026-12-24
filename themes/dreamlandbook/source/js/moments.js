@@ -555,10 +555,35 @@
       if (c) c.textContent = state.total
       var wrap = el('mom-more-wrap')
       if (wrap) wrap.hidden = !d.hasMore
+      if (!more) focusTarget()
     }).catch(function () {
       state.busy = false
       list.innerHTML = '<p class="sqc-empty-desc">读取失败，网络好像不太顺，刷新再试。</p>'
     })
+  }
+
+  /**
+   * 从别处点进来的单条链接（/moments/?mid=…）：滚到那条、亮一下边框。
+   * 动态流一次只取最近二十条，旧链接找不到就明说，不装没事。
+   */
+  function focusTarget() {
+    var mid = new URLSearchParams(location.search).get('mid')
+    if (!mid) return
+    var list = el('mom-list')
+    if (!list) return
+    var hit = null
+    Array.prototype.forEach.call(list.querySelectorAll('.sqc-mom-card'), function (c) {
+      if (c.getAttribute('data-mid') === mid || c.getAttribute('data-id') === mid) hit = c
+    })
+    if (!hit) {
+      list.insertAdjacentHTML('afterbegin',
+        '<p class="sqc-empty-desc sqc-target-miss">这条说说不在最近的动态里，往下翻还没看到的话，回 <a href="/moments/">全部动态</a> 从头看。</p>')
+      return
+    }
+    hit.classList.add('is-target')
+    if (hit.scrollIntoView) {
+      try { hit.scrollIntoView({ behavior: 'smooth', block: 'center' }) } catch (e) { hit.scrollIntoView() }
+    }
   }
 
   /* ---------------- 图片：压缩后切片上传 ---------------- */
