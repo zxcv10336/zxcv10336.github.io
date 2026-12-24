@@ -1,3 +1,41 @@
+/* ---------- 文章头：标题、元信息、目录、正文对齐成同一列 ---------- */
+.post-head {
+  max-width: 38em;
+  margin-left: auto;
+  margin-right: auto;
+}
+
+.post-head h1 {
+  font-size: 1.9rem !important;
+  line-height: 1.42 !important;
+  letter-spacing: -.012em !important;
+  font-weight: 700 !important;
+  margin-bottom: 1.1rem !important;
+  text-wrap: balance;
+}
+
+@media (min-width: 768px) {
+  .post-head h1 {
+    font-size: 2.15rem !important;
+    line-height: 1.38 !important;
+    margin-bottom: 1.3rem !important;
+  }
+}
+
+/* 元信息那一排：别死守 grid 九等分，窄一点就换行，看着才顺 */
+.post-head .grid {
+  display: flex !important;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: .35rem 1.15rem;
+  font-size: 11.5px !important;
+  letter-spacing: .02em;
+}
+
+.post-head .grid > div {
+  grid-column: auto !important;
+}
+
 /* ---------- 正文顶部的折叠目录卡 ----------
    这套组件原来用的是 --ink / --ink-soft 两个没定义的变量，
    深色模式下预览里那行「本文目录 · 6 节」几乎看不见，这里统一接管。 */
@@ -60,7 +98,7 @@
   --pc-code-bg: #17171b;
   --pc-code-ink: #e7e7ec;
   --pc-card: #ffffff;
-  font-size: 17.5px;
+  font-size: 18px;      /* 跟 heti 基线一致，38em 正好 684px，一行 38 个汉字 */
   line-height: 1.9;
   letter-spacing: .012em;
   color: var(--pc-ink);
