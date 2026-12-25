@@ -66,7 +66,7 @@ description: 这一版只做一件事——把看图做好。文章里的配图�
 ## 下载
 
 - 直接下载：[BlogManager-latest.apk](https://github.com/zxcv10336/blog-manager-android/releases/latest/download/BlogManager-latest.apk)
-- 下载慢：[jsDelivr 加速](https://ghfast.top/https://github.com/zxcv10336/blog-manager-android/releases/latest/download/BlogManager-latest.apk)
+- 下载慢：[镜像加速](https://gh-proxy.com/https://github.com/zxcv10336/blog-manager-android/releases/latest/download/BlogManager-latest.apk)
 - 版本：1.69.0，versionCode 177，minSdk 24（安卓 7.0 以上）
 
 装的时候留意两点：这一版签名没变，直接覆盖安装即可，不用先卸载；上面这个链接给的是**去后端版**，评论、私信、投稿这些依赖云服务的功能在里面不可用，只能看文章、搜索、用 GitHub 令牌写文章。
