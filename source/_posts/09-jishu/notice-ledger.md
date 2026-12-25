@@ -169,7 +169,7 @@ for (Notice n : book.values()) {
 把实现抽成了一个不依赖 Android 的单文件，附一个跑一遍典型一天的演示，13 条断言：
 
 - [通知中心小工具包 notice-center-kit.zip](/downloads/notice-center-kit.zip)（6.7 KB，纯 JDK）
-- [客户端 1.96.20](/downloads/BlogManager-latest.apk)（这一版的通知页就在里面）
+- [客户端 1.96.20](https://github.com/zxcv10336/blog-manager-android/releases/latest/download/BlogManager-latest.apk)（这一版的通知页就在里面）
 
 ```bash
 unzip notice-center-kit.zip && cd notice-center-kit
