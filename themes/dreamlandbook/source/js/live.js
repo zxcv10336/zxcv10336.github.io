@@ -30,6 +30,24 @@
     return location.pathname.replace(/\/+$/, '') || '/'
   }
 
+  /* 记录「最近读过」：只在文章页写，同址去重提到最前，保留 30 天内 12 条 */
+  function rememberVisit(title) {
+    try {
+      if (!title) return
+      if (!document.querySelector('.post-content')) return
+      var url = postKey()
+      if (url === '/' || /^\/(archives|tags|categories|page|moments|featured|theme|admin)/.test(url)) return
+      var list = store.get('recent', [])
+      if (!Array.isArray(list)) list = []
+      list = list.filter(function (i) {
+        return i && i.url && i.url.replace(/\/+$/, '') !== url
+      })
+      list.unshift({ title: String(title).slice(0, 80), url: url + '/', time: Date.now() })
+      var cut = Date.now() - 30 * 86400000
+      store.set('recent', list.filter(function (i) { return (i.time || 0) > cut }).slice(0, 12))
+    } catch (e) { }
+  }
+
   function fmtTime(ts) {
     var d = Math.floor((Date.now() - ts) / 1000)
     if (d < 60) return '刚刚'
@@ -1023,7 +1041,7 @@
       var t = tracks[state.i] || {}
       titleEl.textContent = t.name || '未知曲目'
       artistEl.textContent = t.artist || ''
-      if (t.cover) { cover.src = t.cover; cover.style.visibility = 'visible' } else { cover.removeAttribute('src'); cover.style.visibility = 'hidden' }
+      if (t.cover) { cover.src = t.cover; cover.style.visibility = 'visible' } else { cover.src = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7'; cover.style.visibility = 'hidden' }
       for (var i = 0; i < listEl.children.length; i++) {
         listEl.children[i].classList.toggle('is-current', i === state.i)
       }
