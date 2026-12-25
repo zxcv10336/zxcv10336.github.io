@@ -518,17 +518,85 @@ layout: false
     }
   }
   var trendBusy = false;
+
+  /**
+   * 后端没实现 activity 时（或临时挂了）的兜底：拿已有的管理员接口在本地数一遍。
+   * 用 all（评论，最近 500 条）与 submitlist（说说，最近 100 条）的 createdAt 分桶到 14 天。
+   * 少了点赞、私信那几类，图上会注明「本地统计」，别让人以为是全量互动。
+   */
+  function localTrend() {
+    var DAYS = 14, dayMs = 86400000, TZ = 8 * 3600000;
+    // 一律按北京时间切天：读者在这儿，服务器那套时间是 UTC
+    function bj(ms) { return new Date(ms + TZ); }
+    function dayStart(ms) {
+      var d = new Date(ms + TZ);
+      d.setUTCHours(0, 0, 0, 0);
+      return d.getTime() - TZ;
+    }
+    var from = dayStart(Date.now()) - (DAYS - 1) * dayMs;
+    var order = [], buckets = {};
+    function keyOf(t) {
+      var d = bj(t);
+      return d.getUTCFullYear() + '-' + ('0' + (d.getUTCMonth() + 1)).slice(-2) + '-' + ('0' + d.getUTCDate()).slice(-2);
+    }
+    for (var i = 0; i < DAYS; i++) {
+      var t0 = from + i * dayMs, k0 = keyOf(t0), d0 = bj(t0);
+      buckets[k0] = 0;
+      order.push({ key: k0, label: (d0.getUTCMonth() + 1) + '/' + d0.getUTCDate() });
+    }
+    function take(rows) {
+      (rows || []).forEach(function (r) {
+        var t = Number(r && r.createdAt) || 0;
+        if (!t || t < from) return;
+        var k = keyOf(t);
+        if (buckets[k] !== undefined) buckets[k]++;
+      });
+    }
+    return Promise.all([
+      post({ action: 'all', token: token }).catch(function () { return null; }),
+      post({ action: 'submitlist', token: token }).catch(function () { return null; })
+    ]).then(function (arr) {
+      take(arr[0] && arr[0].ok && arr[0].data);
+      take(arr[1] && arr[1].ok && arr[1].data);
+      var days = order.map(function (o) { return { date: o.key, label: o.label, events: buckets[o.key] }; });
+      var vals = days.map(function (p) { return p.events; });
+      var total = vals.reduce(function (a, b) { return a + b; }, 0);
+      return {
+        ok: true,
+        data: {
+          days: days,
+          today: vals[vals.length - 1] || 0,
+          peak: Math.max.apply(null, vals.concat([0])),
+          avg: Math.round(total / DAYS * 10) / 10,
+          limit: 2000,
+          warn: 1500,
+          note: '本地统计（评论 + 说说）'
+        }
+      };
+    });
+  }
+
   function loadTrend() {
     if (!isAdmin() || trendBusy) return;
     var box = el('adm-trend');
     if (box) box.hidden = false;
     trendBusy = true;
+    function fallback(why) {
+      localTrend().then(function (res) {
+        trendBusy = false;
+        if (res && res.ok && res.data) res.data.note = '本地统计（评论 + 说说）· 后端 activity 未就绪：' + why;
+        trendLine(res);
+      }).catch(function () {
+        trendBusy = false;
+        trendLine({ ok: false, error: '连不上后端（' + why + '）' });
+      });
+    }
     post({ action: 'activity', token: token }).then(function (res) {
-      trendBusy = false;
-      trendLine(res);
+      if (res && res.ok) { trendBusy = false; trendLine(res); return; }
+      // unknown_action / forbidden / 其它：改用本地统计，别在图上直接写失败
+      fallback((res && res.error) || '无响应');
     }).catch(function () {
-      trendBusy = false;
-      trendLine({ ok: false, error: '连不上后端' });
+      fallback('请求失败');
     });
   }
   function isAdmin() { return !!(user && user.role === 'admin'); }

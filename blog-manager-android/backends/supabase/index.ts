@@ -2927,6 +2927,72 @@ async function main(event) {
       })
     }
 
+    // 站点活跃度：近 14 天每天的新增互动（评论、说说、说说评论、赞藏、转发、私信）
+    if (action === 'activity') {
+      const caller = await resolveCaller(clean(body.token, 120))
+      if (!caller.admin) return out(403, { ok: false, error: 'forbidden' })
+      const DAYS = 14
+      const dayMs = 86400000
+      // 一律按北京时间（UTC+8）切天：Deno 里 new Date() 是本机时区，不一定是 +8
+      const TZ = 8 * 3600000
+      const pad2 = (n) => (n < 10 ? '0' + n : String(n))
+      const bj = (ms) => new Date(ms + TZ)
+      const dayStart = (ms) => {
+        const d = new Date(ms + TZ)
+        d.setUTCHours(0, 0, 0, 0)
+        return d.getTime() - TZ
+      }
+      const from = dayStart(Date.now()) - (DAYS - 1) * dayMs
+      const keyOf = (t) => {
+        const d = bj(t)
+        return d.getUTCFullYear() + '-' + pad2(d.getUTCMonth() + 1) + '-' + pad2(d.getUTCDate())
+      }
+      const series = []
+      const at = {}
+      for (let i = 0; i < DAYS; i++) {
+        const t = from + i * dayMs
+        const d = bj(t)
+        const k = keyOf(t)
+        at[k] = i
+        series.push({ date: k, label: (d.getUTCMonth() + 1) + '/' + d.getUTCDate(), events: 0 })
+      }
+      const colls = ['comments', 'submissions', 'momcomments', 'mreact', 'forwards', 'dms']
+      for (const coll of colls) {
+        try {
+          await ensureCollection(coll)
+          const r = await api('/commands', {
+            commands: [{ find: coll, filter: { createdAt: { $gte: from } }, sort: { createdAt: 1 }, limit: 5000 }]
+          })
+          firstBatch(r).forEach((d) => {
+            const t = num(d.createdAt)
+            if (!t || t < from) return
+            const i = at[keyOf(t)]
+            if (i === undefined) return
+            series[i].events++
+          })
+        } catch (e) { /* 这个集合还没建或查询失败就跳过 */ }
+      }
+      const vals = series.map((p) => p.events)
+      const total = vals.reduce((a, b) => a + b, 0)
+      const limit = 2000
+      const warn = 1500
+      const today = vals[DAYS - 1] || 0
+      return out(200, {
+        ok: true,
+        data: {
+          days: series,
+          today,
+          peak: Math.max.apply(null, vals.concat([0])),
+          avg: Math.round((total / DAYS) * 10) / 10,
+          limit,
+          warn,
+          over: today >= limit,
+          near: today >= warn,
+          note: '评论、说说、说说评论、赞藏、转发、私信'
+        }
+      })
+    }
+
     // 授予/收回管理权限：博主令牌或 admin 账号都行
     if (action === 'grant') {
       const caller = await resolveCaller(clean(body.token, 120))
