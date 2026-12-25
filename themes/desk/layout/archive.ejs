@@ -1,0 +1,48 @@
+<%
+  var list = page.posts ? page.posts.toArray() : site.posts.toArray();
+  var head = '全部文章';
+  var sub = '';
+  if (page.category) { head = '分类 · ' + page.category; sub = '同类的字都收在这里'; }
+  if (page.tag) {
+    head = '标签 · ' + (page.tag.name || page.tag);
+    sub = '顺着这个词翻下去';
+  }
+  if (is_archive() && page.year) {
+    head = page.year + (page.month ? ' 年 ' + page.month + ' 月' : ' 年');
+    sub = '按时间往回走';
+  }
+%>
+<main class="dk-main">
+  <div class="dk-wrap">
+    <div class="dk-meta"><%= sub || 'ARCHIVE' %></div>
+    <h1 class="dk-title"><%= head %></h1>
+
+    <div class="dk-list">
+      <% if (!list.length) { %>
+      <div class="dk-empty">这里还没有文章。</div>
+      <% } %>
+      <% list.forEach(function (p) { %>
+      <a class="dk-row" href="<%- url_for(p.path) %>">
+        <time><%= date(p.date, 'MM-DD') %></time>
+        <span class="t"><%= p.title %></span>
+        <span class="c"><%= p.categories && p.categories.length ? p.categories.first().name : '' %></span>
+      </a>
+      <% }); %>
+    </div>
+
+    <% if (page.total > 1) { %>
+    <nav class="dk-pager" style="margin-top:24px">
+      <% if (page.prev_link) { %><a href="<%- page.prev_link %>"><div class="k">上一页</div><div class="v">更早的字</div></a><% } %>
+      <% if (page.next_link) { %><a href="<%- page.next_link %>"><div class="k">下一页</div><div class="v">更新的字</div></a><% } %>
+    </nav>
+    <% } %>
+
+    <div class="dk-end">
+      <a href="/">← 回首页</a>
+      <% if (!is_archive()) { %><a href="/archives/">按时间看全部</a><% } %>
+    </div>
+  </div>
+</main>
+<footer class="dk-foot">
+  © <%= date(new Date(), 'YYYY') %> <%= config.author || config.title %>
+</footer>

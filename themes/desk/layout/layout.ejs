@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="<%= config.language || 'zh-CN' %>" data-theme="paper">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#18181b">
+<meta name="color-scheme" content="light dark">
+<title><% if (page.title && !is_home()) { %><%= page.title %> · <% } %><%= config.title %></title>
+<meta name="description" content="<%= page.description || (page.excerpt ? strip_html(page.excerpt).slice(0,120) : config.description) %>">
+<meta property="og:type" content="<%= is_post() ? 'article' : 'website' %>">
+<meta property="og:site_name" content="<%= config.title %>">
+<meta property="og:title" content="<%= page.title || config.title %>">
+<meta property="og:description" content="<%= page.description || config.description %>">
+<% if (page.cover) { %><meta property="og:image" content="<%- config.url + url_for(page.cover) %>"><% } %>
+<link rel="icon" href="/icons/icon-192.png">
+<link rel="manifest" href="/manifest.json">
+<link rel="stylesheet" href="/fonts/longcang/longcang.css">
+<link rel="stylesheet" href="/fonts/notoserifsc/notoserifsc.css">
+<link rel="stylesheet" href="<%- url_for('/desk/css/desk.css') %>">
+</head>
+<body class="<%- is_home() ? 'is-home' : 'is-page' %>">
+
+<header class="dk-top">
+  <a class="dk-brand" href="/"><span class="dk-seal">升</span><span><%= config.title %></span></a>
+  <div class="dk-right">
+    <nav class="dk-nav">
+      <a href="/archives/">文</a>
+      <a href="/categories/">尺</a>
+      <a href="/about/">关于</a>
+    </nav>
+    <button class="dk-ghost" id="dkTheme" type="button">墨</button>
+  </div>
+</header>
+
+<%- body %>
+
+<div class="dk-fabs">
+  <button type="button" id="dkTop" aria-label="回到顶部">↑</button>
+</div>
+
+<script src="<%- url_for('/desk/js/desk.js') %>"></script>
+</body>
+</html>

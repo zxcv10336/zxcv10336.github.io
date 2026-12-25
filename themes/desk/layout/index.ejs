@@ -1,0 +1,84 @@
+<%
+  var coverImg = theme.cover || '/images/guqin/night-desk.jpg';
+  var deskImg = theme.desk_bg || coverImg;
+  var latest = site.posts.sort('-date').limit(6).toArray();
+  var shots = [];
+  for (var i = 0; i < latest.length && shots.length < 3; i++) {
+    if (latest[i].cover) shots.push(latest[i].cover);
+  }
+  while (shots.length < 3) shots.push(coverImg);
+  var cats = site.categories.toArray().sort(function (a, b) { return b.length - a.length; }).slice(0, 10);
+%>
+<div class="dk-snap" id="dkSnap">
+
+  <!-- 屏 1：封面 -->
+  <section class="dk-pane dk-pane-cover">
+    <img class="bg" src="<%- url_for(coverImg) %>" alt="">
+    <div class="dk-cover-in">
+      <h1><%= config.title %></h1>
+      <div class="en">SHENG QING</div>
+      <div class="rule"></div>
+      <p><%= theme.tagline || '琴、尺、考、码、纸' %><br><%= theme.subtitle || '一个把东西放整齐的地方' %></p>
+    </div>
+    <div class="dk-scrollhint">向下<span>↓</span></div>
+    <div class="dk-pagenum">01 / 03</div>
+  </section>
+
+  <!-- 屏 2：桌子 -->
+  <section class="dk-pane dk-pane-desk">
+    <div class="dk-deskbg" style="background-image:url('<%- url_for(deskImg) %>')"></div>
+    <div class="dk-stage-cap">按 住 可 拖 动</div>
+    <div class="dk-desk" id="dkDesk">
+      <div class="dk-stamp">升卿<small>SHENG</small></div>
+
+      <div class="dk-nb dk-nb-photo" data-nb>
+        <div class="dk-ring"><i></i><i></i><i></i><i></i><i></i><i></i></div>
+        <div class="win"><img src="<%- url_for(shots[0]) %>" alt="" loading="lazy"></div>
+        <div class="lbl">照片本</div>
+      </div>
+
+      <div class="dk-nb dk-nb-word" data-nb>
+        <div class="dk-ring"><i></i><i></i><i></i><i></i><i></i><i></i></div>
+        <div class="lines">
+          <span class="t"><%= theme.desk_note || '夜里调弦，白天看卷宗，' %></span>
+          <b></b><b></b>
+          <span class="t"><%= theme.desk_note2 || '写下的东西都放在这间屋子里。' %></span>
+          <b></b><b></b>
+          <span class="t"><%= theme.desk_note3 || '想看的自己翻。' %></span>
+          <b></b><b></b>
+        </div>
+        <div class="pencil"></div>
+      </div>
+
+      <div class="dk-film dk-f1"><img src="<%- url_for(shots[0]) %>" alt="" loading="lazy"></div>
+      <div class="dk-film dk-f2"><img src="<%- url_for(shots[1]) %>" alt="" loading="lazy"></div>
+      <div class="dk-film dk-f3"><img src="<%- url_for(shots[2]) %>" alt="" loading="lazy"></div>
+    </div>
+    <div class="dk-pagenum">02 / 03</div>
+  </section>
+
+  <!-- 屏 3：入口 -->
+  <section class="dk-pane dk-pane-menu">
+    <div class="dk-menu">
+      <h2>从这里进去</h2>
+      <div class="sub">WALK IN</div>
+
+      <div class="dk-cats">
+        <% cats.forEach(function (c) { %>
+        <a href="<%- url_for(c.path) %>"><%= c.name %><span style="opacity:.5"> · <%= c.length %></span></a>
+        <% }); %>
+      </div>
+
+      <% latest.forEach(function (p) { %>
+      <a class="dk-row" href="<%- url_for(p.path) %>">
+        <time><%= date(p.date, 'MM-DD') %></time>
+        <span class="t"><%= p.title %></span>
+        <span class="c"><%= p.categories && p.categories.length ? p.categories.first().name : '' %></span>
+      </a>
+      <% }); %>
+
+      <a class="dk-more" href="/archives/">全部文章 →</a>
+    </div>
+    <div class="dk-pagenum">03 / 03</div>
+  </section>
+</div>

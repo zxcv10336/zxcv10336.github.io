@@ -1,0 +1,48 @@
+<%
+  var plain = strip_html(page.content || '');
+  var minutes = Math.max(1, Math.round(plain.length / 420));
+%>
+<main class="dk-main">
+  <article class="dk-wrap">
+    <div class="dk-meta">
+      <%= page.categories && page.categories.length ? page.categories.first().name : '文' %> ·
+      <%= date(page.date, 'YYYY · MM') %>
+    </div>
+    <h1 class="dk-title"><%= page.title %></h1>
+    <div class="dk-sub">
+      <span><%= date(page.date, 'YYYY-MM-DD') %></span>
+      <span>约 <%= minutes %> 分钟</span>
+      <% if (page.categories && page.categories.length) { %>
+        <span>归在 <a href="<%- url_for(page.categories.first().path) %>"><%= page.categories.first().name %></a></span>
+      <% } %>
+      <% if (page.tags && page.tags.length) { %>
+        <span><%= page.tags.map(function (t) { return t.name; }).join(' / ') %></span>
+      <% } %>
+    </div>
+
+    <div class="dk-post"><%- page.content %></div>
+
+    <div class="dk-end">
+      <span>写于 <%= date(page.date, 'YYYY 年 M 月 D 日') %><% if (page.updated && (page.updated - page.date) > 86400000) { %>，改于 <%= date(page.updated, 'YYYY 年 M 月 D 日') %><% } %></span>
+      <a href="/">← 回首页</a>
+    </div>
+
+    <nav class="dk-pager">
+      <% if (page.prev) { %>
+      <a href="<%- url_for(page.prev.path) %>">
+        <div class="k">上一篇</div>
+        <div class="v"><%= page.prev.title %></div>
+      </a>
+      <% } %>
+      <% if (page.next) { %>
+      <a href="<%- url_for(page.next.path) %>">
+        <div class="k">下一篇</div>
+        <div class="v"><%= page.next.title %></div>
+      </a>
+      <% } %>
+    </nav>
+  </article>
+</main>
+<footer class="dk-foot">
+  © <%= date(new Date(), 'YYYY') %> <%= config.author || config.title %> · <%= theme.tagline || '琴、尺、考、码、纸' %>
+</footer>

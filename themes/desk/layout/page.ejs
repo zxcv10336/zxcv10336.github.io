@@ -1,0 +1,54 @@
+<%
+  // 只有经典主题才有的功能页：在桌案主题下给一个说明，不装作能用
+  var classicOnly = {
+    moments: '说说',
+    links: '友链',
+    featured: '精选',
+    saved: '收藏夹',
+    userpage: '个人主页',
+    search: '搜索'
+  };
+%>
+<% if (page.type === 'admin') { %>
+<main class="dk-main">
+  <div class="dk-wrap">
+    <div class="dk-meta">ADMIN</div>
+    <h1 class="dk-title">后台</h1>
+    <div class="dk-note">
+      后台是一页独立的界面（两套主题共用），正在打开。
+      没跳过去的话点这里：<a href="/admin-console/" style="color:var(--brand)">进入后台</a>
+    </div>
+  </div>
+</main>
+<script>location.replace('/admin-console/');</script>
+<% } else if (classicOnly[page.type]) { %>
+<main class="dk-main">
+  <div class="dk-wrap">
+    <div class="dk-meta"><%= classicOnly[page.type] %></div>
+    <h1 class="dk-title"><%= page.title || classicOnly[page.type] %></h1>
+    <div class="dk-note">
+      这一页（<%= classicOnly[page.type] %>）由经典主题提供，桌案主题没有重做它。
+      想用这个功能，去 <a href="/theme/" style="color:var(--brand)">外观设置</a> 切回经典主题即可，切回来大概一分钟。
+    </div>
+    <div class="dk-end">
+      <a href="/">← 回首页</a>
+      <a href="/theme/">外观设置</a>
+    </div>
+  </div>
+</main>
+<% } else { %>
+<main class="dk-main">
+  <article class="dk-wrap">
+    <% if (page.title) { %>
+    <h1 class="dk-title"><%= page.title %></h1>
+    <% } %>
+    <div class="dk-post"><%- page.content %></div>
+    <div class="dk-end">
+      <a href="/">← 回首页</a>
+    </div>
+  </article>
+</main>
+<footer class="dk-foot">
+  © <%= date(new Date(), 'YYYY') %> <%= config.author || config.title %> · <%= theme.tagline || '琴、尺、考、码、纸' %>
+</footer>
+<% } %>

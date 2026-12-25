@@ -1,0 +1,15 @@
+<main class="dk-main">
+  <div class="dk-wrap" style="text-align:center;padding-top:8vh">
+    <div class="dk-meta" style="letter-spacing:.4em">404</div>
+    <h1 class="dk-title" style="font-size:clamp(30px,9vw,54px)">这一间是空的</h1>
+    <p class="dk-note" style="text-align:left;margin-top:18px">
+      地址没错的话，多半是这页搬走或者改名了。<br>
+      回首页，或者按时间从头翻。
+    </p>
+    <div style="margin-top:26px;display:flex;gap:12px;justify-content:center">
+      <a class="dk-ghost" href="/" style="display:inline-grid;place-items:center;height:38px;padding:0 18px">回首页</a>
+      <a class="dk-ghost" href="/archives/" style="display:inline-grid;place-items:center;height:38px;padding:0 18px">全部文章</a>
+    </div>
+  </div>
+</main>
+<footer class="dk-foot">© <%= date(new Date(), 'YYYY') %> <%= config.author || config.title %></footer>

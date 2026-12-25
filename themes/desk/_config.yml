@@ -1,0 +1,16 @@
+# 桌案（desk）—— 与 dreamlandbook 并存的一套外观
+# 只放这一套主题自己的设定，不动站点级 _config.yml
+
+# 首屏封面（用站点内的图片，切主题不会丢）
+cover: /images/guqin/night-desk.jpg
+# 桌上那层的背景（不填则同 cover）
+desk_bg: /images/guqin/night-desk.jpg
+
+# 首屏文案
+tagline: 琴、尺、考、码、纸
+subtitle: 一个把东西放整齐的地方
+
+# 桌上那本文字本里写的三行
+desk_note: 夜里调弦，白天看卷宗，
+desk_note2: 写下的东西都放在这间屋子里。
+desk_note3: 想看的自己翻。

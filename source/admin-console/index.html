@@ -1,0 +1,2568 @@
+---
+layout: false
+---
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#18181b">
+<meta name="color-scheme" content="light dark">
+<title>后台 · 升卿</title>
+<link rel="icon" href="/icons/icon-192.png">
+<link rel="stylesheet" href="/fonts/notoserifsc/notoserifsc.css">
+<link rel="stylesheet" href="/fonts/longcang/longcang.css">
+<link rel="stylesheet" href="/assets/console/heti/heti.css">
+<link rel="stylesheet" href="/assets/console/main.css">
+<link rel="stylesheet" href="/assets/console/refine.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/remixicon@4.2.0/fonts/remixicon.css">
+<style>
+  /* 独立页要自己兜一点壳：内边距、居中、暗色底 */
+  html,body{margin:0;padding:0;background:#FBFAF6}
+  html[data-theme="ink"],html[data-theme="ink"] body{background:#141416}
+  body{min-height:100vh}
+  #content-inner{display:block}
+  @media (prefers-color-scheme:dark){
+    html,body{background:#141416}
+  }
+</style>
+</head>
+<body class="heti--sans bg-white dark:bg-zinc-900 text-gray-700 dark:text-gray-200">
+<main id="content-inner" class="adm-wrap">
+  <header class="adm-hero">
+    <div class="adm-hero-main">
+      <p class="adm-eyebrow">SITE CONSOLE</p>
+      <h1 class="adm-title" id="adm-title">后台</h1>
+      <p class="adm-sub" id="adm-sub">评论、消息、友链和站点数据，都收在这一页。</p>
+    </div>
+    <div class="adm-hero-side">
+      <div class="adm-who" id="adm-who">
+        <span id="adm-who-text">未登录</span>
+        <span class="adm-pill" id="adm-role" hidden>博主</span>
+      </div>
+      <div class="adm-be">
+        <select class="sqc-input adm-be-select" id="adm-backend" aria-label="选择后端服务器"></select>
+        <span class="adm-mini" id="adm-be-hint">数据只来自所选后端</span>
+      </div>
+      <div class="adm-actions" id="adm-actions">
+        <a class="sqc-ghost" id="adm-theme" href="/theme/" target="_top" title="换站点外观（两套主题各自独立）">外观</a>
+        <button type="button" class="sqc-ghost" id="adm-login">登录</button>
+        <button type="button" class="sqc-ghost sqc-ghost-strong" id="adm-register">注册</button>
+        <button type="button" class="sqc-ghost" id="adm-pass" hidden>改密码</button>
+        <a class="sqc-ghost" id="adm-mypage" href="/moments/" hidden>我的主页</a>
+        <a class="sqc-ghost" id="adm-guide-admin" href="/guides/admin.html" hidden>告博主书</a>
+        <a class="sqc-ghost" id="adm-guide-editor" href="/guides/editor.html" hidden>告编辑书</a>
+        <a class="sqc-ghost" id="adm-guide-reader" href="/guides/reader.html" hidden>告读者书</a>
+        <button type="button" class="sqc-ghost" id="adm-logout" hidden>退出</button>
+      </div>
+    </div>
+  </header>
+
+  <section class="adm-card">
+
+    <form class="adm-form" id="adm-form" hidden>
+      <input class="sqc-input" id="adm-f-name" type="text" maxlength="20" placeholder="昵称（注册用，2–20 字）" hidden>
+      <input class="sqc-input" id="adm-f-account" type="text" maxlength="80" placeholder="邮箱或昵称">
+      <input class="sqc-input" id="adm-f-pass" type="password" maxlength="64" placeholder="密码">
+      <input class="sqc-input" id="adm-f-new" type="password" maxlength="64" placeholder="新密码（至少 6 位）" hidden>
+      <div class="adm-msg" id="adm-msg"></div>
+      <div class="adm-form-foot">
+        <button type="submit" class="sqc-submit" id="adm-submit">登录</button>
+        <button type="button" class="sqc-ghost" id="adm-cancel">取消</button>
+      </div>
+    </form>
+
+    <div class="adm-profile adm-block" id="adm-profile" hidden>
+      <div class="adm-block-head">
+        <h2 class="adm-title-sm"><i class="ri-user-3-line"></i>个人信息</h2>
+        <span class="adm-mini">头像、昵称和简介会同步到站点与评论区</span>
+      </div>
+      <div class="prf-grid">
+        <div class="prf-aside">
+          <div class="prf-avatar" id="prf-avatar"></div>
+          <button type="button" class="sqc-ghost" id="prf-pick">更换头像</button>
+          <input type="file" id="prf-file" accept="image/*" hidden>
+          <p class="prf-meta" id="prf-meta"></p>
+        </div>
+        <div class="prf-main">
+          <div class="prf-form">
+            <label class="prf-label">昵称
+              <input class="sqc-input" id="prf-name" type="text" maxlength="20" placeholder="2–20 个字">
+            </label>
+            <label class="prf-label">邮箱
+              <input class="sqc-input" id="prf-mail" type="text" disabled>
+            </label>
+            <label class="prf-label">自我介绍
+              <textarea class="sqc-input prf-bio" id="prf-bio" rows="3" maxlength="200" placeholder="写点关于自己的话，最多 200 字"></textarea>
+            </label>
+          </div>
+          <div class="adm-msg" id="prf-msg"></div>
+          <div class="adm-form-foot">
+            <button type="button" class="sqc-submit" id="prf-save">保存</button>
+            <span class="prf-count" id="prf-count">0 / 200</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="adm-privacy adm-block" id="adm-privacy" hidden>
+      <div class="adm-block-head">
+        <h2 class="adm-title-sm"><i class="ri-lock-2-line"></i>隐私设置</h2>
+        <span class="adm-mini">管的是主页那几栏别人看不看，不改变说说本身的可见范围</span>
+      </div>
+      <div class="prv-list">
+        <label class="prv-row">
+          <span class="prv-name">公开我的转发<em>主页「转发」栏对别人可见</em></span>
+          <input type="checkbox" class="prv-switch" id="prv-forwards" data-key="showForwards" checked>
+        </label>
+        <label class="prv-row">
+          <span class="prv-name">公开我的点赞<em>主页「点赞」栏对别人可见</em></span>
+          <input type="checkbox" class="prv-switch" id="prv-likes" data-key="showLikes" checked>
+        </label>
+        <label class="prv-row">
+          <span class="prv-name">公开我的评论<em>主页「评论」栏对别人可见</em></span>
+          <input type="checkbox" class="prv-switch" id="prv-comments" data-key="showComments" checked>
+        </label>
+        <label class="prv-row">
+          <span class="prv-name">公开我的收藏<em>主页「收藏」栏对别人可见</em></span>
+          <input type="checkbox" class="prv-switch" id="prv-favs" data-key="showFavs" checked>
+        </label>
+      </div>
+      <p class="adm-msg" id="prv-msg"></p>
+    </div>
+
+    <div class="adm-msgs adm-block" id="adm-msgs" hidden>
+      <div class="adm-sub-head">
+        <h3 class="adm-title-sm"><i class="ri-notification-3-line"></i>消息</h3>
+        <span class="adm-mini" id="msg-count"></span>
+      </div>
+      <div class="adm-msg-list" id="msg-list"></div>
+      <button type="button" class="sqc-ghost" id="msg-read" hidden>全部标为已读</button>
+    </div>
+
+    <div class="adm-dm adm-block" id="adm-dm" hidden>
+      <div class="adm-sec-head">
+        <h3 class="adm-title-sm"><i class="ri-chat-3-line"></i>私信</h3>
+        <span class="adm-mini" id="dm-status"></span>
+      </div>
+      <div class="dm-new" id="dm-new" hidden>
+        <select class="sqc-input dm-select" id="dm-pick">
+          <option value="">选择要私信的读者…</option>
+        </select>
+        <button type="button" class="sqc-ghost" id="dm-start">开始对话</button>
+      </div>
+      <div class="dm-wrap">
+        <aside class="dm-side">
+          <div class="dm-groups">
+            <div class="dm-groups-head">
+              <span>群聊</span>
+              <button type="button" class="dm-groups-add" id="dm-group-new" title="新建群聊">＋</button>
+            </div>
+            <div class="dm-group-list" id="dm-group-list"></div>
+          </div>
+          <div class="dm-convs" id="dm-convs"></div>
+        </aside>
+        <section class="dm-main">
+          <div class="dm-head" id="dm-head">
+            <b id="dm-head-name">选择一个会话</b>
+            <button type="button" class="dm-head-set" id="dm-head-set" hidden>群设置</button>
+          </div>
+          <div class="dm-gset" id="dm-gset" hidden>
+            <div class="dm-gset-top">
+              <b>群设置</b>
+              <button type="button" id="dm-gset-x" aria-label="关闭">×</button>
+            </div>
+            <div class="dm-gset-acts" id="dm-gset-acts">
+              <button type="button" data-act="rename">改群名</button>
+              <button type="button" data-act="invite">拉人进群</button>
+              <button type="button" data-act="quit">退出群聊</button>
+              <button type="button" data-act="del" class="is-danger">解散群聊</button>
+            </div>
+            <div class="dm-gset-list" id="dm-gset-list"></div>
+          </div>
+          <div class="dm-gpick" id="dm-gpick" hidden>
+            <div class="dm-gpick-top">
+              <b>拉人进群</b>
+              <button type="button" id="dm-gpick-x" aria-label="关闭">×</button>
+            </div>
+            <div class="dm-gpick-list" id="dm-gpick-list"></div>
+            <button type="button" class="sqc-submit" id="dm-gpick-ok">加入群聊</button>
+          </div>
+          <div class="dm-log" id="dm-log"></div>
+          <div class="dm-input">
+            <div class="dm-tools" id="dm-tools">
+              <button type="button" class="dm-tool" data-tool="emoji" title="发送表情">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M8.5 14.5a4 4 0 0 0 7 0"/><circle cx="9" cy="10" r=".9" fill="currentColor" stroke="none"/><circle cx="15" cy="10" r=".9" fill="currentColor" stroke="none"/></svg>
+                <span>表情</span>
+              </button>
+              <button type="button" class="dm-tool" data-tool="image" title="发送图片">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2.5"/><circle cx="8.5" cy="9.5" r="1.4"/><path d="m4 17 4.6-4.2a2 2 0 0 1 2.7 0L20 20"/></svg>
+                <span>图片</span>
+              </button>
+              <button type="button" class="dm-tool" data-tool="file" title="发送文件">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11.5 12.6 19a4.5 4.5 0 0 1-6.4-6.4l7.6-7.6a3 3 0 0 1 4.2 4.2l-7.5 7.5a1.6 1.6 0 0 1-2.3-2.3l6.7-6.7"/></svg>
+                <span>文件</span>
+              </button>
+              <button type="button" class="dm-tool" data-tool="loc" title="发送位置">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s7-6.2 7-11a7 7 0 1 0-14 0c0 4.8 7 11 7 11Z"/><circle cx="12" cy="10" r="2.6"/></svg>
+                <span>位置</span>
+              </button>
+              <button type="button" class="dm-tool" data-tool="ref" title="引用文章或说说">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9.6 7.4c-2 0-3.6 1.7-3.6 3.7 0 2 1.6 3.5 3.5 3.5.4 0 .8 0 1.1-.1-.4 1.7-1.7 2.8-3.4 3"/><path d="M18.2 7.4c-2 0-3.6 1.7-3.6 3.7 0 2 1.6 3.5 3.5 3.5.4 0 .8 0 1.1-.1-.4 1.7-1.7 2.8-3.4 3"/></svg>
+                <span>引用</span>
+              </button>
+              <span class="dm-tool-status" id="dm-tool-status"></span>
+            </div>
+            <div class="dm-emoji" id="dm-emoji" hidden></div>
+            <div class="dm-refbar" id="dm-refbar" hidden>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9.6 7.4c-2 0-3.6 1.7-3.6 3.7 0 2 1.6 3.5 3.5 3.5.4 0 .8 0 1.1-.1-.4 1.7-1.7 2.8-3.4 3"/><path d="M18.2 7.4c-2 0-3.6 1.7-3.6 3.7 0 2 1.6 3.5 3.5 3.5.4 0 .8 0 1.1-.1-.4 1.7-1.7 2.8-3.4 3"/></svg>
+              <span id="dm-refbar-title"></span>
+              <button type="button" id="dm-refbar-x" aria-label="取消引用">×</button>
+            </div>
+            <div class="dm-refpick" id="dm-refpick" hidden>
+              <div class="dm-refpick-tabs">
+                <button type="button" class="is-on" data-tab="post">文章</button>
+                <button type="button" data-tab="moment">说说</button>
+              </div>
+              <div class="dm-refpick-list" id="dm-refpick-list"></div>
+            </div>
+            <div class="dm-editor">
+              <textarea class="sqc-input dm-text" id="dm-text" rows="2" maxlength="1000" placeholder="写点什么…" disabled></textarea>
+              <button type="button" class="sqc-submit" id="dm-send" disabled>发送</button>
+            </div>
+            <input type="file" id="dm-img" accept="image/*" hidden>
+            <input type="file" id="dm-file" hidden>
+          </div>
+        </section>
+      </div>
+    </div>
+
+    <div class="adm-subs adm-block" id="adm-subs" hidden>
+      <div class="adm-block-head">
+        <h2 class="adm-title-sm"><i class="ri-inbox-archive-line"></i><span id="subs-title">投稿审核</span></h2>
+        <span class="adm-mini" id="subs-count">文章和说说都从这里过</span>
+      </div>
+      <div class="subs-tabs">
+        <button type="button" class="sqc-ghost is-on" id="subs-tab-pending">待审 <b id="subs-n-pending"></b></button>
+        <button type="button" class="sqc-ghost" id="subs-tab-all">全部</button>
+        <button type="button" class="sqc-ghost" id="subs-reload">刷新</button>
+      </div>
+      <p class="adm-status" id="subs-status">正在读取投稿…</p>
+      <div class="subs-list" id="subs-list"></div>
+    </div>
+
+    <section class="adm-block adm-trend" id="adm-trend" hidden>
+      <div class="adm-block-head">
+        <h2 class="adm-title-sm"><i class="ri-pulse-line"></i>本站活跃度</h2>
+        <span class="adm-mini" id="trend-sub">近 14 天互动量</span>
+      </div>
+      <div class="trend-wrap">
+        <svg class="trend-svg" id="trend-svg" viewBox="0 0 640 190" preserveAspectRatio="none" aria-label="活跃度折线图"></svg>
+      </div>
+      <div class="adm-stats trend-stats">
+        <div class="adm-stat"><b id="trend-today">—</b><span>今日互动</span></div>
+        <div class="adm-stat"><b id="trend-peak">—</b><span>14 天峰值</span></div>
+        <div class="adm-stat"><b id="trend-avg">—</b><span>日均</span></div>
+        <div class="adm-stat"><b id="trend-limit">—</b><span>承载红线</span></div>
+      </div>
+      <p class="adm-status" id="trend-tip">正在统计…</p>
+    </section>
+
+    <div class="adm-panel adm-block" id="adm-panel" hidden>
+      <div class="adm-block-head">
+        <h2 class="adm-title-sm"><i class="ri-chat-check-line"></i>评论管理</h2>
+        <span class="adm-mini">按文章、昵称或内容筛选，置顶与删除都在这里</span>
+      </div>
+      <div class="adm-stats">
+        <div class="adm-stat"><b id="adm-total">—</b><span>评论总数</span></div>
+        <div class="adm-stat"><b id="adm-today">—</b><span>今日新增</span></div>
+        <div class="adm-stat"><b id="adm-people">—</b><span>独立评论人</span></div>
+        <div class="adm-stat"><b id="adm-accounts">—</b><span>注册账号</span></div>
+      </div>
+      <p class="adm-mini" id="adm-mini"></p>
+
+      <div class="adm-toolbar">
+        <input class="sqc-input" id="adm-filter" type="text" placeholder="按昵称、内容或文章路径筛选">
+        <button type="button" class="sqc-ghost is-on" id="adm-scope-all">全部</button>
+        <button type="button" class="sqc-ghost" id="adm-scope-pin">只看置顶</button>
+        <button type="button" class="sqc-ghost" id="adm-reload">刷新</button>
+      </div>
+
+      <p class="adm-status" id="adm-status">正在读取评论…</p>
+      <div class="adm-list" id="adm-list"></div>
+
+      <div class="adm-sub-block adm-fold" id="adm-users-block">
+        <button type="button" class="adm-fold-head" id="adm-users-toggle" aria-expanded="false">
+          <h3 class="adm-title-sm">注册用户</h3>
+          <span class="adm-mini" id="adm-user-status"></span>
+          <i class="ri-arrow-down-s-line adm-fold-ic" id="adm-users-ic"></i>
+        </button>
+        <div class="adm-users" id="adm-users" hidden></div>
+      </div>
+
+      <div class="adm-sub-block adm-fold" id="adm-friends-block">
+        <button type="button" class="adm-fold-head" id="adm-friends-toggle" aria-expanded="false">
+          <h3 class="adm-title-sm">友链管理</h3>
+          <span class="adm-mini" id="adm-friend-status"></span>
+          <i class="ri-arrow-down-s-line adm-fold-ic" id="adm-friends-ic"></i>
+        </button>
+        <div class="adm-friends" id="adm-friends" hidden>
+          <div class="adm-friend-add">
+            <input class="sqc-input" id="adm-friend-url" type="text" inputmode="url" maxlength="300" placeholder="粘贴对方网址，如 https://example.com">
+            <button type="button" class="sqc-ghost is-on" id="adm-friend-add">添加</button>
+          </div>
+          <p class="adm-mini" id="adm-friend-msg">只填网址就行，标题、简介、图标会自动抓取。</p>
+          <div class="adm-users" id="adm-friend-list"></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<script>
+(function () {
+  // 两套后端各存各的数据：这里选哪套，整页就只读哪套，会话也按后端分开
+  var BACKENDS = [
+    { id: 'supabase', name: 'Supabase', url: 'https://tfbnqvhtevkaimsewnbt.supabase.co/functions/v1/comments' },
+    { id: 'cloudbase', name: '腾讯云 CloudBase', url: 'https://blog-comments-d2gksh59ma1ca2251-1302066905.ap-shanghai.app.tcloudbase.com/comments' }
+  ];
+  var BE_KEY = 'sqc_be';
+  function backendNow() {
+    var id = '';
+    try { id = localStorage.getItem(BE_KEY) || ''; } catch (e) { id = ''; }
+    for (var i = 0; i < BACKENDS.length; i++) if (BACKENDS[i].id === id) return BACKENDS[i];
+    return BACKENDS[0];
+  }
+  // 云函数前的网关会缓存 POST 响应，带上时间戳避免拿到旧列表
+  function apiUrl() { return backendNow().url + '?_t=' + Date.now() + Math.floor(Math.random() * 1000); }
+  var TOKEN_KEY = 'sqc_user_token';
+  var USER_KEY = 'sqc_user';
+  var token = '';
+  var user = null;
+  var mode = 'login';
+  var items = [];
+  var scope = 'all';
+
+  try { token = localStorage.getItem(TOKEN_KEY) || ''; } catch (e) { token = ''; }
+  // 先把上次登录成功时存下的账号信息画出来，别让页面空等接口
+  try { user = JSON.parse(localStorage.getItem(USER_KEY) || 'null'); } catch (e) { user = null; }
+  try { if (token && !user) { var r = localStorage.getItem('sqc_role'); if (r) user = { name: '', role: r, cached: true }; } } catch (e) {}
+
+  var el = function (id) { return document.getElementById(id); };
+  function paintBackendPick() {
+    var sel = el('adm-backend');
+    if (!sel || sel.getAttribute('data-ready') === '1') return;
+    sel.setAttribute('data-ready', '1');
+    sel.innerHTML = BACKENDS.map(function (b) {
+      return '<option value="' + b.id + '">' + b.name + '</option>';
+    }).join('');
+    sel.value = backendNow().id;
+    var hint = el('adm-be-hint');
+    if (hint) hint.textContent = '当前数据源：' + backendNow().name + ' · 与另一套完全分开';
+    sel.addEventListener('change', function () {
+      try { localStorage.setItem(BE_KEY, sel.value); } catch (e) {}
+      // 会话只对原后端有效，切完必须重新登录，避免拿 A 的 token 读 B
+      token = '';
+      user = null;
+      try {
+        localStorage.removeItem(TOKEN_KEY);
+        localStorage.removeItem(USER_KEY);
+        localStorage.removeItem('sqc_role');
+      } catch (e) {}
+      var be = backendNow();
+      if (hint) hint.textContent = '已切到 ' + be.name + '，请重新登录；本页只读这套后端';
+      paint();
+      post({ action: 'usage' }).then(function (res) {
+        if (hint) {
+          hint.textContent = res && res.ok
+            ? '当前数据源：' + be.name + ' · 与另一套完全分开'
+            : '当前数据源：' + be.name + ' · 这套现在不可用（' + ((res && res.error) || '无响应') + '）';
+        }
+      }).catch(function () {
+        if (hint) hint.textContent = '当前数据源：' + be.name + ' · 连不上，可能环境停服';
+      });
+    });
+  }
+  var whoText = el('adm-who-text'), rolePill = el('adm-role');
+  var actions = el('adm-actions'), form = el('adm-form'), msg = el('adm-msg');
+  var fName = el('adm-f-name'), fAccount = el('adm-f-account'), fPass = el('adm-f-pass'), fNew = el('adm-f-new');
+  var submit = el('adm-submit'), cancel = el('adm-cancel');
+  var panel = el('adm-panel');
+  var profile = el('adm-profile');
+  var prfName = el('prf-name'), prfMail = el('prf-mail'), prfBio = el('prf-bio'), prfMsg = el('prf-msg');
+  var prfAvatar = el('prf-avatar'), prfMeta = el('prf-meta'), prfCount = el('prf-count');
+  var pendingAvatar = null;
+  var msgBox = el('adm-msgs'), msgList = el('msg-list'), msgCount = el('msg-count');
+  var listEl = el('adm-list'), statusEl = el('adm-status'), filterEl = el('adm-filter');
+  var dmBox = el('adm-dm'), dmConvs = el('dm-convs'), dmHead = el('dm-head'), dmLog = el('dm-log');
+  var dmText = el('dm-text'), dmSend = el('dm-send'), dmPick = el('dm-pick'), dmStatus = el('dm-status');
+  var dmHeadName = el('dm-head-name'), dmHeadSet = el('dm-head-set');
+  var dmGset = el('dm-gset'), dmGsetList = el('dm-gset-list'), dmGpick = el('dm-gpick'), dmGpickList = el('dm-gpick-list');
+  var dmGid = '', dmGroupsData = [], dmGroupCur = null, dmGpickSel = {};
+  var dmPeer = null, dmTimer = null, dmConvsData = [];
+
+  function esc(s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+  function fmt(t) {
+    var d = new Date(t || Date.now());
+    function p(n) { return n < 10 ? '0' + n : '' + n; }
+    return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()) + ' ' + p(d.getHours()) + ':' + p(d.getMinutes());
+  }
+  var srcCache = null;
+  function fetchJson(url, ms) {
+    return new Promise(function (resolve, reject) {
+      var ctrl = (typeof AbortController !== 'undefined') ? new AbortController() : null;
+      var timer = setTimeout(function () { if (ctrl) ctrl.abort(); reject(new Error('timeout')); }, ms || 4500);
+      fetch(url, ctrl ? { signal: ctrl.signal } : {})
+        .then(function (r) { return r.json(); })
+        .then(function (j) { clearTimeout(timer); resolve(j); })
+        .catch(function (e) { clearTimeout(timer); reject(e); });
+    });
+  }
+  // 后台登录 / 注册时也带上来源，账号行里能看到 IP 与归属地
+  function getSrc() {
+    if (srcCache) return Promise.resolve(srcCache);
+    function base(ip, country, region, city) {
+      return {
+        ip: ip || '', country: country || '', region: region || '', city: city || '',
+        ua: navigator.userAgent.slice(0, 300),
+        ref: (document.referrer || '').slice(0, 300),
+        tz: (function () { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || ''; } catch (e) { return ''; } })(),
+        client: 'web'
+      };
+    }
+    return fetchJson('https://myip.ipip.net/json').then(function (j) {
+      var d = (j && j.data) || {};
+      if (!d.ip) throw new Error('no ip');
+      var loc = d.location || [];
+      return base(d.ip, loc[0], loc[1], loc[2]);
+    }).catch(function () {
+      return fetchJson('https://api.vore.top/api/IPdata').then(function (j) {
+        var d = j.ipdata || {}, info = j.ipinfo || {};
+        var ip = d.ip || info.text || '';
+        if (!ip) throw new Error('no ip');
+        return base(ip, d.info3, d.info1, d.info2);
+      });
+    }).then(function (src) {
+      srcCache = src;
+      return src;
+    }).catch(function () { var empty = base(); srcCache = empty; return empty; });
+  }
+
+  function post(payload) {
+    return fetch(apiUrl(), {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    }).then(function (r) { return r.json(); });
+  }
+  // —— 活跃度折线 + 承载红线 ——
+  function trendLine(res) {
+    var box = el('adm-trend'), svg = el('trend-svg');
+    if (!box || !svg) return;
+    if (!isAdmin()) { box.hidden = true; return; }
+    box.hidden = false;
+    if (!res || !res.ok) {
+      el('trend-tip').textContent = '活跃度读取失败：' + ((res && res.error) || '无响应');
+      return;
+    }
+    var d = res.data || {}, days = d.days || [];
+    var limit = d.limit || 2000, warn = d.warn || 1500;
+    var W = 640, H = 190, L = 34, R = 12, T = 14, B = 26;
+    var iw = W - L - R, ih = H - T - B;
+    var maxV = Math.max(limit * 1.15, d.peak || 0);
+    function x(i) { return L + (days.length <= 1 ? 0 : iw * i / (days.length - 1)); }
+    function y(v) { return T + ih - ih * Math.min(1, v / maxV); }
+    var pts = days.map(function (p, i) { return x(i).toFixed(1) + ',' + y(p.events).toFixed(1); });
+    var g = '';
+    // 网格
+    [0, 0.5, 1].forEach(function (r) {
+      var yy = T + ih * r;
+      g += '<line x1="' + L + '" y1="' + yy + '" x2="' + (W - R) + '" y2="' + yy + '" stroke="rgba(120,110,100,.18)" stroke-width="1"/>';
+    });
+    // 警戒线
+    g += '<line x1="' + L + '" y1="' + y(warn) + '" x2="' + (W - R) + '" y2="' + y(warn) + '" stroke="rgba(214,158,46,.55)" stroke-width="1" stroke-dasharray="5 4"/>';
+    // 面积
+    var area = 'M' + x(0) + ',' + (T + ih) + ' L' + pts.join(' L') + ' L' + x(days.length - 1) + ',' + (T + ih) + ' Z';
+    g += '<path d="' + area + '" fill="rgba(178,58,58,.14)"/>';
+    // 承载红线
+    g += '<line x1="' + L + '" y1="' + y(limit) + '" x2="' + (W - R) + '" y2="' + y(limit) + '" stroke="#b23a3a" stroke-width="1.6" stroke-dasharray="7 5"/>';
+    g += '<text x="' + (W - R) + '" y="' + (y(limit) - 5) + '" text-anchor="end" font-size="10.5" fill="#b23a3a">承载红线 ' + limit + '</text>';
+    g += '<text x="' + (L + 3) + '" y="' + (y(warn) - 4) + '" font-size="10" fill="rgba(150,118,52,.9)">警戒 ' + warn + '</text>';
+    // 折线
+    g += '<polyline points="' + pts.join(' ') + '" fill="none" stroke="#8c2f2f" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>';
+    days.forEach(function (p, i) {
+      var over = p.events >= limit;
+      g += '<circle cx="' + x(i).toFixed(1) + '" cy="' + y(p.events).toFixed(1) + '" r="' + (over ? 3.4 : 2.4) + '" fill="' + (over ? '#b23a3a' : '#8c2f2f') + '"/>';
+      if (i % 3 === 0 || i === days.length - 1) {
+        g += '<text x="' + x(i).toFixed(1) + '" y="' + (H - 8) + '" text-anchor="middle" font-size="10" fill="rgba(90,84,78,.75)">' + p.label + '</text>';
+      }
+    });
+    svg.innerHTML = g;
+    el('trend-today').textContent = d.today;
+    el('trend-peak').textContent = d.peak;
+    el('trend-avg').textContent = d.avg;
+    el('trend-limit').textContent = limit;
+    el('trend-sub').textContent = '近 ' + days.length + ' 天互动量 · 红线 ' + limit + ' 条/日';
+    var tip = el('trend-tip');
+    if (d.over) {
+      tip.textContent = '今日已过承载红线，建议开启限流：新读者延迟、高频互动拦截、说说发布冷却。';
+    } else if (d.near) {
+      tip.textContent = '今日已达警戒线（' + d.today + '/' + limit + '），再往上就该限制读者活跃度了。';
+    } else {
+      tip.textContent = (d.note || '') + ' · 今日 ' + d.today + ' 条，离红线还有 ' + Math.max(0, limit - d.today) + ' 条';
+    }
+  }
+  var trendBusy = false;
+  function loadTrend() {
+    if (!isAdmin() || trendBusy) return;
+    var box = el('adm-trend');
+    if (box) box.hidden = false;
+    trendBusy = true;
+    post({ action: 'activity', token: token }).then(function (res) {
+      trendBusy = false;
+      trendLine(res);
+    }).catch(function () {
+      trendBusy = false;
+      trendLine({ ok: false, error: '连不上后端' });
+    });
+  }
+  function isAdmin() { return !!(user && user.role === 'admin'); }
+  function isEditor() { return !!(user && user.role === 'editor'); }
+  function isStaff() { return isAdmin() || isEditor(); }
+
+  /** 管理动作统一入口：失败要显性提示，成功后刷新。之前失败是静默的，看着像按钮没反应。 */
+  function adminAct(payload, doing) {
+    if (statusEl) statusEl.textContent = doing + '…';
+    return post(payload).then(function (res) {
+      if (!res || !res.ok) {
+        var code = (res && res.error) || 'failed';
+        if (code === 'forbidden' || code === 'session_expired' || code === 'no_token') {
+          askTip('登录状态失效', '管理动作需要博主账号，请重新登录后再试。');
+          token = '';
+          user = null;
+          try { localStorage.removeItem('sqc_user_token'); } catch (e) {}
+          paint();
+        } else {
+          askTip('操作失败', code);
+        }
+        throw new Error(code);
+      }
+      return res;
+    });
+  }
+
+  function loadMsgs() {
+    if (!token) { msgBox.hidden = true; return; }
+    msgBox.hidden = false;
+    msgCount.textContent = '读取中…';
+    post({ action: 'notices', token: token }).then(function (res) {
+      if (!res || !res.ok) throw new Error((res && res.error) || 'failed');
+      var d = res.data || {};
+      // 已读的不再留在列表里，接口万一返回了已读项也在这里滤掉
+      var items = (d.items || []).filter(function (n) { return !n.read; });
+      msgCount.textContent = items.length
+        ? items.length + ' 条未读'
+        : '没有未读消息';
+      el('msg-read').hidden = !items.length;
+      var KIND_TEXT = {
+        reply: '回复了你', comment: '评论了文章',
+        momcomment: '评论了你的说说', momreply: '回复了你的说说评论',
+        like: '赞了你的说说', follow: '关注了你',
+        fav: '收藏了你的说说', forward: '转发了你的说说',
+        submit: '投了稿', review: '审核结果'
+      };
+      msgList.innerHTML = items.slice(0, 20).map(function (n) {
+        // 投稿和审核结果直接滚到投稿区，别打开一个空页面
+        var isSub = n.kind === 'submit' || n.kind === 'review';
+        var href = isSub ? '#adm-subs'
+          : (n.page ? esc(n.page) + (n.commentId ? '#c-' + esc(n.commentId) : '') : '#');
+        return '<a class="adm-msg' + (n.read ? '' : ' is-new') + '" data-notice="' + esc(n.id) + '"'
+          + ' href="' + href + '"' + (isSub ? '' : ' target="_blank" rel="noopener"')
+          + ' title="' + (isSub ? '点开去投稿区' : '点开跳到这条评论') + '">' +
+          '<div class="adm-msg-head"><b>' + esc(n.fromName) + '</b>' +
+            '<span class="adm-mini">' + (KIND_TEXT[n.kind] || '有新消息') + '</span>' +
+            '<time>' + fmt(n.createdAt) + '</time></div>' +
+          '<div class="adm-msg-body">' + esc(n.excerpt) + '</div>' +
+          '<div class="adm-item-page">' + esc(n.page) + '</div>' +
+        '</a>';
+      }).join('');
+    }).catch(function () {
+      msgCount.textContent = '消息读取失败，稍后重试';
+    });
+  }
+
+  // 全部标为已读：成功后立刻清空列表，失败给出明确提示，不再“点了没反应”
+  el('msg-read').addEventListener('click', function () {
+    var btn = el('msg-read');
+    if (btn.disabled) return;
+    btn.disabled = true;
+    btn.textContent = '标记中…';
+    post({ action: 'readnotice', token: token }).then(function (res) {
+      if (!res || !res.ok) throw new Error((res && res.error) || 'failed');
+      msgList.innerHTML = '';
+      msgCount.textContent = '已全部标为已读';
+      btn.hidden = true;
+      btn.textContent = '全部标为已读';
+      btn.disabled = false;
+      loadMsgs();
+    }).catch(function (e) {
+      var code = (e && e.message) || 'failed';
+      btn.textContent = '全部标为已读';
+      btn.disabled = false;
+      if (code === 'forbidden' || code === 'session_expired' || code === 'no_token') {
+        askTip('登录状态失效', '标记已读需要博主账号，请重新登录后再试。');
+        token = '';
+        user = null;
+        try { localStorage.removeItem('sqc_user_token'); } catch (err) {}
+        paint();
+      } else {
+        msgCount.textContent = '标记失败：' + code;
+        askTip('标记失败', code);
+      }
+    });
+  });
+
+  // 点消息：新标签跳到那条评论，同时把这条提醒删掉（提醒只留一次）
+  msgList.addEventListener('click', function (e) {
+    var a = e.target.closest ? e.target.closest('[data-notice]') : null;
+    if (!a) return;
+    var id = a.getAttribute('data-notice');
+    if (!id) return;
+    post({ action: 'readnotice', token: token, id: id }).then(function (res) {
+      if (!res || !res.ok) throw new Error((res && res.error) || 'failed');
+      a.classList.remove('is-new');
+      a.style.opacity = '0';
+      a.style.transition = 'opacity .18s';
+      setTimeout(loadMsgs, 200);
+    }).catch(function (e) {
+      askTip('标记失败', (e && e.message) || '稍后重试');
+    });
+  });
+
+  // ---------------- 私信 ----------------
+  function dmFmt(t) {
+    var d = new Date(t || Date.now()), now = new Date();
+    var sameDay = d.toDateString() === now.toDateString();
+    function p(n) { return n < 10 ? '0' + n : '' + n; }
+    if (sameDay) return p(d.getHours()) + ':' + p(d.getMinutes());
+    return (d.getMonth() + 1) + '/' + d.getDate();
+  }
+  function dmAvatar(url, name) {
+    if (url) return '<span class="dm-av" style="background-image:url(&quot;' + esc(url).replace(/"/g, '%22') + '&quot;)"></span>';
+    return '<span class="dm-av">' + esc((name || '?').slice(0, 1)) + '</span>';
+  }
+  function renderDmConvs() {
+    if (!dmConvsData.length) {
+      dmConvs.innerHTML = '<p class="dm-empty">还没有私信。' + (isAdmin() ? '在上面选一位读者开始。' : '') + '</p>';
+      return;
+    }
+    dmConvs.innerHTML = dmConvsData.map(function (c) {
+      return '<button type="button" class="dm-conv' + (dmPeer === c.uid ? ' is-on' : '') + '" data-uid="' + esc(c.uid) + '" data-name="' + esc(c.name) + '">' +
+        dmAvatar(c.avatar, c.name) +
+        '<span class="dm-conv-main"><b>' + esc(c.name || '读者') + '</b>' +
+          '<span class="dm-conv-last">' + (c.mine ? '我：' : '') + esc(c.last) + '</span></span>' +
+        '<span class="dm-conv-side"><time>' + dmFmt(c.at) + '</time>' +
+          (c.unread ? '<em class="dm-dot">' + c.unread + '</em>' : '') + '</span>' +
+      '</button>';
+    }).join('');
+  }
+  function loadDm() {
+    if (!token) { dmBox.hidden = true; return; }
+    dmBox.hidden = false;
+    el('dm-new').hidden = !isAdmin();
+    post({ action: 'dmthreads', token: token }).then(function (res) {
+      if (!res || !res.ok) throw new Error((res && res.error) || 'failed');
+      var d = res.data || {};
+      dmConvsData = d.items || [];
+      dmStatus.textContent = dmConvsData.length
+        ? '共 ' + dmConvsData.length + ' 个会话' + (d.unread ? ' · 未读 ' + d.unread + ' 条' : '')
+        : '还没有私信';
+      renderDmConvs();
+      loadGroups();
+    }).catch(function () { dmStatus.textContent = '私信读取失败，稍后重试'; });
+  }
+  function loadDmPeers() {
+    if (!isAdmin()) return;
+    post({ action: 'dmpeers', token: token }).then(function (res) {
+      if (!res || !res.ok) return;
+      var rows = res.data || [];
+      var cur = dmPick.value;
+      dmPick.innerHTML = '<option value="">选择要私信的读者…</option>' + rows.map(function (u) {
+        return '<option value="' + esc(u.uid) + '" data-name="' + esc(u.name) + '">' + esc(u.name) + (u.role === 'admin' ? '（博主）' : '') + '</option>';
+      }).join('');
+      dmPick.value = cur;
+    }).catch(function () {});
+  }
+  function fmtSize(n) {
+    n = Number(n) || 0;
+    if (n < 1024) return n + ' B';
+    if (n < 1024 * 1024) return (n / 1024).toFixed(1) + ' KB';
+    return (n / 1024 / 1024).toFixed(1) + ' MB';
+  }
+  /** 整条消息就是一两个表情时，气泡放大当贴纸看 */
+  function dmEmojiOnly(text) {
+    var t = String(text || '').trim();
+    if (!t || t.length > 12) return false;
+    try { return /^(?:\p{Extended_Pictographic}|\u200d|\ufe0f|\s)+$/u.test(t); } catch (e) { return false; }
+  }
+  function dmExt(name) {
+    var m = /\.([a-z0-9]{1,6})$/i.exec(String(name || ''));
+    return m ? m[1].toLowerCase() : '';
+  }
+  /** 文件类型的图标：文档 / 图片 / 视频 / 音频 / 压缩包 / 表格，都用同一条线描 */
+  function dmFileIcon(ext) {
+    var head = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">';
+    if (['png', 'jpg', 'jpeg', 'gif', 'webp', 'bmp', 'heic'].indexOf(ext) >= 0) {
+      return head + '<rect x="3.5" y="5" width="17" height="14" rx="2.2"/><circle cx="9" cy="10.5" r="1.6"/><path d="M5.5 17l4.2-4.2 2.6 2.6 2.4-2.4L20 17"/></svg>';
+    }
+    if (['mp4', 'mov', 'mkv', 'avi', 'webm', 'm4v'].indexOf(ext) >= 0) {
+      return head + '<rect x="3.5" y="5.5" width="17" height="13" rx="2.2"/><path d="M10.4 9.2l4.6 2.8-4.6 2.8z" fill="currentColor" stroke="none"/></svg>';
+    }
+    if (['mp3', 'wav', 'm4a', 'flac', 'ogg', 'aac'].indexOf(ext) >= 0) {
+      return head + '<path d="M9 17.5V7l8-1.6v10.4"/><circle cx="6.8" cy="17.6" r="2.4"/><circle cx="14.8" cy="15.8" r="2.4"/></svg>';
+    }
+    if (['zip', 'rar', '7z', 'tar', 'gz'].indexOf(ext) >= 0) {
+      return head + '<path d="M12 3.5l7 3.2v10.6l-7 3.2-7-3.2V6.7z"/><path d="M12 3.5v17"/></svg>';
+    }
+    if (['xls', 'xlsx', 'csv'].indexOf(ext) >= 0) {
+      return head + '<rect x="3.5" y="4.5" width="17" height="15" rx="2"/><path d="M3.5 9.5h17M3.5 14.5h17M9.5 4.5v15M15 4.5v15"/></svg>';
+    }
+    if (['ppt', 'pptx', 'key'].indexOf(ext) >= 0) {
+      return head + '<rect x="3.5" y="4" width="17" height="12.5" rx="2"/><path d="M12 16.5V21M8 21h8"/></svg>';
+    }
+    return head + '<path d="M13.5 3.5H7a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V9z"/><path d="M13.5 3.5V9H19"/><path d="M8.8 13h6.4M8.8 16.4h6.4"/></svg>';
+  }
+  function dmBubble(m) {
+    var kind = m.kind || 'text';
+    if (kind === 'text') {
+      var parsedRef = refStrip(m.content);
+      if (parsedRef.ref) return dmRefBubble(parsedRef);
+    }
+    if (kind === 'location') {
+      var lat = Number(m.lat) || 0, lng = Number(m.lng) || 0;
+      var place = m.place || m.content || '我的位置';
+      var mapUrl = 'https://www.openstreetmap.org/?mlat=' + lat + '&mlon=' + lng + '#map=16/' + lat + '/' + lng;
+      return '<a class="dm-card is-loc" href="' + mapUrl + '" target="_blank" rel="noopener noreferrer">' +
+        '<span class="dm-card-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">' +
+          '<path d="M12 21s7-6.1 7-11a7 7 0 1 0-14 0c0 4.9 7 11 7 11z"/><circle cx="12" cy="10" r="2.6"/></svg></span>' +
+        '<span class="dm-card-main"><b>' + esc(place) + '</b><i>点开看地图</i></span>' +
+      '</a>';
+    }
+    if (kind === 'image') {
+      return '<div class="dm-bub is-img"><img class="dm-img is-loading" data-file="' + esc(m.fileId || '') +
+        '" alt="' + esc(m.fileName || '图片') + '"></div>';
+    }
+    if (kind === 'file') {
+      var name = m.fileName || '文件';
+      return '<button type="button" class="dm-card is-file" data-file="' + esc(m.fileId || '') +
+        '" data-kind="file" data-name="' + esc(name) + '">' +
+        '<span class="dm-card-ic">' + dmFileIcon(dmExt(name)) + '</span>' +
+        '<span class="dm-card-main"><b>' + esc(name) + '</b><i>' +
+          (m.fileSize ? fmtSize(m.fileSize) + ' · ' : '') + '点击下载</i></span>' +
+      '</button>';
+    }
+    var text = esc(m.content).replace(/\n/g, '<br>');
+    return '<div class="dm-bub' + (dmEmojiOnly(m.content) ? ' is-emoji' : '') + '">' + text + '</div>';
+  }
+  function paintDmLog(items) {
+    if (!items.length) {
+      dmLog.innerHTML = '<p class="dm-empty">还没有消息，先说点什么。</p>';
+      return;
+    }
+    dmLog.innerHTML = items.map(function (m) {
+      if ((m.kind || '') === 'sys') {
+        var sysText = String(m.content || '').replace(/^\[:sys:\]\s*/, '');
+        return '<div class="dm-row is-sys"><span class="dm-sys">' + esc(sysText) + '</span></div>';
+      }
+      var who = dmGid && m.fromName ? '<em class="dm-from">' + esc(m.fromName) + '</em>' : '';
+      return '<div class="dm-row' + (m.mine ? ' is-mine' : '') + '">' +
+        who + dmBubble(m) +
+        '<time>' + fmt(m.createdAt) + '</time>' +
+      '</div>';
+    }).join('');
+    dmLog.scrollTop = dmLog.scrollHeight;
+    dmLoadImages();
+  }
+  /** 图片消息直接显示缩略图，点开进灯箱看大图（不再新开标签页，手机上也不被拦） */
+  function dmLoadImages() {
+    Array.prototype.slice.call(dmLog.querySelectorAll('img.dm-img[data-file]')).forEach(function (img) {
+      dmLoadImage(img);
+    });
+  }
+  function dmLoadImage(img) {
+    if (!img || img.getAttribute('data-busy')) return;
+    var id = img.getAttribute('data-file');
+    if (!id) {
+      img.classList.remove('is-loading');
+      img.alt = '图片没有存下来';
+      return;
+    }
+    img.setAttribute('data-busy', '1');
+    img.classList.add('is-loading');
+    fetchDmFile(id).then(function (blob) {
+      var url = URL.createObjectURL(blob);
+      img.src = url;
+      img.classList.remove('is-loading');
+      img.title = '点开看大图';
+      img.addEventListener('click', function (e) {
+        e.preventDefault();
+        dmLightbox(url);
+      });
+    }).catch(function () {
+      img.classList.remove('is-loading');
+      img.setAttribute('data-busy', '');
+      var holder = img.parentNode;
+      if (!holder) return;
+      holder.innerHTML = '<button type="button" class="dm-card is-fail" data-file="' + id + '">' +
+        '<span class="dm-card-ic">' + dmFileIcon('png') + '</span>' +
+        '<span class="dm-card-main"><b>图片没加载出来</b><i>点一下重试</i></span></button>';
+    });
+  }
+  /** 灯箱：全屏黑底看图，再点一下关掉 */
+  function dmLightbox(url) {
+    var box = document.createElement('div');
+    box.className = 'dm-lightbox';
+    var pic = document.createElement('img');
+    pic.src = url;
+    var tip = document.createElement('span');
+    tip.className = 'dm-lightbox-tip';
+    tip.textContent = '点一下关闭';
+    box.appendChild(pic);
+    box.appendChild(tip);
+    box.addEventListener('click', function () {
+      box.remove();
+    });
+    document.body.appendChild(box);
+  }
+  function b64ToBlob(b64, mime) {
+    var clean64 = String(b64 || '').replace(/\s/g, '');
+    var bin = atob(clean64);
+    var len = bin.length, u8 = new Uint8Array(len);
+    for (var i = 0; i < len; i++) u8[i] = bin.charCodeAt(i);
+    return new Blob([u8], { type: mime || 'application/octet-stream' });
+  }
+  function dataUrlToBlob(url, fallbackMime) {
+    var comma = url.indexOf(',');
+    if (comma < 0) return b64ToBlob(url, fallbackMime);
+    var m = /data:([^;,]+)/.exec(url.slice(0, comma));
+    return b64ToBlob(url.slice(comma + 1), (m && m[1]) || fallbackMime);
+  }
+  /** 附件先取元信息；分片存的大文件再逐片拼回来 */
+  function fetchDmFile(id) {
+    return post({ action: 'dmfile', token: token, id: id }).then(function (res) {
+      if (!res || !res.ok) throw new Error((res && res.error) || 'failed');
+      var d = res.data || {};
+      var mime = d.mime || 'application/octet-stream';
+      var total = Number(d.total) || 0;
+      if (total > 0) {
+        var chain = Promise.resolve('');
+        for (var i = 0; i < total; i++) {
+          (function (idx) {
+            chain = chain.then(function (acc) {
+              return post({ action: 'dmfilechunkget', token: token, fileId: id, idx: idx }).then(function (r2) {
+                if (!r2 || !r2.ok) throw new Error((r2 && r2.error) || 'chunk');
+                return acc + String((r2.data || {}).data || '');
+              });
+            });
+          })(i);
+        }
+        return chain.then(function (b64) { return b64ToBlob(b64, mime); });
+      }
+      return dataUrlToBlob(String(d.data || ''), mime);
+    });
+  }
+  function openDm(uid, name) {
+    if (!token) return;
+    dmPeer = uid;
+    dmGid = '';
+    dmHeadPaint(name || '读者', false);
+    dmGset.hidden = true; dmGpick.hidden = true;
+    dmText.disabled = false; dmSend.disabled = false;
+    dmLog.innerHTML = '<p class="dm-empty">读取中…</p>';
+    if (typeof dmTip === 'function') dmTip('');
+    var eb = el('dm-emoji'); if (eb) eb.hidden = true;
+    renderDmConvs();
+    renderGroups();
+    post({ action: 'dmthread', token: token, withUid: uid }).then(function (res) {
+      if (!res || !res.ok) throw new Error((res && res.error) || 'failed');
+      var d = res.data || {};
+      if (d.peer && d.peer.name) dmHeadPaint(d.peer.name, false);
+      paintDmLog(d.items || []);
+      loadDm();
+    }).catch(function () { dmLog.innerHTML = '<p class="dm-empty">读取失败，稍后重试。</p>'; });
+  }
+  function sendDm() {
+    if (dmGid) return sendGroupDm();
+    var text = (dmText.value || '').trim();
+    if (!dmPeer) { dmStatus.textContent = '先选一个会话'; return; }
+    if (!text && !dmPendingRef) return;
+    dmSend.disabled = true;
+    var content = dmPendingRef ? refCompose(text, dmPendingRef) : text;
+    post({ action: 'dmsend', token: token, toUid: dmPeer, content: content }).then(function (res) {
+      if (!res || !res.ok) throw new Error((res && res.error) || 'failed');
+      dmText.value = '';
+      clearDmRef();
+      return post({ action: 'dmthread', token: token, withUid: dmPeer }).then(function (r2) {
+        if (r2 && r2.ok) paintDmLog((r2.data || {}).items || []);
+        loadDm();
+      });
+    }).catch(function (e) {
+      dmStatus.textContent = '发送失败：' + (e.message === 'no_user' ? '找不到这位读者' : (e.message === 'need_follow' ? '对方还没关注你，互关之后才能继续发消息' : e.message));
+    }).then(function () { dmSend.disabled = false; });
+  }
+
+  // ---------------- 群聊：多人会话 ----------------
+  var dmGpickMode = 'create', dmGpickName = '';
+
+  function dmHeadPaint(name, isGroup) {
+    dmHeadName.textContent = name || '选择一个会话';
+    dmHeadSet.hidden = !isGroup;
+    if (!isGroup) { dmGset.hidden = true; dmGpick.hidden = true; }
+  }
+
+  function dmLastText(g) {
+    var k = g.lastKind || 'text';
+    if (k === 'image') return '[图片]';
+    if (k === 'file') return '[文件]';
+    if (k === 'voice') return '[语音]';
+    if (k === 'location') return '[位置]';
+    return g.last || '';
+  }
+
+  function renderGroups() {
+    var box = el('dm-group-list');
+    if (!dmGroupsData.length) {
+      box.innerHTML = '<p class="dm-groups-empty">还没有群聊，点右上角 ＋ 建一个</p>';
+      return;
+    }
+    box.innerHTML = dmGroupsData.map(function (g) {
+      return '<button type="button" class="dm-group' + (dmGid === g.gid ? ' is-on' : '') +
+        '" data-gid="' + esc(g.gid) + '" data-name="' + esc(g.name) + '">' +
+        '<span class="dm-group-ic">群</span>' +
+        '<span class="dm-conv-main"><b>' + esc(g.name || '群聊') + '</b>' +
+          '<span class="dm-conv-last">' + (g.last ? (g.lastFrom ? esc(g.lastFrom) + '：' : '') + esc(dmLastText(g)) : esc(g.memberCount + ' 人')) + '</span></span>' +
+        '<span class="dm-conv-side"><time>' + dmFmt(g.at) + '</time>' +
+          (g.unread ? '<em class="dm-dot">' + g.unread + '</em>' : '') + '</span>' +
+      '</button>';
+    }).join('');
+  }
+
+  function loadGroups() {
+    if (!token) return;
+    post({ action: 'grouplist', token: token }).then(function (res) {
+      if (!res || !res.ok) return;
+      dmGroupsData = (res.data || {}).items || [];
+      renderGroups();
+    }).catch(function () {});
+  }
+
+  function refreshGroupThread() {
+    if (!dmGid) return Promise.resolve();
+    return loadGroupThread().then(function () { loadDm(); });
+  }
+
+  function openGroup(gid, name) {
+    if (!token) return;
+    dmGid = gid; dmPeer = '';
+    dmHeadPaint(name || '群聊', true);
+    dmText.disabled = false; dmSend.disabled = false;
+    dmLog.innerHTML = '<p class="dm-empty">读取中…</p>';
+    dmTip('');
+    var eb = el('dm-emoji'); if (eb) eb.hidden = true;
+    dmGset.hidden = true; dmGpick.hidden = true;
+    renderDmConvs(); renderGroups();
+    loadGroupThread().then(function () { loadDm(); });
+  }
+
+  function loadGroupThread() {
+    if (!dmGid) return Promise.resolve();
+    return post({ action: 'groupthread', token: token, gid: dmGid }).then(function (res) {
+      if (!res || !res.ok) throw new Error((res && res.error) || 'failed');
+      var d = res.data || {};
+      dmGroupCur = d.group || null;
+      if (dmGroupCur && dmGroupCur.name) dmHeadPaint(dmGroupCur.name, true);
+      paintDmLog(d.items || []);
+    }).catch(function () { dmLog.innerHTML = '<p class="dm-empty">读取失败，稍后重试。</p>'; });
+  }
+
+  function sendGroupDm() {
+    var text = (dmText.value || '').trim();
+    if (!text && !dmPendingRef) return;
+    dmSend.disabled = true;
+    var content = dmPendingRef ? refCompose(text, dmPendingRef) : text;
+    post({ action: 'groupsend', token: token, gid: dmGid, content: content }).then(function (res) {
+      if (!res || !res.ok) throw new Error((res && res.error) || 'failed');
+      dmText.value = '';
+      clearDmRef();
+      return refreshGroupThread();
+    }).catch(function (e) {
+      dmStatus.textContent = '发送失败：' + (e.message === 'not_member' ? '你已不在这个群里' : e.message);
+    }).then(function () { dmSend.disabled = false; });
+  }
+
+  function askText(title, value, onOk) {
+    var wrap = document.createElement('div');
+    wrap.className = 'ysy-modal';
+    wrap.innerHTML = '<div class="ysy-modal-mask"></div>'
+      + '<div class="ysy-modal-panel" role="dialog" aria-modal="true">'
+      + '<h3 class="ysy-modal-title"></h3>'
+      + '<input type="text" class="sqc-input dm-asktext" maxlength="24" placeholder="群名称，最多 24 个字">'
+      + '<div class="ysy-modal-actions"><button type="button" data-ok>确定</button>'
+      + '<button type="button" data-cancel>取消</button></div></div>';
+    wrap.querySelector('.ysy-modal-title').textContent = title || '';
+    var inp = wrap.querySelector('.dm-asktext');
+    inp.value = value || '';
+    var close = mountModal(wrap);
+    wrap.querySelector('.ysy-modal-mask').addEventListener('click', close);
+    wrap.querySelector('[data-cancel]').addEventListener('click', close);
+    wrap.querySelector('[data-ok]').addEventListener('click', function () {
+      var v = (inp.value || '').trim();
+      if (!v) { inp.focus(); return; }
+      close();
+      if (onOk) onOk(v);
+    });
+    setTimeout(function () { try { inp.focus(); } catch (e) {} }, 60);
+  }
+
+  /** 群设置：成员列表 + 改群名 / 拉人 / 退群 / 解散 */
+  function openGroupSet() {
+    if (!dmGid) return;
+    dmGpick.hidden = true;
+    dmGset.hidden = false;
+    dmGsetList.innerHTML = '<p class="dm-gset-empty">读取中…</p>';
+    post({ action: 'groupinfo', token: token, gid: dmGid }).then(function (res) {
+      if (!res || !res.ok) throw new Error((res && res.error) || 'failed');
+      dmGroupCur = res.data || null;
+      paintGroupSet();
+    }).catch(function () { dmGsetList.innerHTML = '<p class="dm-gset-empty">读不到群信息</p>'; });
+  }
+
+  function paintGroupSet() {
+    var g = dmGroupCur;
+    if (!g) return;
+    var isOwner = !!g.isOwner;
+    var acts = el('dm-gset-acts');
+    Array.prototype.slice.call(acts.querySelectorAll('button')).forEach(function (b) {
+      var act = b.getAttribute('data-act');
+      b.hidden = (act === 'quit' && isOwner) || ((act === 'rename' || act === 'invite' || act === 'del') && !isOwner);
+    });
+    var rows = (g.members || []).map(function (m) {
+      var role = m.owner ? '群主' : m.role === 'admin' ? '博主' : m.role === 'editor' ? '编辑' : '成员';
+      var kick = isOwner && !m.owner
+        ? '<button type="button" class="dm-gset-kick" data-kick="' + esc(m.uid) + '" data-name="' + esc(m.name) + '">移出</button>'
+        : '';
+      return '<div class="dm-gset-row">' + dmAvatar(m.avatar, m.name) +
+        '<span class="dm-gset-main"><b>' + esc(m.name || '读者') + '</b><i>' + role + '</i></span>' + kick + '</div>';
+    }).join('');
+    dmGsetList.innerHTML = '<p class="dm-gset-count">' + (g.members || []).length + ' 位成员</p>' + rows;
+  }
+
+  function showGroupPick(mode, name) {
+    dmGpickMode = mode;
+    dmGpickName = name || '';
+    dmGpickSel = {};
+    dmGset.hidden = true;
+    dmGpick.hidden = false;
+    dmGpickList.innerHTML = '<p class="dm-gpick-empty">读取读者…</p>';
+    post({ action: 'dmpeers', token: token }).then(function (res) {
+      if (!res || !res.ok) throw new Error((res && res.error) || 'failed');
+      var have = {};
+      ((dmGroupCur && dmGroupCur.members) || []).forEach(function (m) { have[m.uid] = 1; });
+      var rows = (res.data || []).filter(function (u) { return !have[u.uid] && u.uid !== myUid(); });
+      if (!rows.length) { dmGpickList.innerHTML = '<p class="dm-gpick-empty">没有可以拉的人了</p>'; return; }
+      dmGpickList.innerHTML = rows.map(function (u) {
+        return '<button type="button" class="dm-gpick-item" data-uid="' + esc(u.uid) + '" data-name="' + esc(u.name) + '">' +
+          dmAvatar(u.avatar, u.name) +
+          '<span class="dm-gset-main"><b>' + esc(u.name || '读者') + '</b><i>' +
+            (u.role === 'admin' ? '博主' : u.role === 'editor' ? '编辑' : '读者') + '</i></span>' +
+          '<span class="dm-gpick-tick">✓</span></button>';
+      }).join('');
+    }).catch(function (e) {
+      dmGpickList.innerHTML = '<p class="dm-gpick-empty">读取读者失败：' + esc(e.message === 'forbidden' ? '只有博主能拉人' : e.message) + '</p>';
+    });
+  }
+
+  function myUid() {
+    try { return (JSON.parse(localStorage.getItem('ysy_user') || '{}') || {}).uid || ''; } catch (e) { return ''; }
+  }
+
+  el('dm-group-list').addEventListener('click', function (e) {
+    var b = e.target.closest ? e.target.closest('.dm-group') : null;
+    if (!b) return;
+    openGroup(b.getAttribute('data-gid'), b.getAttribute('data-name'));
+  });
+  el('dm-group-new').addEventListener('click', function () {
+    if (!token) { askTip('还没登录', '登录之后才能建群。'); return; }
+    askText('新建群聊', '', function (name) {
+      dmGroupCur = null;
+      showGroupPick('create', name);
+    });
+  });
+  dmHeadSet.addEventListener('click', openGroupSet);
+  el('dm-gset-x').addEventListener('click', function () { dmGset.hidden = true; });
+  el('dm-gpick-x').addEventListener('click', function () { dmGpick.hidden = true; });
+  el('dm-gset-acts').addEventListener('click', function (e) {
+    var b = e.target.closest ? e.target.closest('button[data-act]') : null;
+    if (!b || b.hidden) return;
+    var act = b.getAttribute('data-act');
+    if (act === 'rename') {
+      askText('改群名', (dmGroupCur && dmGroupCur.name) || '', function (name) {
+        post({ action: 'grouprename', token: token, gid: dmGid, name: name }).then(function (res) {
+          if (!res || !res.ok) throw new Error((res && res.error) || 'failed');
+          dmHeadPaint(name, true);
+          loadGroups();
+          openGroupSet();
+        }).catch(function (err) { dmStatus.textContent = '改名失败：' + err.message; });
+      });
+      return;
+    }
+    if (act === 'invite') { showGroupPick('invite', ''); return; }
+    if (act === 'quit') {
+      askConfirm('退出群聊', '退出之后就收不到这个群的消息了，确定退出？', '退出', function () {
+        post({ action: 'groupquit', token: token, gid: dmGid }).then(function (res) {
+          if (!res || !res.ok) throw new Error((res && res.error) || 'failed');
+          dmGid = ''; dmGroupCur = null;
+          dmHeadPaint('选择一个会话', false);
+          dmLog.innerHTML = '<p class="dm-empty">已退出这个群聊。</p>';
+          dmText.disabled = true; dmSend.disabled = true;
+          loadGroups();
+        }).catch(function (err) {
+          dmStatus.textContent = err.message === 'owner_quit' ? '群主不能直接退出，可以解散群聊' : '退出失败：' + err.message;
+        });
+      });
+      return;
+    }
+    if (act === 'del') {
+      askConfirm('解散群聊', '解散后群消息全部删除，所有人都看不到，确定解散？', '解散', function () {
+        post({ action: 'groupdel', token: token, gid: dmGid }).then(function (res) {
+          if (!res || !res.ok) throw new Error((res && res.error) || 'failed');
+          dmGid = ''; dmGroupCur = null;
+          dmHeadPaint('选择一个会话', false);
+          dmLog.innerHTML = '<p class="dm-empty">这个群已经解散。</p>';
+          dmText.disabled = true; dmSend.disabled = true;
+          loadGroups();
+        }).catch(function (err) { dmStatus.textContent = '解散失败：' + err.message; });
+      });
+    }
+  });
+  dmGsetList.addEventListener('click', function (e) {
+    var b = e.target.closest ? e.target.closest('.dm-gset-kick') : null;
+    if (!b) return;
+    var uid = b.getAttribute('data-kick');
+    var nm = b.getAttribute('data-name') || '这位成员';
+    askConfirm('移出群聊', '把 ' + nm + ' 移出这个群？', '移出', function () {
+      post({ action: 'groupkick', token: token, gid: dmGid, uid: uid }).then(function (res) {
+        if (!res || !res.ok) throw new Error((res && res.error) || 'failed');
+        openGroupSet();
+        loadGroupThread();
+      }).catch(function (err) { dmStatus.textContent = '移出失败：' + err.message; });
+    });
+  });
+  dmGpickList.addEventListener('click', function (e) {
+    var b = e.target.closest ? e.target.closest('.dm-gpick-item') : null;
+    if (!b) return;
+    var uid = b.getAttribute('data-uid');
+    if (dmGpickSel[uid]) delete dmGpickSel[uid];
+    else dmGpickSel[uid] = b.getAttribute('data-name') || '';
+    b.classList.toggle('is-on', !!dmGpickSel[uid]);
+  });
+  el('dm-gpick-ok').addEventListener('click', function () {
+    var uids = Object.keys(dmGpickSel);
+    if (!uids.length) { askTip('还没选人', '先点几个要拉进群的人。'); return; }
+    var btn = el('dm-gpick-ok');
+    btn.disabled = true;
+    var task;
+    if (dmGpickMode === 'create') {
+      task = post({ action: 'groupcreate', token: token, name: dmGpickName, uids: uids }).then(function (res) {
+        if (!res || !res.ok) throw new Error((res && res.error) || 'failed');
+        var d = res.data || {};
+        dmGpick.hidden = true;
+        loadGroups();
+        openGroup(d.gid || '', d.name || dmGpickName);
+      });
+    } else {
+      task = post({ action: 'groupadd', token: token, gid: dmGid, uids: uids }).then(function (res) {
+        if (!res || !res.ok) throw new Error((res && res.error) || 'failed');
+        dmGpick.hidden = true;
+        loadGroups();
+        loadGroupThread();
+        openGroupSet();
+      });
+    }
+    task.catch(function (err) { dmStatus.textContent = '操作失败：' + err.message; })
+      .then(function () { btn.disabled = false; });
+  });
+
+  // ---------------- 私信引用：文章 / 说说 ----------------
+  // 引用卡编进正文里：[[ref:base64]]，两套后端都当普通文本存，App 与网页各自解出来画卡。
+  var dmPendingRef = null;
+  var dmRefbar = el('dm-refbar'), dmRefbarTitle = el('dm-refbar-title');
+  var dmRefPick = el('dm-refpick'), dmRefPickList = el('dm-refpick-list');
+  var dmRefTab = 'post', dmRefPosts = null, dmRefMoms = null;
+  var REF_LIMIT = 990;
+
+  function refB64(str) { return btoa(unescape(encodeURIComponent(str))); }
+  function refUnB64(b64) {
+    try { return decodeURIComponent(escape(atob(b64))); } catch (e) { return ''; }
+  }
+  function refCut(s, max) { s = s || ''; return s.length <= max ? s : s.slice(0, max); }
+  function refMark(r) {
+    return '[[ref:' + refB64(JSON.stringify({
+      k: r.k || 'post',
+      id: refCut(r.id, 120),
+      t: refCut(r.t, 40),
+      s: refCut(r.s, 60),
+      c: refCut(r.c, 140),
+      a: refCut(r.a, 12),
+      at: Number(r.at) || 0
+    })) + ']]';
+  }
+  function refCompose(text, ref) {
+    var mark = refMark(ref);
+    var head = (text || '').trim();
+    if (!head) head = (ref.k === 'moment' ? '【引用说说】' : '【引用文章】') + (ref.t || '');
+    var room = REF_LIMIT - mark.length - 2;
+    if (room < 40) { mark = refMark({ k: ref.k, id: ref.id, t: ref.t, a: ref.a, at: ref.at }); room = REF_LIMIT - mark.length - 2; }
+    if (head.length > room) head = head.slice(0, Math.max(0, room - 1)) + '…';
+    return head + '\n\n' + mark;
+  }
+  function refStrip(content) {
+    var out = { text: content || '', ref: null };
+    var m = /\[\[ref:([A-Za-z0-9+/=]+)\]\]/.exec(out.text);
+    if (!m) return out;
+    out.text = out.text.replace(m[0], '').trim();
+    if (out.text.indexOf('【引用') === 0) {
+      var nl = out.text.indexOf('\n');
+      out.text = nl >= 0 ? out.text.slice(nl + 1).trim() : '';
+    }
+    try {
+      var j = JSON.parse(refUnB64(m[1]));
+      if (j && (j.t || j.id)) out.ref = j;
+    } catch (e) { /* 解不开就当普通文字 */ }
+    return out;
+  }
+  function setDmRef(ref) {
+    dmPendingRef = ref;
+    dmRefbarTitle.textContent = (ref.k === 'moment' ? '说说 · ' : '文章 · ') + (ref.t || '');
+    dmRefbar.hidden = false;
+    dmRefPick.hidden = true;
+    dmEmojiBox.hidden = true;
+    dmTip('');
+    try { dmText.focus(); } catch (e) {}
+  }
+  function clearDmRef() {
+    dmPendingRef = null;
+    dmRefbar.hidden = true;
+  }
+  function paintRefPick() {
+    if (!dmRefPickList) return;
+    var list = dmRefTab === 'post' ? dmRefPosts : dmRefMoms;
+    if (list === null) { dmRefPickList.innerHTML = '<p class="dm-refpick-empty">读取中…</p>'; loadRefList(dmRefTab); return; }
+    if (!list.length) { dmRefPickList.innerHTML = '<p class="dm-refpick-empty">没有可引用的内容</p>'; return; }
+    dmRefPickList.innerHTML = list.map(function (it, i) {
+      return '<button type="button" class="dm-refpick-item" data-i="' + i + '">' +
+        '<b>' + esc(it.t) + '</b>' +
+        (it.sub ? '<i>' + esc(it.sub) + '</i>' : '') +
+      '</button>';
+    }).join('');
+  }
+  function loadRefList(tab) {
+    if (tab === 'post') {
+      fetch('/search.json?t=' + Date.now())
+        .then(function (r) { return r.json(); })
+        .then(function (rows) {
+          dmRefPosts = (rows || []).slice(0, 40).map(function (p) {
+            return {
+              k: 'post', id: p.url, u: p.url, t: p.title || p.url,
+              s: (p.text || '').replace(/\s+/g, ' ').trim().slice(0, 60),
+              a: '升卿', at: p.date ? Date.parse(p.date) : 0, sub: p.date || ''
+            };
+          });
+          if (dmRefTab === 'post') paintRefPick();
+        })
+        .catch(function () { dmRefPickList.innerHTML = '<p class="dm-refpick-empty">读不到文章列表</p>'; });
+      return;
+    }
+    post({ action: 'momentlist', skip: 0, size: 20 }).then(function (res) {
+      var items = (res && res.ok && res.data && res.data.items) || [];
+      dmRefMoms = items.slice(0, 20).map(function (m) {
+        var one = String(m.text || '').replace(/\s+/g, ' ').trim();
+        return {
+          k: 'moment', id: m.id, t: one.slice(0, 40) || '一条带图的说说',
+          s: one.length > 40 ? one.slice(0, 140) : '',
+          c: (m.images && m.images[0]) || '', a: m.name || '',
+          at: Number(m.createdAt) || 0, sub: (m.name || '') + (one ? ' · ' + one.slice(0, 18) : '')
+        };
+      });
+      if (dmRefTab === 'moment') paintRefPick();
+    }).catch(function () { dmRefPickList.innerHTML = '<p class="dm-refpick-empty">读不到说说</p>'; });
+  }
+  /** 引用卡：一张长方形预览，点开去原文 */
+  function dmRefBubble(parsed) {
+    var r = parsed.ref;
+    var isMom = r.k === 'moment';
+    var href = r.u || (isMom ? ('/moments/#' + (r.id || '')) : (r.id || '/'));
+    var when = r.at ? ((new Date(Number(r.at)).getMonth() + 1) + '/' + new Date(Number(r.at)).getDate()) : '';
+    var html = '';
+    if (parsed.text) html += '<div class="dm-bub">' + esc(parsed.text).replace(/\n/g, '<br>') + '</div>';
+    html += '<a class="dm-ref dm-ref--' + (isMom ? 'moment' : 'post') + '" href="' + esc(href) + '" target="_blank" rel="noopener noreferrer">' +
+      '<span class="dm-ref-head"><em>' + (isMom ? '说说' : '文章') + '</em><i>' +
+        esc(r.a || '') + (when ? ((r.a ? ' · ' : '') + when) : '') + '</i></span>' +
+      '<span class="dm-ref-body"><span class="dm-ref-main"><b>' + esc(r.t || '') + '</b>' +
+        (r.s ? '<span class="dm-ref-sum">' + esc(r.s) + '</span>' : '') + '</span>' +
+        (r.c ? '<span class="dm-ref-cover" style="background-image:url(&quot;' + esc(r.c).replace(/"/g, '%22') + '&quot;)"></span>' : '') +
+      '</span>' +
+      '<span class="dm-ref-foot">点开看' + (isMom ? '这条说说 ›' : '全文 ›') + '</span>' +
+    '</a>';
+    return html;
+  }
+
+  // ---------------- 私信工具栏：表情 / 图片 / 文件 / 位置 ----------------
+  var dmTools = el('dm-tools'), dmEmojiBox = el('dm-emoji'), dmToolStatus = el('dm-tool-status');
+  var dmImgInput = el('dm-img'), dmFileInput = el('dm-file');
+  var DM_EMOJIS = ['😀','😄','😁','😆','😊','🙂','😉','😍','🥰','😘','😜','🤪','😎','🤗','🤔','😴','😅','😭','😤','😡','👍','👏','🙏','💪','🤝','🎉','🔥','✨','❤️','💔','🌙','☀️','🍵','🍜','🍺','⚡','🎵','📖','✍️','🐱','🐶','🌿','🎁','👀'];
+
+  function dmTip(t) { if (dmToolStatus) dmToolStatus.textContent = t || ''; }
+
+  dmEmojiBox.innerHTML = DM_EMOJIS.map(function (ch) {
+    return '<button type="button" data-ch="' + ch + '">' + ch + '</button>';
+  }).join('');
+  dmEmojiBox.addEventListener('click', function (e) {
+    var b = e.target.closest ? e.target.closest('button[data-ch]') : null;
+    if (!b) return;
+    var ch = b.getAttribute('data-ch');
+    var start = dmText.selectionStart || 0, end = dmText.selectionEnd || 0, v = dmText.value || '';
+    dmText.value = v.slice(0, start) + ch + v.slice(end);
+    try { dmText.focus(); dmText.setSelectionRange(start + ch.length, start + ch.length); } catch (err) {}
+    dmTip('');
+  });
+
+  function readDataUrl(file) {
+    return new Promise(function (resolve, reject) {
+      var r = new FileReader();
+      r.onload = function () { resolve(String(r.result || '')); };
+      r.onerror = function () { reject(new Error('read_failed')); };
+      r.readAsDataURL(file);
+    });
+  }
+  function refreshThread() {
+    if (!dmPeer) return Promise.resolve();
+    return post({ action: 'dmthread', token: token, withUid: dmPeer }).then(function (r) {
+      if (r && r.ok) paintDmLog((r.data || {}).items || []);
+      loadDm();
+    });
+  }
+  function dmSendPayload(extra) {
+    if (dmGid) {
+      var gbody = { action: 'groupsend', token: token, gid: dmGid };
+      for (var gk in extra) if (Object.prototype.hasOwnProperty.call(extra, gk)) gbody[gk] = extra[gk];
+      return post(gbody).then(function (res) {
+        if (!res || !res.ok) {
+          var gc = (res && res.error) || 'failed';
+          if (gc === 'file_too_large') throw new Error('文件太大');
+          if (gc === 'not_member') throw new Error('你已不在这个群里');
+          throw new Error(gc);
+        }
+        return refreshGroupThread();
+      });
+    }
+    if (!dmPeer) { dmTip('先选一个会话'); return Promise.reject(new Error('先选一个会话')); }
+    var body = { action: 'dmsend', token: token, toUid: dmPeer };
+    for (var k in extra) if (Object.prototype.hasOwnProperty.call(extra, k)) body[k] = extra[k];
+    return post(body).then(function (res) {
+      if (!res || !res.ok) {
+        var code = (res && res.error) || 'failed';
+        if (code === 'peer_blocked') throw new Error('对方把你拉黑了');
+        if (code === 'blocked') throw new Error('账号已被限制');
+        if (code === 'file_too_large') throw new Error('文件太大');
+        throw new Error(code);
+      }
+      return refreshThread();
+    });
+  }
+
+  /** 图片先压到 1600px 内、逐档降质，能内联就内联，超了走分片 */
+  function compressImage(file) {
+    return readDataUrl(file).then(function (raw) {
+      return new Promise(function (resolve) {
+        var img = new Image();
+        img.onload = function () {
+          var max = 1600, w = img.width, h = img.height;
+          if (Math.max(w, h) > max) {
+            var s = max / Math.max(w, h);
+            w = Math.round(w * s); h = Math.round(h * s);
+          }
+          var cv = document.createElement('canvas');
+          cv.width = w; cv.height = h;
+          cv.getContext('2d').drawImage(img, 0, 0, w, h);
+          var q = 0.82, out = cv.toDataURL('image/jpeg', q);
+          while (out.length > 780000 && q > 0.4) { q -= 0.1; out = cv.toDataURL('image/jpeg', q); }
+          resolve(out);
+        };
+        img.onerror = function () { resolve(raw); };
+        img.src = raw;
+      });
+    });
+  }
+
+  function uploadChunks(file, kind) {
+    if (file.size > 20 * 1024 * 1024) return Promise.reject(new Error('文件超过 20MB'));
+    dmTip('上传中…');
+    return post({
+      action: 'dmfilebegin', token: token, toUid: dmGid || dmPeer,
+      name: file.name || (kind === 'image' ? 'image.jpg' : 'file'),
+      size: file.size, mime: file.type || ''
+    }).then(function (res) {
+      if (!res || !res.ok) throw new Error((res && res.error) || 'failed');
+      var fileId = (res.data || {}).fileId;
+      return readDataUrl(file).then(function (url) {
+        var b64 = url.indexOf(',') >= 0 ? url.slice(url.indexOf(',') + 1) : url;
+        var CH = 300000, total = Math.ceil(b64.length / CH) || 1;
+        var chain = Promise.resolve();
+        for (var i = 0; i < total; i++) {
+          (function (idx) {
+            chain = chain.then(function () {
+              return post({ action: 'dmfilechunk', token: token, fileId: fileId, idx: idx, data: b64.substr(idx * CH, CH) })
+                .then(function (r2) {
+                  if (!r2 || !r2.ok) throw new Error((r2 && r2.error) || 'chunk_failed');
+                  dmTip('上传中… ' + Math.round((idx + 1) / total * 100) + '%');
+                });
+            });
+          })(i);
+        }
+        return chain.then(function () {
+          return dmSendPayload({ kind: kind, fileId: fileId, fileName: file.name, fileSize: file.size });
+        });
+      });
+    });
+  }
+
+  function sendImage(file) {
+    dmTip('处理中…');
+    compressImage(file).then(function (url) {
+      if (url.length <= 800000) {
+        return dmSendPayload({ kind: 'image', data: url, fileName: file.name || 'image.jpg', fileSize: file.size });
+      }
+      return uploadChunks(file, 'image');
+    }).then(function () { dmTip(''); })
+      .catch(function (e) { dmTip('发送失败：' + (e.message || '未知错误')); });
+  }
+
+  function sendFile(file) {
+    if (file.size > 20 * 1024 * 1024) { dmTip('文件超过 20MB'); return; }
+    var task;
+    if (file.size <= 400 * 1024) {
+      task = readDataUrl(file).then(function (url) {
+        return dmSendPayload({ kind: 'file', data: url, fileName: file.name, fileSize: file.size });
+      });
+    } else {
+      task = uploadChunks(file, 'file');
+    }
+    task.then(function () { dmTip(''); })
+      .catch(function (e) { dmTip('发送失败：' + (e.message || '未知错误')); });
+  }
+
+  function reversePlace(lat, lng) {
+    var url = 'https://nominatim.openstreetmap.org/reverse?format=json&zoom=16&accept-language=zh-CN&lat=' +
+      lat + '&lon=' + lng;
+    return new Promise(function (resolve) {
+      var done = false;
+      var timer = setTimeout(function () { if (!done) { done = true; resolve('我的位置'); } }, 3500);
+      fetch(url, { headers: { Accept: 'application/json' } })
+        .then(function (r) { return r.json(); })
+        .then(function (j) {
+          if (done) return;
+          done = true; clearTimeout(timer);
+          var a = (j && j.address) || {};
+          var city = a.city || a.town || a.county || a.state || '';
+          var road = a.road || a.suburb || a.neighbourhood || '';
+          var name = [city, road].filter(Boolean).join(' · ');
+          resolve(name || (j && j.display_name) || '我的位置');
+        })
+        .catch(function () { if (!done) { done = true; clearTimeout(timer); resolve('我的位置'); } });
+    });
+  }
+
+  function sendLocation() {
+    if (!dmPeer && !dmGid) { dmTip('先选一个会话'); return; }
+    if (!navigator.geolocation) { dmTip('这个浏览器不支持定位'); return; }
+    dmTip('定位中…');
+    navigator.geolocation.getCurrentPosition(function (pos) {
+      var lat = pos.coords.latitude, lng = pos.coords.longitude;
+      reversePlace(lat, lng).then(function (place) {
+        return dmSendPayload({ kind: 'location', lat: lat, lng: lng, place: place, content: place });
+      }).then(function () { dmTip(''); })
+        .catch(function (e) { dmTip('发送失败：' + (e.message || '未知错误')); });
+    }, function () {
+      dmTip('定位失败，检查一下浏览器定位权限');
+    }, { enableHighAccuracy: true, timeout: 8000, maximumAge: 60000 });
+  }
+
+  dmTools.addEventListener('click', function (e) {
+    var b = e.target.closest ? e.target.closest('.dm-tool') : null;
+    if (!b) return;
+    var tool = b.getAttribute('data-tool');
+    if (tool === 'emoji') { dmEmojiBox.hidden = !dmEmojiBox.hidden; return; }
+    if (!dmPeer && !dmGid) { dmTip('先选一个会话'); return; }
+    if (tool === 'ref') { dmRefPick.hidden = false; paintRefPick(); return; }
+    if (tool === 'image') { dmImgInput.value = ''; dmImgInput.click(); return; }
+    if (tool === 'file') { dmFileInput.value = ''; dmFileInput.click(); return; }
+    if (tool === 'loc') sendLocation();
+  });
+  dmRefPick.querySelector('.dm-refpick-tabs').addEventListener('click', function (e) {
+    var b = e.target.closest ? e.target.closest('button[data-tab]') : null;
+    if (!b) return;
+    dmRefTab = b.getAttribute('data-tab');
+    var self = this;
+    Array.prototype.slice.call(self.querySelectorAll('button')).forEach(function (x) {
+      x.classList.toggle('is-on', x === b);
+    });
+    paintRefPick();
+  });
+  dmRefPickList.addEventListener('click', function (e) {
+    var b = e.target.closest ? e.target.closest('.dm-refpick-item') : null;
+    if (!b) return;
+    var list = dmRefTab === 'post' ? dmRefPosts : dmRefMoms;
+    var it = list && list[Number(b.getAttribute('data-i'))];
+    if (it) setDmRef(it);
+  });
+  el('dm-refbar-x').addEventListener('click', function () { clearDmRef(); dmTip(''); });
+  dmImgInput.addEventListener('change', function () {
+    var f = dmImgInput.files && dmImgInput.files[0];
+    if (f) sendImage(f);
+  });
+  dmFileInput.addEventListener('change', function () {
+    var f = dmFileInput.files && dmFileInput.files[0];
+    if (f) sendFile(f);
+  });
+  dmLog.addEventListener('click', function (e) {
+    var t = e.target;
+    if (!t || !t.closest) return;
+    // 图片没加载出来时点一下重试
+    var fail = t.closest('.dm-card.is-fail');
+    if (fail) {
+      var fid2 = fail.getAttribute('data-file');
+      var wrap = fail.parentNode;
+      var img2 = document.createElement('img');
+      img2.className = 'dm-img is-loading';
+      img2.setAttribute('data-file', fid2 || '');
+      img2.alt = '图片';
+      if (wrap) {
+        wrap.innerHTML = '';
+        wrap.appendChild(img2);
+        dmLoadImage(img2);
+      }
+      return;
+    }
+    var btn = t.closest('.dm-file-btn, .dm-card.is-file');
+    if (!btn) return;
+    var id = btn.getAttribute('data-file');
+    var kind = btn.getAttribute('data-kind');
+    var name = btn.getAttribute('data-name') || 'file';
+    if (!id) { dmTip('这条附件没存下来'); return; }
+    var old = btn.innerHTML;
+    btn.disabled = true;
+    btn.innerHTML = '<span class="dm-card-main"><b>读取中…</b><i>稍等一下</i></span>';
+    fetchDmFile(id).then(function (blob) {
+      var a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = name;
+      document.body.appendChild(a);
+      a.click();
+      setTimeout(function () { a.remove(); }, 1500);
+      btn.disabled = false;
+      btn.innerHTML = old;
+    }).catch(function () {
+      btn.disabled = false;
+      btn.innerHTML = old;
+      dmTip('读取附件失败，稍后重试');
+    });
+  });
+
+  dmConvs.addEventListener('click', function (e) {
+    var b = e.target.closest ? e.target.closest('.dm-conv') : null;
+    if (!b) return;
+    openDm(b.getAttribute('data-uid'), b.getAttribute('data-name'));
+  });
+  el('dm-start').addEventListener('click', function () {
+    var opt = dmPick.options[dmPick.selectedIndex];
+    if (!dmPick.value) { dmStatus.textContent = '先选一位读者'; return; }
+    openDm(dmPick.value, opt ? opt.getAttribute('data-name') : '');
+    setTimeout(function () { dmText.focus(); }, 60);
+  });
+  dmSend.addEventListener('click', sendDm);
+  dmText.addEventListener('keydown', function (e) {
+    if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') sendDm();
+  });
+
+  // 注册用户默认收起，点一下才展开
+  (function initFold() {
+    var btn = el('adm-users-toggle'), body = el('adm-users'), block = el('adm-users-block');
+    var saved = '';
+    try { saved = localStorage.getItem('sqc_users_open') || ''; } catch (e) {}
+    function apply(open) {
+      body.hidden = !open;
+      btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+      block.classList.toggle('is-open', open);
+      try { localStorage.setItem('sqc_users_open', open ? '1' : ''); } catch (e) {}
+    }
+    apply(saved === '1');
+    btn.addEventListener('click', function () { apply(body.hidden); });
+  })();
+
+  /* ---------------- 友链管理（贴网址自动抓站点信息） ---------------- */
+  (function initFriendFold() {
+    var btn = el('adm-friends-toggle'), body = el('adm-friends'), block = el('adm-friends-block');
+    var saved = '';
+    try { saved = localStorage.getItem('sqc_friends_open') || ''; } catch (e) {}
+    function apply(open) {
+      body.hidden = !open;
+      btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+      block.classList.toggle('is-open', open);
+      try { localStorage.setItem('sqc_friends_open', open ? '1' : ''); } catch (e) {}
+    }
+    apply(saved === '1');
+    btn.addEventListener('click', function () { apply(body.hidden); });
+  })();
+
+  function loadFriends() {
+    var box = el('adm-friend-list');
+    el('adm-friend-status').textContent = '读取中…';
+    post({ action: 'friendlist', token: token }).then(function (res) {
+      if (!res || !res.ok) throw new Error((res && res.error) || 'failed');
+      var rows = res.data || [];
+      el('adm-friend-status').textContent = rows.length ? '共 ' + rows.length + ' 个' : '还没有友链';
+      if (!rows.length) {
+        box.innerHTML = '<p class="adm-mini">还没有友链，在上面贴一个网址试试。</p>';
+        return;
+      }
+      box.innerHTML = rows.map(function (f) {
+        var avStyle = f.avatar ? ' style="background-image:url(\'' + esc(f.avatar) + '\')"' : '';
+        return '<div class="adm-user adm-friend-row">' +
+          '<div class="adm-user-head">' +
+            '<span class="sqc-av adm-user-av"' + avStyle + '>' + esc((f.name || '?').slice(0, 1)) + '</span>' +
+            '<div class="adm-user-main"><b>' + esc(f.name) + '</b>' +
+              '<span class="adm-user-mail">' + esc(f.url) + '</span></div>' +
+          '</div>' +
+          '<div class="adm-user-meta">' + esc(f.desc || '（没有简介）') + '</div>' +
+          '<div class="adm-user-tools">' +
+            '<a class="sqc-ghost" href="' + esc(f.url) + '" target="_blank" rel="noopener">访问</a>' +
+            '<button type="button" class="sqc-ghost sqc-ghost-danger" data-fdel="' + esc(f.id) + '" data-fname="' + esc(f.name) + '">删除</button>' +
+          '</div>' +
+        '</div>';
+      }).join('');
+    }).catch(function (e) {
+      el('adm-friend-status').textContent = '读取失败：' + e.message;
+    });
+  }
+
+  el('adm-friend-add').addEventListener('click', function () {
+    var input = el('adm-friend-url'), tip = el('adm-friend-msg'), btn = this;
+    var url = (input.value || '').trim();
+    if (!url) { tip.textContent = '先粘一个网址。'; input.focus(); return; }
+    btn.disabled = true;
+    tip.textContent = '正在抓取站点信息…';
+    post({ action: 'friendadd', token: token, url: url }).then(function (res) {
+      if (!res || !res.ok) {
+        var map = { bad_url: '网址不对，检查一下', exists: '这个网址已经在友链里了', forbidden: '需要博主权限' };
+        throw new Error(map[res && res.error] || (res && res.error) || '添加失败');
+      }
+      tip.textContent = '已添加：' + res.data.name + '（' + res.data.url + '）';
+      input.value = '';
+      loadFriends();
+    }).catch(function (e) {
+      tip.textContent = e.message;
+    }).then(function () { btn.disabled = false; });
+  });
+
+  el('adm-friend-url').addEventListener('keydown', function (e) {
+    if (e.key === 'Enter') { e.preventDefault(); el('adm-friend-add').click(); }
+  });
+
+  el('adm-friend-list').addEventListener('click', function (e) {
+    var b = e.target.closest ? e.target.closest('[data-fdel]') : null;
+    if (!b) return;
+    var id = b.getAttribute('data-fdel');
+    var nm = b.getAttribute('data-fname') || '';
+    askConfirm('删除友链', '确定把「' + nm + '」从友链里删掉？', '删除', function () {
+      post({ action: 'frienddel', token: token, id: id }).then(function () {
+        el('adm-friend-msg').textContent = '已删除：' + nm;
+        loadFriends();
+      });
+    });
+  });
+
+  // 评论区点「私信」跳过来：#dm=<uid>&n=<昵称>
+  var dmHashDone = false;
+  function openFromHash() {
+    if (dmHashDone || !token) return;
+    var m = /dm=([^&]+)/.exec(location.hash || '');
+    if (!m) return;
+    dmHashDone = true;
+    var nm = /[&#]n=([^&]+)/.exec(location.hash);
+    openDm(decodeURIComponent(m[1]), nm ? decodeURIComponent(nm[1]) : '');
+    setTimeout(function () { dmBox.scrollIntoView({ behavior: 'smooth', block: 'start' }); }, 120);
+  }
+
+  function syncNavLabel() {
+    var lab = document.getElementById('nav-account-label');
+    if (!lab) return;
+    lab.textContent = user ? (user.role === 'admin' ? '后台' : '个人中心') : '登录';
+  }
+
+  function paintProfile() {
+    if (!user) return;
+    prfName.value = user.name || '';
+    prfMail.value = user.email || '';
+    prfBio.value = user.bio || '';
+    prfCount.textContent = (user.bio || '').length + ' / 200';
+    var av = pendingAvatar != null ? pendingAvatar : (user.avatar || '');
+    if (av) {
+      prfAvatar.style.backgroundImage = 'url("' + av.replace(/"/g, '%22') + '")';
+      prfAvatar.textContent = '';
+    } else {
+      prfAvatar.style.backgroundImage = '';
+      prfAvatar.textContent = (user.name || '?').slice(0, 1);
+    }
+    var bits = ['注册 ' + fmt(user.createdAt)];
+    if (user.regIp) bits.push(user.regIp);
+    var regGeo = [user.regCountry, user.regRegion, user.regCity].filter(Boolean).join(' · ');
+    if (regGeo) bits.push(regGeo);
+    if (user.lastLoginAt) {
+      bits.push('最近登录 ' + fmt(user.lastLoginAt));
+      if (user.lastIp) bits.push(user.lastIp);
+      var lastGeo = [user.lastCountry, user.lastRegion, user.lastCity].filter(Boolean).join(' · ');
+      if (lastGeo) bits.push(lastGeo);
+    }
+    prfMeta.textContent = bits.join(' · ');
+  }
+
+  function refreshMe() {
+    if (!token) return Promise.resolve(user);
+    return post({ action: 'me', token: token }).then(function (res) {
+      if (res && res.ok && res.data && res.data.user) {
+        user = res.data.user;
+        try { localStorage.setItem(USER_KEY, JSON.stringify(user)); } catch (e) {}
+      }
+      return user;
+    }).catch(function () { return user; });
+  }
+
+  prfBio.addEventListener('input', function () {
+    prfCount.textContent = prfBio.value.length + ' / 200';
+  });
+
+  el('prf-pick').addEventListener('click', function () { el('prf-file').click(); });
+
+  el('prf-file').addEventListener('change', function () {
+    var f = el('prf-file').files && el('prf-file').files[0];
+    if (!f) return;
+    if (f.size > 8 * 1024 * 1024) { prfMsg.textContent = '图片太大了，换张小一点的。'; return; }
+    var reader = new FileReader();
+    reader.onload = function () {
+      var img = new Image();
+      img.onload = function () {
+        var size = 160;
+        var cv = document.createElement('canvas');
+        cv.width = size; cv.height = size;
+        var ctx = cv.getContext('2d');
+        var side = Math.min(img.width, img.height);
+        ctx.drawImage(img, (img.width - side) / 2, (img.height - side) / 2, side, side, 0, 0, size, size);
+        pendingAvatar = cv.toDataURL('image/jpeg', 0.82);
+        paintProfile();
+        prfMsg.textContent = '头像已选好，点保存生效。';
+      };
+      img.onerror = function () { prfMsg.textContent = '这张图读不出来，换一张试试。'; };
+      img.src = reader.result;
+    };
+    reader.readAsDataURL(f);
+  });
+
+  el('prf-save').addEventListener('click', function () {
+    var btn = this;
+    var name = prfName.value.trim();
+    var bio = prfBio.value.trim();
+    if (name.length < 2) { prfMsg.textContent = '昵称至少 2 个字。'; return; }
+    btn.disabled = true;
+    prfMsg.textContent = '保存中…';
+    var body = { action: 'profile', token: token, name: name, bio: bio };
+    if (pendingAvatar != null) body.avatar = pendingAvatar;
+    post(body).then(function (res) {
+      if (!res || !res.ok) {
+        var code = (res && res.error) || '';
+        throw new Error({
+          name_taken: '这个昵称已被占用。',
+          bad_name: '昵称至少 2 个字。',
+          avatar_too_large: '头像文件太大，换一张。'
+        }[code] || '保存失败，请重试。');
+      }
+      if (res.data && res.data.user) user = res.data.user;
+      pendingAvatar = null;
+      prfMsg.textContent = '已保存。';
+      paint();
+    }).catch(function (e) {
+      prfMsg.textContent = e.message;
+    }).then(function () { btn.disabled = false; });
+  });
+
+  var privacyBound = false;
+  function loadPrivacy() {
+    if (!token) return;
+    if (!privacyBound) {
+      privacyBound = true;
+      Array.prototype.forEach.call(document.querySelectorAll('.prv-switch'), function (box) {
+        box.addEventListener('change', function () {
+          if (!token) return;
+          var key = box.getAttribute('data-key');
+          var set = {};
+          set[key] = box.checked;
+          var msg = el('prv-msg');
+          if (msg) msg.textContent = '保存中…';
+          post({ action: 'privacy', token: token, set: set }).then(function (res) {
+            if (msg) msg.textContent = res && res.ok ? '已保存。' : '保存失败，请重试。';
+            if (res && res.ok) applyPrivacy(res.data);
+          }).catch(function () { if (msg) msg.textContent = '网络不太好，稍后再试。'; });
+        });
+      });
+    }
+    post({ action: 'privacy', token: token }).then(function (res) {
+      if (res && res.ok && res.data) applyPrivacy(res.data);
+    }).catch(function () {});
+  }
+
+  function applyPrivacy(d) {
+    if (!d) return;
+    Array.prototype.forEach.call(document.querySelectorAll('.prv-switch'), function (box) {
+      var key = box.getAttribute('data-key');
+      if (d[key] !== undefined) box.checked = !!d[key];
+    });
+  }
+
+  function paint() {
+    paintBackendPick();
+    if (user) {
+      try { if (user.role) localStorage.setItem('sqc_role', user.role); } catch (e) {}
+      whoText.textContent = user.name ? ('已登录 · ' + user.name) : '已登录';
+      try { localStorage.setItem(USER_KEY, JSON.stringify(user)); } catch (e) {}
+      rolePill.hidden = !isStaff();
+      if (isStaff()) rolePill.textContent = isAdmin() ? '博主' : '编辑';
+      el('adm-login').hidden = true;
+      el('adm-register').hidden = true;
+      el('adm-pass').hidden = false;
+      el('adm-logout').hidden = false;
+      profile.hidden = false;
+      var prv = el('adm-privacy');
+      if (prv) prv.hidden = false;
+      var mypage = el('adm-mypage');
+      if (mypage) {
+        mypage.hidden = false;
+        mypage.href = '/user/?uid=' + encodeURIComponent(user.uid || '') +
+          '&name=' + encodeURIComponent(user.name || '');
+      }
+      loadPrivacy();
+      panel.hidden = !isStaff();
+      subsBox.hidden = !isStaff();
+      el('subs-title').textContent = isStaff() ? '投稿审核' : '我的投稿';
+      subsLoad();
+      el('adm-title').textContent = isAdmin() ? '后台' : (isEditor() ? '编辑后台' : '个人中心');
+      // 站点本身的开关（后端切换、友链、等级、删号）只属于博主，编辑看不到
+      var beSel = el('adm-backend'), beHint = el('adm-be-hint');
+      if (beSel) beSel.hidden = !isAdmin();
+      if (beHint) beHint.hidden = !isAdmin();
+      var gA = el('adm-guide-admin'), gE = el('adm-guide-editor'), gR = el('adm-guide-reader');
+      if (gA) gA.hidden = !isAdmin();
+      if (gE) gE.hidden = !isStaff();
+      if (gR) gR.hidden = false;
+      var sub = el('adm-sub');
+      if (sub) sub.textContent = isAdmin()
+        ? '评论、说说、审稿、账号与站点数据，都收在这一页。'
+        : (isEditor() ? '编辑权限：审稿、删文章和说说、评论管理、拉黑与禁言。' : '你的资料、隐私与投稿。');
+      syncNavLabel();
+      paintProfile();
+      loadMsgs();
+      loadDm();
+      loadDmPeers();
+      setTimeout(openFromHash, 260);
+      var friendsBlock = el('adm-friends-block');
+      if (friendsBlock) friendsBlock.hidden = !isAdmin();
+      if (isAdmin()) loadTrend(); else { var tb = el('adm-trend'); if (tb) tb.hidden = true; }
+      if (isStaff()) loadAll();
+    } else {
+      whoText.textContent = '未登录';
+      rolePill.hidden = true;
+      el('adm-login').hidden = false;
+      el('adm-register').hidden = false;
+      el('adm-pass').hidden = true;
+      el('adm-logout').hidden = true;
+      profile.hidden = true;
+      var prvOut = el('adm-privacy');
+      if (prvOut) prvOut.hidden = true;
+      var myOut = el('adm-mypage');
+      if (myOut) myOut.hidden = true;
+      ['adm-guide-admin', 'adm-guide-editor', 'adm-guide-reader'].forEach(function (id) {
+        var g = el(id); if (g) g.hidden = true;
+      });
+      panel.hidden = true;
+      var tOut = el('adm-trend'); if (tOut) tOut.hidden = true;
+      subsBox.hidden = true;
+      msgBox.hidden = true;
+      dmBox.hidden = true;
+      dmPeer = null;
+      el('adm-title').textContent = '登录';
+      syncNavLabel();
+    }
+  }
+
+  function openForm(next) {
+    mode = next;
+    var isReg = mode === 'register';
+    var isPass = mode === 'password';
+    actions.hidden = true;
+    form.hidden = false;
+    fName.hidden = !isReg;
+    fAccount.hidden = isPass;
+    fNew.hidden = !isPass;
+    fPass.placeholder = isPass ? '当前密码' : '密码（至少 6 位）';
+    if (isReg) { fAccount.placeholder = '邮箱'; fAccount.type = 'email'; }
+    else { fAccount.placeholder = '邮箱或昵称'; fAccount.type = 'text'; }
+    submit.textContent = isPass ? '保存新密码' : (isReg ? '注册并登录' : '登录');
+    msg.textContent = '';
+    fName.value = ''; if (!isPass) fAccount.value = '';
+    fPass.value = ''; fNew.value = '';
+    setTimeout(function () { (isReg ? fName : fPass).focus(); }, 30);
+  }
+  function closeForm() {
+    form.hidden = true;
+    actions.hidden = false;
+    msg.textContent = '';
+  }
+
+  el('adm-login').addEventListener('click', function () { openForm('login'); });
+  el('adm-register').addEventListener('click', function () { openForm('register'); });
+  el('adm-pass').addEventListener('click', function () { openForm('password'); });
+  cancel.addEventListener('click', closeForm);
+
+  el('adm-logout').addEventListener('click', function () {
+    var t = token;
+    token = ''; user = null;
+    try {
+      localStorage.removeItem(TOKEN_KEY);
+      localStorage.removeItem(USER_KEY);
+      localStorage.removeItem('sqc_role');
+    } catch (e) {}
+    post({ action: 'logout', token: t }).catch(function () {});
+    paint();
+  });
+
+  form.addEventListener('submit', function (e) {
+    e.preventDefault();
+    var payload;
+    if (mode === 'password') {
+      payload = { action: 'password', token: token, oldPassword: fPass.value, newPassword: fNew.value };
+    } else if (mode === 'register') {
+      payload = { action: 'register', name: fName.value.trim(), email: fAccount.value.trim(), password: fPass.value };
+    } else {
+      payload = { action: 'login', account: fAccount.value.trim(), password: fPass.value };
+    }
+    submit.disabled = true;
+    msg.textContent = '';
+    var needSrc = mode === 'register' || mode === 'login';
+    var ready = needSrc ? getSrc().then(function (src) { Object.assign(payload, src); }) : Promise.resolve();
+    ready.then(function () { return post(payload); }).then(function (res) {
+      if (mode === 'password') {
+        if (res && res.ok) { closeForm(); msg.textContent = '密码已更新。'; }
+        else msg.textContent = (res && res.error) === 'bad_old_password' ? '当前密码不对。' : '修改失败。';
+        return;
+      }
+      if (res && res.ok && res.data && res.data.token) {
+        token = res.data.token;
+        user = res.data.user;
+        try {
+          localStorage.setItem(TOKEN_KEY, token);
+          if (user) localStorage.setItem(USER_KEY, JSON.stringify(user));
+          if (user && user.role) localStorage.setItem('sqc_role', user.role);
+        } catch (e) {}
+        closeForm();
+        paint();
+        refreshMe().then(paint);
+        return;
+      }
+      var code = (res && res.error) || '';
+      msg.textContent = ({
+        email_taken: '这个邮箱已注册，直接登录吧。',
+        name_taken: '昵称已被占用。',
+        bad_credentials: '账号或密码不对。',
+        bad_password: '密码至少 6 位。',
+        bad_name: '昵称至少 2 个字。',
+        bad_email: '邮箱格式不对。'
+      })[code] || '操作失败，请重试。';
+    }).catch(function () { msg.textContent = '网络异常，请重试。'; })
+      .then(function () { submit.disabled = false; });
+  });
+
+  function loadAll() {
+    statusEl.textContent = '正在读取评论…';
+    listEl.innerHTML = '';
+    post({ action: 'all', token: token }).then(function (res) {
+      if (!res || !res.ok) throw new Error('读取失败');
+      items = res.data || [];
+      render();
+      loadStats();
+      loadUsers();
+      loadFriends();
+    }).catch(function (e) {
+      statusEl.textContent = '读取失败：' + e.message + '（点右上角刷新重试）';
+    });
+  }
+
+  function srcLine(it) {
+    var bits = [];
+    if (it.ip) bits.push(esc(it.ip));
+    var geo = [it.city, it.region, it.country].filter(Boolean).join(' · ');
+    if (geo) bits.push(esc(geo));
+    if (it.client) bits.push(it.client === 'android' ? 'App' : '网页');
+    if (it.tz) bits.push(esc(it.tz));
+    if (it.ua) bits.push(esc(it.ua.length > 60 ? it.ua.slice(0, 60) + '…' : it.ua));
+    if (it.ref) bits.push('来自 ' + esc(it.ref.length > 48 ? it.ref.slice(0, 48) + '…' : it.ref));
+    if (!bits.length) return '<span class="adm-dim">无来源信息</span>';
+    return bits.join(' <i>·</i> ');
+  }
+
+  function loadStats() {
+    post({ action: 'stats', token: token }).then(function (res) {
+      if (!res || !res.ok) return;
+      var d = res.data || {};
+      el('adm-total').textContent = d.total == null ? '—' : d.total;
+      el('adm-today').textContent = d.today == null ? '—' : d.today;
+      el('adm-people').textContent = d.people == null ? '—' : d.people;
+      el('adm-accounts').textContent = d.accounts == null ? '—' : d.accounts;
+      var cities = (d.topCities || []).map(function (c) { return c.key + ' ' + c.count; }).join(' · ');
+      el('adm-mini').textContent = (d.pinned ? '置顶 ' + d.pinned + ' 条 · ' : '')
+        + (d.pages ? '涉及 ' + d.pages + ' 篇文章' : '')
+        + (d.anonPeople ? ' · 匿名 ' + d.anonPeople + ' 位' : '')
+        + (cities ? ' · 来源 ' + cities : '');
+    }).catch(function () {});
+  }
+
+  // 匿名用户：没注册账号、只在评论里留下昵称的那批人
+  function anonBlock(anons) {
+    if (!anons.length) return '';
+    var cards = anons.map(function (a) {
+      var bits = [];
+      if (a.comments) bits.push('评论 ' + a.comments + ' 条');
+      if (a.lastAt) bits.push('最后 ' + fmt(a.lastAt));
+      if (a.city) bits.push(esc(a.city));
+      if (a.ip) bits.push(esc(a.ip));
+      if (a.email) bits.push(esc(a.email));
+      if (a.blocked) bits.push('已在黑名单');
+      return '<div class="adm-user adm-user-anon">' +
+        '<div class="adm-user-head">' +
+          '<span class="sqc-av adm-user-av">' + esc((a.name || '匿').slice(0, 1)) + '</span>' +
+          '<div class="adm-user-main"><b>' + esc(a.name || '匿名') + '</b>' +
+            '<span class="adm-pill adm-pill-quiet">匿名</span></div>' +
+        '</div>' +
+        '<div class="adm-user-meta">' + (bits.join(' <i>·</i> ') || '暂无记录') + '</div>' +
+      '</div>';
+    }).join('');
+    return '<div class="adm-anon-head"><b>匿名用户</b>'
+      + '<span class="adm-mini">共 ' + anons.length + ' 位 · 没有账号，只在评论里留了昵称</span></div>'
+      + '<div class="adm-users adm-anon-list">' + cards + '</div>';
+  }
+
+  function loadUsers() {
+    var box = el('adm-users');
+    el('adm-user-status').textContent = '读取中…';
+    post({ action: 'users', token: token }).then(function (res) {
+      if (!res || !res.ok) throw new Error((res && res.error) || 'failed');
+      var rows = res.data || [];
+      var anons = res.anon || [];
+      el('adm-user-status').textContent = (rows.length ? '共 ' + rows.length + ' 个' : '还没有注册账号')
+        + (anons.length ? ' · 匿名 ' + anons.length + ' 位' : '');
+      box.innerHTML = rows.map(function (u) {
+        var isAdmin = u.role === 'admin';
+        var self = !!(user && user.uid && user.uid === u.uid);
+        var regGeo = [u.regCountry, u.regRegion, u.regCity].filter(Boolean).join(' · ');
+        var lastGeo = [u.lastCountry, u.lastRegion, u.lastCity].filter(Boolean).join(' · ');
+        var regLine = '注册 ' + fmt(u.createdAt)
+          + (u.regIp ? ' · ' + esc(u.regIp) : '')
+          + (regGeo ? ' · ' + esc(regGeo) : '')
+          + (u.regClient ? ' · ' + (u.regClient === 'android' ? 'App' : '网页') : '')
+          + (u.regTz ? ' · ' + esc(u.regTz) : '');
+        var lastLine = u.lastLoginAt
+          ? '最近登录 ' + fmt(u.lastLoginAt)
+            + (u.lastIp ? ' · ' + esc(u.lastIp) : '')
+            + (lastGeo ? ' · ' + esc(lastGeo) : '')
+            + (u.lastClient ? ' · ' + (u.lastClient === 'android' ? 'App' : '网页') : '')
+          : '还没有登录记录';
+        var uIsEditor = u.role === 'editor';
+        var muted = u.mutedUntil && u.mutedUntil > Date.now();
+        var roleTag = isAdmin ? '<span class="adm-pill">博主</span>'
+          : (uIsEditor ? '<span class="adm-pill adm-pill-role">编辑</span>' : '');
+        var avStyle = u.avatar ? ' style="background-image:url(\'' + esc(u.avatar) + '\')"' : '';
+        var avText = u.avatar ? '' : esc((u.name || '?').slice(0, 1));
+        return '<div class="adm-user">' +
+          '<div class="adm-user-head">' +
+            '<span class="sqc-av adm-user-av"' + avStyle + '>' + avText + '</span>' +
+            '<div class="adm-user-main"><b>' + esc(u.name) + '</b>' +
+              roleTag +
+              (muted ? '<span class="adm-pill adm-pill-warn">已禁言</span>' : '') +
+              (u.blocked ? '<span class="adm-pill adm-pill-danger">已拉黑</span>' : '') +
+              '<span class="adm-user-mail">' + esc(u.email) + '</span></div>' +
+          '</div>' +
+          '<div class="adm-user-meta">' + regLine + '</div>' +
+          '<div class="adm-user-meta">' + lastLine + '</div>' +
+          '<div class="adm-user-meta">评论 ' + (u.comments || 0) + ' 条'
+            + (u.uid ? ' · ID …' + esc(String(u.uid).slice(-8)) : '') + '</div>' +
+          '<div class="adm-user-tools">' +
+            (!isAdmin || self ? '' : '<button type="button" class="sqc-ghost" data-setrole="user" data-uid="' + esc(u.uid) + '"' + (u.role === 'user' ? ' disabled' : '') + '>读者</button>') +
+            (!isAdmin || self ? '' : '<button type="button" class="sqc-ghost" data-setrole="editor" data-uid="' + esc(u.uid) + '"' + (uIsEditor ? ' disabled' : '') + '>编辑</button>') +
+            (!isAdmin || self ? '' : '<button type="button" class="sqc-ghost" data-uid="' + esc(u.uid) + '" data-email="' + esc(u.email) + '" data-role="' + (isAdmin ? 'admin' : 'user') + '"' + (isAdmin ? ' disabled' : '') + '>' +
+              (isAdmin ? '取消博主' : '设为博主') + '</button>') +
+            (!isAdmin && u.uid ? '<button type="button" class="sqc-ghost' + (muted ? '' : ' sqc-ghost-danger') + '" data-mute="' + (muted ? '0' : '7') + '" data-uid="' + esc(u.uid) + '">' +
+              (muted ? '解除禁言' : '禁言 7 天') + '</button>' : '') +
+            (!isAdmin && u.uid ? '<button type="button" class="sqc-ghost" data-dm="' + esc(u.uid) + '" data-dmname="' + esc(u.name) + '">私信</button>' : '') +
+            (!isAdmin && u.uid ? '<button type="button" class="sqc-ghost' + (u.blocked ? '' : ' sqc-ghost-danger') + '" data-block="' + (u.blocked ? '0' : '1') + '" data-uid="' + esc(u.uid) + '">' +
+              (u.blocked ? '解除拉黑' : '拉黑') + '</button>' : '') +
+            (!isAdmin && u.uid ? '<button type="button" class="sqc-ghost sqc-ghost-danger" data-del-user="' + esc(u.uid) + '" data-name="' + esc(u.name) + '">删除账号</button>' : '') +
+          '</div>' +
+        '</div>';
+      }).join('') + anonBlock(anons);
+    }).catch(function (e) {
+      el('adm-user-status').textContent = '读取失败：' + e.message;
+    });
+  }
+
+  // 弹层挂载：必须加 is-open，否则 motion.css 的 opacity:0 会让面板一直透明
+  function mountModal(wrap) {
+    document.body.appendChild(wrap);
+    var raf = window.requestAnimationFrame || function (f) { return setTimeout(f, 16); };
+    raf(function () { wrap.classList.add('is-open'); });
+    return function close() {
+      wrap.classList.remove('is-open');
+      wrap.classList.add('is-closing');
+      setTimeout(function () { if (wrap.parentNode) wrap.parentNode.removeChild(wrap); }, 300);
+    };
+  }
+
+  // 主题内弹窗：与站点纸墨风格一致，替代浏览器原生 confirm / alert
+  function ask(opts) {
+    var wrap = document.createElement('div');
+    wrap.className = 'ysy-modal';
+    wrap.innerHTML = '<div class="ysy-modal-mask"></div>'
+      + '<div class="ysy-modal-panel" role="dialog" aria-modal="true">'
+      + '<h3 class="ysy-modal-title"></h3>'
+      + '<p class="ysy-modal-sub"></p>'
+      + '<div class="ysy-modal-actions">'
+      + (opts.okText ? '<button type="button" data-ok></button>' : '')
+      + '<button type="button" data-cancel>关闭</button>'
+      + '</div></div>';
+    wrap.querySelector('.ysy-modal-title').textContent = opts.title || '';
+    wrap.querySelector('.ysy-modal-sub').textContent = opts.message || '';
+    if (opts.okText) wrap.querySelector('[data-ok]').textContent = opts.okText;
+    var cancelBtn = wrap.querySelector('[data-cancel]');
+    if (opts.okText) cancelBtn.textContent = '取消';
+    var close = mountModal(wrap);
+    wrap.querySelector('.ysy-modal-mask').addEventListener('click', close);
+    cancelBtn.addEventListener('click', close);
+    if (opts.okText) {
+      wrap.querySelector('[data-ok]').addEventListener('click', function () { close(); opts.onOk && opts.onOk(); });
+    }
+    return wrap;
+  }
+  function askConfirm(title, message, okText, onOk) {
+    return ask({ title: title, message: message, okText: okText, onOk: onOk });
+  }
+  function askTip(title, message) {
+    return ask({ title: title, message: message });
+  }
+
+  function render() {
+    var kw = (filterEl.value || '').trim().toLowerCase();
+    var rows = items.filter(function (i) {
+      if (scope === 'pin' && !i.pinned) return false;
+      if (!kw) return true;
+      return (i.name + ' ' + i.content + ' ' + i.page + ' ' + (i.email || '')).toLowerCase().indexOf(kw) >= 0;
+    });
+    rows.sort(function (a, b) {
+      if (!!a.pinned !== !!b.pinned) return a.pinned ? -1 : 1;
+      return (b.createdAt || 0) - (a.createdAt || 0);
+    });
+
+    var pinCount = rows.filter(function (i) { return i.pinned; }).length;
+    statusEl.textContent = rows.length
+      ? '共 ' + rows.length + ' 条' + (pinCount ? ' · 置顶 ' + pinCount + ' 条' : '') + '（全部文章，置顶优先）'
+      : (items.length ? '没有符合筛选的评论。' : '还没有评论。');
+    listEl.innerHTML = rows.map(function (it) {
+      return '<article class="adm-item' + (it.pinned ? ' adm-item-pin' : '') + '">' +
+        '<div class="adm-item-head">' +
+          '<span class="adm-item-name">' + esc(it.name) + '</span>' +
+          '<span class="adm-item-mail">' + esc(it.email || '') + '</span>' +
+          (it.pinned ? '<span class="sqc-badge">置顶</span>' : '') +
+          '<time>' + fmt(it.createdAt) + '</time>' +
+        '</div>' +
+        '<a class="adm-item-page" href="' + esc(it.page) + '" target="_blank" rel="noopener">' + esc(it.page) + '</a>' +
+        '<div class="adm-item-src">' + srcLine(it) + '</div>' +
+        '<div class="adm-item-body">' + esc(it.content).replace(/\n/g, '<br>') + '</div>' +
+        '<div class="sqc-tools">' +
+          '<button type="button" class="sqc-tool" data-id="' + esc(it.id) + '" data-act="pin" data-pinned="' + (it.pinned ? '1' : '0') + '">' +
+            (it.pinned ? '取消置顶' : '置顶') + '</button>' +
+          '<button type="button" class="sqc-tool sqc-tool-danger" data-id="' + esc(it.id) + '" data-act="del">删除</button>' +
+        '</div>' +
+      '</article>';
+    }).join('');
+  }
+
+  listEl.addEventListener('click', function (e) {
+    var b = e.target.closest ? e.target.closest('.sqc-tool') : null;
+    if (!b) return;
+    var id = b.getAttribute('data-id');
+    var act = b.getAttribute('data-act');
+    if (act === 'pin') {
+      var target = b.getAttribute('data-pinned') !== '1';
+      b.disabled = true;
+      adminAct({ action: 'pin', token: token, id: id, pinned: target }, target ? '正在置顶' : '正在取消置顶')
+        .then(function () { loadAll(); })
+        .catch(function (err) { b.disabled = false; statusEl.textContent = '操作失败：' + err.message; });
+    } else {
+      var row = b.closest('.adm-item');
+      var nameEl = row ? row.querySelector('.adm-item-name') : null;
+      var who = nameEl ? nameEl.textContent : '';
+      askConfirm('删除这条评论？', (who ? who + '：' : '') + '删除后不可恢复。', '删除', function () {
+        adminAct({ action: 'delete', token: token, id: id }, '正在删除')
+          .then(function () { loadAll(); })
+          .catch(function (e) { statusEl.textContent = '删除失败：' + e.message; });
+      });
+    }
+  });
+
+  el('adm-users').addEventListener('click', function (e) {
+    var dmBtn = e.target.closest ? e.target.closest('button[data-dm]') : null;
+    if (dmBtn) {
+      openDm(dmBtn.getAttribute('data-dm'), dmBtn.getAttribute('data-dmname'));
+      dmBox.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      return;
+    }
+    var setr = e.target.closest ? e.target.closest('button[data-setrole]') : null;
+    if (setr) {
+      var sRole = setr.getAttribute('data-setrole');
+      var sUid = setr.getAttribute('data-uid');
+      var sLabel = sRole === 'editor' ? '编辑' : (sRole === 'admin' ? '博主' : '读者');
+      if (!sUid) return;
+      askConfirm('设为' + sLabel + '？',
+        sRole === 'editor' ? '编辑能审稿、删文章和说说、拉黑禁言，但进不了账号库和站点设置。'
+          : (sRole === 'admin' ? '将获得全部后台权限。' : '只能发说说、评论、私信和投稿。'),
+        '设为' + sLabel, function () {
+          setr.disabled = true;
+          adminAct({ action: 'setrole', token: token, uid: sUid, role: sRole }, '正在调整等级')
+            .then(loadUsers)
+            .catch(function () { setr.disabled = false; });
+        });
+      return;
+    }
+    var muteBtn = e.target.closest ? e.target.closest('button[data-mute]') : null;
+    if (muteBtn) {
+      var mUid = muteBtn.getAttribute('data-uid');
+      var days = parseInt(muteBtn.getAttribute('data-mute'), 10) || 0;
+      if (!mUid) return;
+      askConfirm(days ? '禁言 7 天？' : '解除禁言？',
+        days ? '禁言期间不能发说说、评论、私信和投稿，已发布内容不受影响。'
+          : '解除后可以正常发说说、评论、私信和投稿。',
+        days ? '禁言' : '解除', function () {
+          muteBtn.disabled = true;
+          adminAct({ action: 'mute', token: token, uid: mUid, days: days }, '正在处理')
+            .then(loadUsers)
+            .catch(function () { muteBtn.disabled = false; });
+        });
+      return;
+    }
+    var blk = e.target.closest ? e.target.closest('button[data-block]') : null;
+    if (blk) {
+      var buid = blk.getAttribute('data-uid');
+      var on = blk.getAttribute('data-block') === '1';
+      if (!buid) return;
+      var doBlock = function (reason) {
+        blk.disabled = true;
+        adminAct({ action: 'block', token: token, uid: buid, on: on, reason: reason || '' },
+          on ? '正在拉黑' : '正在解除')
+          .then(loadUsers)
+          .catch(function () { blk.disabled = false; });
+      };
+      if (on) {
+        askConfirm('拉黑这个账号？', '拉黑后他会被踢下线，无法登录、评论、私信和投稿。',
+          '拉黑', function () { doBlock(''); });
+      } else {
+        doBlock('');
+      }
+      return;
+    }
+    var delU = e.target.closest ? e.target.closest('button[data-del-user]') : null;
+    if (delU) {
+      var duid = delU.getAttribute('data-del-user');
+      askConfirm('彻底删除账号？', (delU.getAttribute('data-name') || '') + ' 的账号、评论、私信、投稿会一起清掉，不能恢复。',
+        '删除账号', function () {
+          delU.disabled = true;
+          adminAct({ action: 'userdel', token: token, uid: duid }, '正在删除')
+            .then(loadUsers)
+            .catch(function () { delU.disabled = false; });
+        }, true);
+      return;
+    }
+    var b = e.target.closest ? e.target.closest('button[data-email]') : null;
+    if (!b) return;
+    var email = b.getAttribute('data-email');
+    var role = b.getAttribute('data-role') === 'admin' ? 'user' : 'admin';
+    if (!email) { askTip('无法调整', '这个账号没有邮箱。'); return; }
+    askConfirm(role === 'admin' ? '设为博主？' : '取消博主权限？', email,
+      role === 'admin' ? '设为博主' : '取消博主', function () {
+        b.disabled = true;
+        adminAct({ action: 'grant', token: token, email: email, role: role }, '正在调整权限')
+          .then(function () {
+            loadUsers();
+            if (user && user.email && user.email.toLowerCase() === email.toLowerCase()) {
+              user.role = role;
+              paint();
+            }
+          })
+          .catch(function () { b.disabled = false; });
+      });
+  });
+
+  el('adm-scope-all').addEventListener('click', function () {
+    scope = 'all';
+    this.classList.add('is-on');
+    el('adm-scope-pin').classList.remove('is-on');
+    render();
+  });
+  el('adm-scope-pin').addEventListener('click', function () {
+    scope = 'pin';
+    this.classList.add('is-on');
+    el('adm-scope-all').classList.remove('is-on');
+    render();
+  });
+
+  filterEl.addEventListener('input', render);  filterEl.addEventListener('input', render);
+  el('adm-reload').addEventListener('click', loadAll);
+
+  /* ---------------- 投稿审核 ---------------- */
+  var subsBox = el('adm-subs'), subsList = el('subs-list'), subsStatus = el('subs-status'), subsCount = el('subs-count');
+  var subsRows = [], subsFilter = 'pending';
+
+  function subTime(ms) {
+    if (!ms) return '';
+    var d = new Date(ms);
+    function p(n) { return n < 10 ? '0' + n : '' + n; }
+    return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()) + ' ' + p(d.getHours()) + ':' + p(d.getMinutes());
+  }
+  function subKind(r) {
+    if (r.kind === 'moment') return '说说';
+    var t = (r.title || '').trim(), c = (r.content || '').trim();
+    if (!t && !c && (r.text || '').trim()) return '说说';
+    return '文章';
+  }
+  function subBody(r) { return (r.text || '').trim() || (r.content || '').trim(); }
+  function subStateName(st) {
+    return st === 'published' ? '已上线' : st === 'rejected' ? '已退回' : st === 'withdrawn' ? '已撤回' : '待审核';
+  }
+  function subEl(tag, cls, txt) {
+    var n = document.createElement(tag);
+    if (cls) n.className = cls;
+    if (txt != null) n.textContent = txt;
+    return n;
+  }
+
+  function subsLoad() {
+    if (!token) return;
+    subsStatus.textContent = '正在读取投稿…';
+    post({ action: 'submitlist', token: token }).then(function (res) {
+      if (!res || !res.ok) {
+        subsStatus.textContent = res && res.error === 'session_expired' ? '登录已过期，请重新登录' : '读取失败，点刷新重试';
+        return;
+      }
+      subsRows = (res.data || []).slice();
+      var pending = subsRows.filter(function (r) { return (r.status || 'pending') === 'pending'; }).length;
+      document.getElementById('subs-n-pending').textContent = pending ? '· ' + pending : '';
+      subsCount.textContent = pending ? ('共 ' + subsRows.length + ' 篇 · 待审 ' + pending) : ('共 ' + subsRows.length + ' 篇 · 都审完了');
+      subsStatus.textContent = subsRows.length ? '' : '还没有人投稿';
+      subsRender();
+    }).catch(function () { subsStatus.textContent = '网络不太好，点刷新重试'; });
+  }
+
+  function subsRender() {
+    subsList.innerHTML = '';
+    var rows = subsRows.filter(function (r) {
+      return subsFilter === 'all' ? true : (r.status || 'pending') === 'pending';
+    });
+    if (!rows.length) {
+      subsList.appendChild(subEl('p', 'subs-empty', subsFilter === 'all' ? '还没有投稿' : '没有待审的稿子，清静'));
+      return;
+    }
+    rows.forEach(function (r) {
+      var kind = subKind(r);
+      var st = r.status || 'pending';
+      var card = subEl('div', 'subs-card' + (st === 'pending' ? '' : ' is-done'));
+
+      var head = subEl('div', 'subs-head');
+      head.appendChild(subEl('span', 'subs-kind', kind));
+      head.appendChild(subEl('span', 'subs-who', (r.name || '读者') + ' · ' + subTime(r.createdAt)));
+      if (kind === '说说' && r.vis && r.vis !== 'public') {
+        head.appendChild(subEl('span', 'subs-scope', r.vis === 'friends' ? '仅好友' : '仅自己'));
+      }
+      head.appendChild(subEl('span', 'subs-badge is-' + st, subStateName(st)));
+      card.appendChild(head);
+
+      var titleTxt = kind === '说说' ? ((r.text || '').slice(0, 40) || '（纯图片说说）') : ((r.title || '').trim() || '（无标题）');
+      card.appendChild(subEl('div', 'subs-title', titleTxt));
+
+      var bodyText = subBody(r);
+      card.appendChild(subEl('p', 'subs-peek', bodyText ? bodyText.slice(0, 70) : '（没有正文）'));
+
+      var detail = subEl('div', 'subs-detail');
+      detail.hidden = true;
+      if (kind === '文章') {
+        card.appendChild(subEl('div', 'subs-meta', '字数 ' + (r.content || '').length + (r.intro ? ' · 摘要：' + r.intro : '')));
+      }
+      var body = subEl('div', 'subs-body');
+      body.textContent = bodyText || '（没有正文）';
+      detail.appendChild(body);
+      if (r.images && r.images.length) {
+        var imgs = subEl('div', 'subs-imgs');
+        r.images.forEach(function (u) {
+          var im = new Image();
+          im.src = u;
+          im.loading = 'lazy';
+          im.alt = '配图';
+          im.addEventListener('click', function () { window.open(u, '_blank'); });
+          imgs.appendChild(im);
+        });
+        detail.appendChild(imgs);
+      }
+      if (st === 'rejected' && r.reason) detail.appendChild(subEl('div', 'subs-reason', '退回理由：' + r.reason));
+      card.appendChild(detail);
+
+      var act = subEl('div', 'subs-act');
+      var openBtn = subEl('button', 'sqc-ghost', '展开全文');
+      openBtn.type = 'button';
+      openBtn.addEventListener('click', function () {
+        detail.hidden = !detail.hidden;
+        openBtn.textContent = detail.hidden ? '展开全文' : '收起';
+      });
+      act.appendChild(openBtn);
+
+      if (st === 'pending' && isStaff()) {
+        var ok = subEl('button', 'sqc-submit', kind === '说说' ? '通过上线' : '通过');
+        ok.type = 'button';
+        ok.addEventListener('click', function () {
+          if (kind === '说说') {
+            if (!confirm('通过后这条说说明刻出现在动态页，确定？')) return;
+            subsApprove(r, kind, '');
+            return;
+          }
+          var guess = '/' + new Date().getFullYear() + '/' + (new Date().getMonth() + 1) + '/' + (new Date().getDate()) + '/' +
+            ((r.title || 'post').trim().toLowerCase().replace(/[^\w\u4e00-\u9fa5]+/g, '-').replace(/^-+|-+$/g, '') || 'post') + '/';
+          var path = prompt('通过文章需要填它上线后的地址，正文请回 App 里「保存并发布」写进仓库。\n留空就直接通过（不建链接）：', guess);
+          if (path === null) return;
+          subsApprove(r, kind, path.trim());
+        });
+        act.appendChild(ok);
+
+        var no = subEl('button', 'sqc-ghost', '退回');
+        no.type = 'button';
+        no.addEventListener('click', function () {
+          var why = prompt('写句退回理由，作者能看到：', '内容再充实些，改完可以重投');
+          if (why === null) return;
+          subsReview(r, false, why.trim(), '');
+        });
+        act.appendChild(no);
+      }
+
+      if (!isStaff() && st !== 'published') {
+        var wd = subEl('button', 'sqc-ghost', st === 'pending' ? '撤回' : '撤回改稿');
+        wd.type = 'button';
+        wd.addEventListener('click', function () {
+          if (!confirm('撤回后这条会从待审队列里拿回去，改完可以重新提交。')) return;
+          post({ action: 'submitwithdraw', token: token, id: r.id }).then(function (res) {
+            subsStatus.textContent = res && res.ok ? '已撤回，去 App 里改完再投' : '撤回失败，稍后再试';
+            subsLoad();
+          });
+        });
+        act.appendChild(wd);
+      }
+
+      var del = subEl('button', 'sqc-ghost is-warn', '删除');
+      del.type = 'button';
+      del.addEventListener('click', function () {
+        if (!confirm('删掉这条投稿？删了就找不回来了。')) return;
+        post({ action: 'submitdelete', token: token, id: r.id }).then(function (res) {
+          if (res && res.ok) { subsStatus.textContent = '已删除'; subsLoad(); }
+          else subsStatus.textContent = '删除失败，稍后再试';
+        });
+      });
+      act.appendChild(del);
+      card.appendChild(act);
+      subsList.appendChild(card);
+    });
+  }
+
+  function subsApprove(r, kind, path) {
+    subsReview(r, true, '', path);
+  }
+
+  function subsReview(r, approve, reason, path) {
+    subsStatus.textContent = approve ? '正在通过…' : '正在退回…';
+    post({ action: 'submitreview', token: token, id: r.id, approve: approve, reason: reason, path: path }).then(function (res) {
+      if (res && res.ok) {
+        subsStatus.textContent = approve ? '已通过上线' : '已退回，作者可以改完重投';
+        subsLoad();
+      } else {
+        subsStatus.textContent = '操作失败：' + ((res && res.error) || '未知错误');
+      }
+    }).catch(function () { subsStatus.textContent = '网络不太好，点刷新重试'; });
+  }
+
+  el('subs-reload').addEventListener('click', subsLoad);
+  el('subs-tab-pending').addEventListener('click', function () {
+    subsFilter = 'pending';
+    this.classList.add('is-on');
+    el('subs-tab-all').classList.remove('is-on');
+    subsRender();
+  });
+  el('subs-tab-all').addEventListener('click', function () {
+    subsFilter = 'all';
+    this.classList.add('is-on');
+    el('subs-tab-pending').classList.remove('is-on');
+    subsRender();
+  });
+
+  function boot() {
+    if (!token) { paint(); return; }
+    // 有缓存账号就先画出来，接口慢也不至于让人盯着「未登录」
+    if (user) paint();
+    post({ action: 'ping' }).catch(function () {});
+    post({ action: 'me', token: token }).then(function (res) {
+      if (res && res.ok && res.data && res.data.user) {
+        user = res.data.user;
+      } else if (!(res && res.error === 'session_expired')) {
+        user = user || null;
+      } else {
+        token = '';
+        try {
+      localStorage.removeItem(TOKEN_KEY);
+      localStorage.removeItem(USER_KEY);
+      localStorage.removeItem('sqc_role');
+    } catch (e) {}
+        user = null;
+      }
+      paint();
+    }).catch(function () { paint(); });
+  }
+  boot();
+})();
+</script>
+
+</body>
+</html>
